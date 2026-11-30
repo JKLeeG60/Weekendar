@@ -2429,9 +2429,10 @@ button.ccal-d.busy { animation: ccal-busy 0.8s ease infinite alternate; }
 .mcal-owner { flex: none; font-size: 0.72rem; font-weight: 600; color: var(--muted); }
 
 /* ───────── 휴대폰: 위쪽 제목 줄 없음 + ⚙ 메뉴 ───────── */
-.m-app .m-body { padding-top: calc(0.5rem + env(safe-area-inset-top, 0px)); }
-/* 시계 자리: 불투명한 고정 띠가 있어야 iOS 26 홈 화면 앱이 흐림을 덮지 않는다 (사파리에서는 높이 0) */
-.m-statusbar { position: fixed; z-index: 30; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background-color: var(--bg); pointer-events: none; }
+.m-app .m-body { padding-top: calc(0.8rem + env(safe-area-inset-top, 0px)); }
+/* 맨 위 띠: 불투명하고 높이가 10px 넘는 고정 띠가 있어야 iOS 26 홈 화면 앱이 흐림을 덮지 않는다.
+   (홈 화면 앱은 시계 아래에서 화면이 시작해 안전 영역이 0일 수 있으므로, 최소 0.75rem 은 늘 둔다) */
+.m-statusbar { position: fixed; z-index: 30; top: 0; left: 0; right: 0; height: calc(0.75rem + env(safe-area-inset-top, 0px)); background-color: var(--bg); pointer-events: none; }
 [data-mobile='true'] .notif { top: calc(0.6rem + env(safe-area-inset-top, 0px)); }
 .mm2-scrim { position: fixed; inset: 0; z-index: 44; background: rgba(0,0,0,0.22); animation: fade 0.2s; }
 .mm2-sheet { position: fixed; z-index: 45; left: 0.6rem; right: 0.6rem; bottom: calc(5.6rem + env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - 7rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow: auto; padding: 0.4rem 0.45rem 0.5rem; border-radius: 1.3rem; background: var(--surface); box-shadow: 0 12px 40px rgba(0,0,0,0.22); animation: mcal-up 0.26s cubic-bezier(.2,.8,.2,1); }
