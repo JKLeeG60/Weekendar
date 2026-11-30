@@ -2345,3 +2345,25 @@ button.ccal-d.busy { animation: ccal-busy 0.8s ease infinite alternate; }
 .todo-week-row .todo-week { flex: 1; padding: 0; }
 .tw-day.sat:not(.on) small, .tw-day.sat:not(.on) b { color: var(--accent); }
 .tw-day.sun:not(.on) small, .tw-day.sun:not(.on) b { color: var(--red); }
+
+/* 이번 주 목표: 파란 카드 (누르면 달성·수정·삭제 메뉴가 아래로 열림) */
+.goal-card { flex: none; margin: 0.8rem 1rem 0; border-radius: 1rem; color: #fff; background: linear-gradient(135deg, #2b8cff, #0a6cf0); box-shadow: 0 6px 16px rgba(10,108,240,0.22); overflow: hidden; transition: background 0.3s, box-shadow 0.3s; }
+.goal-card.done { background: linear-gradient(135deg, #34c759, #1fa64a); box-shadow: 0 6px 16px rgba(31,166,74,0.22); }
+.goal-main { display: block; width: 100%; text-align: left; color: inherit; padding: 0.7rem 0.9rem 0.75rem; }
+.goal-eb { display: block; font-size: 0.72rem; font-weight: 650; opacity: 0.85; }
+.goal-line { display: flex; align-items: center; gap: 0.5rem; margin-top: 0.3rem; }
+.goal-ic { flex: none; display: inline-flex; font-size: 0.95rem; }
+.goal-card .goal-text { flex: 1; min-width: 0; font-size: 1.02rem; font-weight: 750; letter-spacing: -0.01em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.goal-chev { flex: none; display: inline-flex; opacity: 0.75; transition: transform 0.25s; }
+.goal-card.open .goal-chev { transform: rotate(180deg); }
+.goal-badge { flex: none; font-size: 0.7rem; font-weight: 750; background: rgba(255,255,255,0.25); padding: 0.12rem 0.5rem; border-radius: 99px; }
+.goal-card .goal-edit { display: block; width: 100%; margin-top: 0.35rem; padding: 0.45rem 0.6rem; border-radius: 0.6rem; background: rgba(255,255,255,0.96); color: #1c1c1e; font-size: 0.98rem; font-weight: 650; }
+.goal-menu { display: grid; grid-template-rows: 0fr; transition: grid-template-rows 0.28s cubic-bezier(.2,.8,.2,1); }
+.goal-card.open .goal-menu { grid-template-rows: 1fr; }
+.goal-menu > div { overflow: hidden; }
+.goal-acts { display: flex; gap: 0.5rem; padding: 0 0.75rem 0.75rem; }
+.goal-acts button { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 0.2rem; padding: 0.55rem 0 0.5rem; border-radius: 0.75rem; background: rgba(255,255,255,0.18); color: #fff; font-size: 0.76rem; font-weight: 650; transition: background 0.15s, transform 0.1s; }
+.goal-acts button:hover { background: rgba(255,255,255,0.26); }
+.goal-acts button:active { transform: scale(0.96); }
+.goal-acts .del { color: #ffe1de; background: rgba(255,255,255,0.12); }
+.goal-acts .del.sure { background: #ff3b30; color: #fff; }

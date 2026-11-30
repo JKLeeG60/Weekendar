@@ -47,6 +47,18 @@ export function WeekGoalSection() {
   const [text, setText] = useState('')
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
+  const [open, setOpen] = useState(false)
+  const [sure, setSure] = useState(false)
+  const box = useRef<HTMLDivElement>(null)
+  // 카드 밖을 누르면 메뉴를 닫는다
+  useEffect(() => {
+    if (!open) return
+    const off = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) { setOpen(false); setSure(false) } }
+    document.addEventListener('pointerdown', off)
+    return () => document.removeEventListener('pointerdown', off)
+  }, [open])
+  // 다른 주로 넘어가면 메뉴는 닫힌 채로
+  useEffect(() => { setOpen(false); setSure(false) }, [week])
 
   if (!me) return null
 
@@ -54,7 +66,7 @@ export function WeekGoalSection() {
   if (!goal) {
     return (
       <div className="goal-block">
-        <div className="goal-head"><span>{t('이번 주 목표')}</span><PrivateChip /></div>
+        <div className="goal-head"><span>{t('이번 주 목표')}</span></div>
         <form
           className="goal-add"
           onSubmit={(e) => {
@@ -72,32 +84,53 @@ export function WeekGoalSection() {
     )
   }
 
-  // 목표가 있으면: 체크 + 글 (글을 누르면 고치기)
+  // 목표가 있으면: 파란 카드 (누르면 달성·수정·삭제 메뉴가 아래로 열린다)
   const save = () => {
     setEditing(false)
-    if (draft.trim() !== goal.text) setGoal(week, draft)
+    if (draft.trim() && draft.trim() !== goal.text) setGoal(week, draft)
   }
+  const close = () => { setOpen(false); setSure(false) }
   return (
-    <div className="goal-block">
-      <div className="goal-head"><span>{t('이번 주 목표')}</span><PrivateChip /></div>
-      <div className={'goal-row' + (goal.done ? ' done' : '')}>
-        <button className="check" role="checkbox" aria-checked={goal.done} onClick={() => toggleGoal(goal.id)} aria-label={goal.text}>
-          {goal.done && <Icon name="check" size={13} />}
-        </button>
-        {editing ? (
+    <div ref={box} className={'goal-card' + (goal.done ? ' done' : '') + (open ? ' open' : '')}>
+      {editing ? (
+        <div className="goal-main">
+          <span className="goal-eb">{t('이번 주 목표')}</span>
           <input
             className="goal-edit"
             autoFocus
             value={draft}
             maxLength={100}
+            aria-label={t('이번 주 목표')}
             onChange={(e) => setDraft(e.target.value)}
             onBlur={save}
             onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); if (e.key === 'Escape') setEditing(false) }}
           />
-        ) : (
-          <button className="goal-text" onClick={() => { setDraft(goal.text); setEditing(true) }} title={t('눌러서 고치기')}>{goal.text}</button>
-        )}
-        <span className="goal-tag">{t('목표')}</span>
+        </div>
+      ) : (
+        <button className="goal-main" onClick={() => (open ? close() : setOpen(true))} aria-expanded={open}>
+          <span className="goal-eb">{t('이번 주 목표')}</span>
+          <span className="goal-line">
+            {goal.done ? <span className="goal-ic" aria-hidden>🎉</span> : <span className="goal-ic"><Icon name="flag" size={15} /></span>}
+            <span className="goal-text">{goal.text}</span>
+            {goal.done ? <span className="goal-badge">{t('달성')}</span> : <span className="goal-chev"><Icon name="chevD" size={15} /></span>}
+          </span>
+        </button>
+      )}
+      {/* 메뉴: 높이 0 → 원래 높이로 스르륵 */}
+      <div className="goal-menu" aria-hidden={!open}>
+        <div>
+          <div className="goal-acts">
+            <button tabIndex={open ? 0 : -1} onClick={() => { toggleGoal(goal.id); close() }}>
+              <Icon name={goal.done ? 'refresh' : 'check'} size={17} />{goal.done ? t('달성 취소') : t('달성')}
+            </button>
+            <button tabIndex={open ? 0 : -1} onClick={() => { setDraft(goal.text); setEditing(true); close() }}>
+              <Icon name="pen" size={17} />{t('수정')}
+            </button>
+            <button tabIndex={open ? 0 : -1} className={'del' + (sure ? ' sure' : '')} onClick={() => { if (!sure) return setSure(true); close(); setGoal(week, '') }}>
+              <Icon name="trash" size={17} />{sure ? t('삭제할까요?') : t('삭제')}
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   )

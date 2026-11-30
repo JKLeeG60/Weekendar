@@ -1118,4 +1118,6 @@ export const EN: Record<string, string | [string, string]> = {
   '토·일 펼치기': 'Show weekend',
   '토·일': 'Sat·Sun',
   '주말 일정 {n}개 · 눌러서 펼치기': '{n} weekend events · click to show',
+  '달성': 'Done',
+  '달성 취소': 'Undo',
 }

@@ -126,6 +126,7 @@ const PATHS: Record<string, ReactNode> = {
   clock: <path d="M12 21a9 9 0 100-18 9 9 0 000 18zM12 7v5l3 2" />,
   up: <path d="M6 14l6-6 6 6" />,
   down: <path d="M6 10l6 6 6-6" />,
+  pen: <path d="M4 20h4L19 9a2.1 2.1 0 00-3-3L5 17zM14.5 7.5l3 3" />,
   trash: <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />,
   flag: <path d="M5 21V4M5 4h11l-2 4 2 4H5" />,
   print: <path d="M7 9V4h10v5M7 17H5a2 2 0 01-2-2v-4a2 2 0 012-2h14a2 2 0 012 2v4a2 2 0 01-2 2h-2M7 14h10v6H7z" />,
