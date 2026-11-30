@@ -66,6 +66,17 @@ export function MobileMonth({ who, dir, toWeek }: { who: string; dir: 1 | -1 | 0
 
   // 사람이 바뀌면 아래 시트는 닫는다
   useEffect(() => { setPick(null) }, [who])
+  // 시트가 열린 동안: 다른 날짜를 누르면 시트는 그대로 두고 내용만 바뀌고, 날짜·시트 밖을 누르면 닫힌다
+  useEffect(() => {
+    if (!pick) return
+    const off = (e: PointerEvent) => {
+      const el = e.target as HTMLElement
+      if (el.closest('.mcal-sheet, button.mcal-d, .modal, dialog')) return
+      setPick(null)
+    }
+    document.addEventListener('pointerdown', off)
+    return () => document.removeEventListener('pointerdown', off)
+  }, [pick])
 
   // 요일 머리: 일요일부터 (일 빨강, 토 파랑)
   const heads = dowHeads()
@@ -131,17 +142,16 @@ export function MobileMonth({ who, dir, toWeek }: { who: string; dir: 1 | -1 | 0
       {/* 날짜를 누르면: 아래에서 그날 일정이 올라온다 */}
       {pick && (
         <>
-          <div className="mcal-scrim" onClick={() => setPick(null)} />
           <div className="mcal-sheet" role="dialog" aria-label={fmtMonthDay(pick)}>
             <button className="mcal-grab" onClick={() => setPick(null)} aria-label={t('닫기')} />
-            <div className="mcal-sheet-head">
+            <div className="mcal-sheet-head" key={'h' + pick}>
               <b>{fmtMonthDay(pick)}{!solo && who !== 'all' && !mine ? ` · ${userOf(who).name}` : ''}{holidayName(pick) ? ` · ${holidayLabel(pick)}` : ''}</b>
               <button className="mcal-goweek" onClick={() => toWeek(pick)}>{t('주간표로 보기')}<Icon name="chevR" size={14} /></button>
             </div>
             {list.length === 0 ? (
-              <p className="m-none">{t('일정 없음')}</p>
+              <p className="m-none mcal-fade" key={'n' + pick}>{t('일정 없음')}</p>
             ) : (
-              <ul className="mo-list">
+              <ul className="mo-list mcal-fade" key={'l' + pick}>
                 {list.map((o) => (
                   <li key={o.id}>
                     <button className="m-item" data-cat={o.category} onClick={() => openModal({ type: 'detail', occ: o })}>

@@ -2418,10 +2418,11 @@ button.ccal-d.busy { animation: ccal-busy 0.8s ease infinite alternate; }
 .mcal-chip { display: block; font-style: normal; font-size: 0.6rem; font-weight: 650; line-height: 1.4; text-align: left; padding: 0 0.22rem; border-radius: 0.25rem; white-space: nowrap; overflow: hidden; color: var(--cc, var(--accent)); background: color-mix(in srgb, var(--cc, var(--accent)) 14%, transparent); }
 .mcal-more { font-style: normal; font-size: 0.58rem; font-weight: 600; color: var(--faint); text-align: left; padding-left: 0.22rem; }
 /* 날짜를 누르면: 아래에서 올라오는 시트 */
-.mcal-scrim { position: fixed; inset: 0; z-index: 34; }
 .mcal-sheet { position: fixed; z-index: 35; left: 0.6rem; right: 0.6rem; bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); max-height: 50vh; overflow: auto; padding: 0.3rem 0.95rem 0.8rem; border-radius: 1.3rem; background: var(--surface); box-shadow: 0 -4px 30px rgba(0,0,0,0.14), 0 0 0 0.5px var(--line); animation: mcal-up 0.28s cubic-bezier(.2,.8,.2,1); }
 @keyframes mcal-up { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
 .mcal-grab { display: block; width: 2.4rem; height: 0.32rem; margin: 0.25rem auto 0.6rem; border-radius: 99px; background: var(--line); }
+.mcal-fade, .mcal-sheet-head { animation: mcal-fade 0.18s ease-out; }
+@keyframes mcal-fade { from { opacity: 0; transform: translateY(3px); } to { opacity: 1; transform: none; } }
 .mcal-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.45rem; }
 .mcal-sheet-head b { font-size: 1rem; font-weight: 750; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mcal-goweek { flex: none; display: inline-flex; align-items: center; gap: 0.1rem; font-size: 0.8rem; font-weight: 650; color: var(--accent); }
