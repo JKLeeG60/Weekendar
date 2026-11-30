@@ -1127,4 +1127,6 @@ export const EN: Record<string, string | [string, string]> = {
   '한 번 더 누르면 월간으로 볼 수 있어요': 'Tap again for the month view',
   '주간표로 보기': 'Open week',
   '누구의 일정': 'Whose calendar',
+  '내 화면에서 지우기': 'Remove from my view',
+  '내 화면에서 공지를 지웠어요. 새 공지가 올라오면 다시 보여요': "Removed from your view. You'll see the next announcement.",
 }

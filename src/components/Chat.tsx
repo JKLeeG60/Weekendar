@@ -1478,7 +1478,22 @@ function PinBar({ pin, by, canJump, onJump, onUnpin }: { pin: ChatPin; by: strin
   const [folded, setFolded] = useState(readFold)
   const [open, setOpen] = useState(false) // 전체 내용 펼치기
   const [menu, setMenu] = useState(false)
-  useEffect(() => { setFolded(readFold()); setOpen(false) }, [pin.scope, pin.messageId]) // eslint-disable-line react-hooks/exhaustive-deps
+  // 내 화면에서 지우기: 나에게만, 이 공지만 (새 공지가 올라오면 다시 보인다)
+  const { showToast } = useUI()
+  const hideKey = 'weekendar-pin-hide'
+  const readHide = () => { try { return (JSON.parse(localStorage.getItem(hideKey) ?? '{}') as Record<string, string>)[pin.scope] === pin.messageId } catch { return false } }
+  const [hidden, setHidden] = useState(readHide)
+  useEffect(() => { setFolded(readFold()); setHidden(readHide()); setOpen(false) }, [pin.scope, pin.messageId]) // eslint-disable-line react-hooks/exhaustive-deps
+  const hide = () => {
+    try {
+      const all = JSON.parse(localStorage.getItem(hideKey) ?? '{}') as Record<string, string>
+      all[pin.scope] = pin.messageId
+      localStorage.setItem(hideKey, JSON.stringify(all))
+    } catch { /* 저장 못 해도 지금 화면에서는 지움 */ }
+    setHidden(true)
+    setMenu(false)
+    showToast(t('내 화면에서 공지를 지웠어요. 새 공지가 올라오면 다시 보여요'))
+  }
   const fold = (v: boolean) => {
     try {
       const all = JSON.parse(localStorage.getItem(foldKey) ?? '{}') as Record<string, string>
@@ -1489,6 +1504,7 @@ function PinBar({ pin, by, canJump, onJump, onUnpin }: { pin: ChatPin; by: strin
     setFolded(v)
     setMenu(false)
   }
+  if (hidden) return null
   if (folded) {
     return (
       <button className="pin-folded" onClick={() => fold(false)} aria-label={t('공지 펼치기')} title={t('공지 펼치기')}>
@@ -1512,6 +1528,7 @@ function PinBar({ pin, by, canJump, onJump, onUnpin }: { pin: ChatPin; by: strin
           <div className="pin-menu" role="menu">
             <button role="menuitem" onClick={() => { setOpen((v) => !v); setMenu(false) }}>{open ? t('한 줄로 보기') : t('전체 보기')}</button>
             <button role="menuitem" onClick={() => fold(true)}>{t('접기')}</button>
+            <button role="menuitem" onClick={hide}>{t('내 화면에서 지우기')}</button>
             <button role="menuitem" className="red" onClick={() => { setMenu(false); onUnpin() }}>{t('공지 내리기')}</button>
           </div>
         </>
