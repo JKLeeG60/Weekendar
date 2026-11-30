@@ -1129,4 +1129,5 @@ export const EN: Record<string, string | [string, string]> = {
   '누구의 일정': 'Whose calendar',
   '내 화면에서 지우기': 'Remove from my view',
   '내 화면에서 공지를 지웠어요. 새 공지가 올라오면 다시 보여요': "Removed from your view. You'll see the next announcement.",
+  '메뉴': 'Menu',
 }

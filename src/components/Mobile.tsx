@@ -6,7 +6,7 @@ import { isMultiDay, occurrencesOn, spanLabel } from '../lib/events'
 import { addDays, dowLabel, holidayLabel, holidayName, isoWeek, mondayOf, parse, todayStr, weekDays, weekendVisible, weekPill } from '../lib/date'
 import { getLang, t } from '../lib/i18n'
 import { CATEGORY_LABEL, isAbsence, type ChangeRequest, type Member, type Occurrence } from '../lib/types'
-import { Header } from './Header'
+import { MobileMenu, useMenuBadge } from './MobileMenu'
 import { DayAgenda, Todos } from './PersonalPanel'
 import { MemoTab } from './Memo'
 import { Modals } from './Modals'
@@ -25,10 +25,14 @@ import { dayDragActive, useDayDrag } from '../lib/dayDrag'
 type Tab = 'team' | 'me' | 'todo' | 'memo' | 'chat'
 
 /** 좁은 화면용 레이아웃: 하단 탭 + 요일 탭 중심의 팀 일정 */
-const TAB_TITLE: Record<Exclude<Tab, 'team'>, string> = { me: '내 일정', todo: '할 일', memo: '메모', chat: '대화' }
 
 export function MobileMain() {
   const [tab, setTab] = useState<Tab>('team')
+  // 내 일정 ⇄ 할 일 은 탭 하나: 마지막으로 본 쪽을 기억한다
+  const [plan, setPlan] = useState<'me' | 'todo'>('me')
+  useEffect(() => { if (tab === 'me' || tab === 'todo') setPlan(tab) }, [tab])
+  const [menu, setMenu] = useState(false)
+  const menuBadge = useMenuBadge()
   const [pressTab, setPressTab] = useState<Tab | null>(null)
   const { toast, setChatOpen, chatOpen } = useUI()
   const { db, me, chatUnread: teamUnread, chatMentions, dmUnread, solo, refresh, tableMembers } = useStore()
@@ -97,8 +101,8 @@ export function MobileMain() {
 
   return (
     <div className="m-app">
-      {/* 팀 탭은 기존 제목(○○팀 주간예정사항), 나머지 탭은 탭 이름 */}
-      <Header mobileTitle={tab === 'team' ? (teamMode === 'month' ? (solo ? t('내 월간예정사항') : t('월간예정사항')) : solo ? t('내 주간예정사항') : t('주간예정사항')) : t(TAB_TITLE[tab])} teamMenu={tab === 'team'} />
+      {/* 위쪽 제목 줄은 없다 (아이콘은 ⚙ 탭으로). 시계 자리만 불투명하게 덮어 iOS 홈 화면 앱의 흐림을 막는다 */}
+      <div className="m-statusbar" aria-hidden />
       <div className="m-body" ref={bodyRef}>
         {/* 아래로 당겨 새로고침 (대화 탭 제외) */}
         <div className={'m-ptr' + (ptr.busy ? ' busy' : '')} style={{ height: ptr.dist, opacity: Math.min(1, ptr.dist / PTR_GO) }} role="status" aria-label={ptr.busy ? t('새로고침 중') : undefined}>
@@ -120,33 +124,45 @@ export function MobileMain() {
           {t('한 번 더 누르면 월간으로 볼 수 있어요')}
         </button>
       )}
-      {/* 혼자 쓸 때는 대화 탭이 없다 (주간표·내 일정·할 일·메모 4탭) */}
+      {/* 탭: 팀 · 내 일정⇄할 일 · 메모 · 대화 · ⚙ (혼자 쓸 때는 대화 없음) */}
       <nav className={'m-tabs' + (solo ? '' : ' five')} aria-label={t('화면 전환')}>
         {([
           ['team', teamMode === 'month' ? (solo ? '월간표' : '팀 월간표') : solo ? '주간표' : '팀 주간표', teamMode === 'month' ? 'grid' : 'cal'],
-          ['me', '내 일정', 'person'],
-          ['todo', '할 일', 'list'],
+          [plan, plan === 'me' ? '내 일정' : '할 일', plan === 'me' ? 'person' : 'list'],
           ['memo', '메모', 'note'],
           ['chat', '대화', 'chat'],
         ] as const).filter(([k]) => !(solo && k === 'chat')).map(([k, label, icon]) => (
           <button
-            key={k} className={'m-tab' + (tab === k ? ' on' : '') + (pressTab === k ? ' pressing' : '')} aria-current={tab === k}
-            // 팀 탭을 보고 있을 때 한 번 더 누르면 주간표 ↔ 월간표
-            onClick={() => { if (k === 'team' && tab === 'team') { if (teamMode === 'week') toMonth(); else toWeek() } else setTab(k) }}
+            key={k === 'todo' ? 'me' : k} className={'m-tab' + (tab === k ? ' on' : '') + (pressTab === k ? ' pressing' : '')} aria-current={tab === k}
+            // 보고 있는 탭을 한 번 더 누르면: 팀 = 주간표 ↔ 월간표, 내 일정 ↔ 할 일
+            onClick={() => {
+              if (k === 'team' && tab === 'team') { if (teamMode === 'week') toMonth(); else toWeek() }
+              else if ((k === 'me' || k === 'todo') && tab === k) { const n = k === 'me' ? 'todo' : 'me'; setPlan(n); setTab(n) }
+              else setTab(k)
+            }}
             // 누르는 동안 유리 방울 (아이폰은 :active 가 잘 안 먹어서 직접 표시)
             onPointerDown={() => setPressTab(k)} onPointerUp={() => setPressTab(null)} onPointerCancel={() => setPressTab(null)} onPointerLeave={() => setPressTab(null)}
           >
             <span className="m-tab-ico">
               <Icon name={icon} size={22} />
               {/* 지금 보고 있는 팀 탭: 한 번 더 누르면 바뀐다는 작은 표시 */}
-              {k === 'team' && tab === 'team' && <i className="m-tab-sw" aria-hidden><Icon name="swap" size={9} /></i>}
-              {k === 'todo' && left > 0 && <b>{left}</b>}
+              {(k === 'team' || k === 'me' || k === 'todo') && tab === k && <i className="m-tab-sw" aria-hidden><Icon name="swap" size={9} /></i>}
+              {(k === 'me' || k === 'todo') && left > 0 && <b>{left}</b>}
               {k === 'chat' && chatUnread > 0 && <b className={chatMentions > 0 ? 'at' : ''}>{chatMentions > 0 ? '@' : ''}{chatUnread > 99 ? '99+' : chatUnread}</b>}
             </span>
             {t(label)}
           </button>
         ))}
+        {/* ⚙: 검색·알림·팀 관리·부재 관리·설정 등 (예전 위쪽 아이콘들) */}
+        <button className={'m-tab' + (menu ? ' on' : '')} onClick={() => setMenu((v) => !v)} aria-expanded={menu} aria-label={t('메뉴')}>
+          <span className="m-tab-ico">
+            <Icon name="gear" size={22} />
+            {menuBadge > 0 && <b>{menuBadge > 99 ? '99+' : menuBadge}</b>}
+          </span>
+          {t('설정')}
+        </button>
       </nav>
+      {menu && <MobileMenu onClose={() => setMenu(false)} />}
       {searchOpen && <SearchSheet />}
       <Modals />
       {toast && <Toast />}

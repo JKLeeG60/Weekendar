@@ -2386,7 +2386,7 @@ button.ccal-d.busy { animation: ccal-busy 0.8s ease infinite alternate; }
 .m-tab-tip::after { content: ''; position: absolute; left: 2rem; bottom: -0.4rem; border: 0.45rem solid transparent; border-top-color: #1c1c1e; border-bottom: 0; }
 @keyframes mcal-tip { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 
-.mcal { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 -1rem; background: var(--surface); border-radius: 1.2rem 1.2rem 0 0; }
+.mcal { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 0 calc(5.9rem + env(safe-area-inset-bottom, 0px)); background: var(--surface); border-radius: 1.1rem; overflow: hidden; }
 /* 큰 달 제목 + 누구 달력인지 알약 */
 .mcal-head { flex: none; display: flex; align-items: center; gap: 0.5rem; padding: 0.7rem 1.1rem 0.2rem; }
 .mcal-head h2 { margin: 0 auto 0 0; font-size: 2.1rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
@@ -2403,7 +2403,7 @@ button.ccal-d.busy { animation: ccal-busy 0.8s ease infinite alternate; }
 .mcal-wd .sun { color: var(--red); }
 .mcal-wd .sat { color: var(--accent); }
 /* 달이 이어지는 스크롤 */
-.mcal-scroll { position: relative; gap: 0; padding: 0 0.25rem calc(6.2rem + env(safe-area-inset-bottom, 0px)); }
+.mcal-scroll { position: relative; gap: 0; padding: 0 0.25rem 1rem; }
 .mcal-month h3 { margin: 0; padding-top: 0.9rem; padding-bottom: 0.1rem; font-size: 1.2rem; font-weight: 800; color: var(--text); }
 .mcal-month h3 small { margin-left: 0.35rem; font-size: 0.8rem; color: var(--faint); font-weight: 600; }
 .mcal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
@@ -2427,3 +2427,32 @@ button.ccal-d.busy { animation: ccal-busy 0.8s ease infinite alternate; }
 .mcal-sheet-head b { font-size: 1rem; font-weight: 750; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mcal-goweek { flex: none; display: inline-flex; align-items: center; gap: 0.1rem; font-size: 0.8rem; font-weight: 650; color: var(--accent); }
 .mcal-owner { flex: none; font-size: 0.72rem; font-weight: 600; color: var(--muted); }
+
+/* ───────── 휴대폰: 위쪽 제목 줄 없음 + ⚙ 메뉴 ───────── */
+.m-app .m-body { padding-top: calc(0.5rem + env(safe-area-inset-top, 0px)); }
+/* 시계 자리: 불투명한 고정 띠가 있어야 iOS 26 홈 화면 앱이 흐림을 덮지 않는다 (사파리에서는 높이 0) */
+.m-statusbar { position: fixed; z-index: 30; top: 0; left: 0; right: 0; height: env(safe-area-inset-top, 0px); background-color: var(--bg); pointer-events: none; }
+[data-mobile='true'] .notif { top: calc(0.6rem + env(safe-area-inset-top, 0px)); }
+.mm2-scrim { position: fixed; inset: 0; z-index: 44; background: rgba(0,0,0,0.22); animation: fade 0.2s; }
+.mm2-sheet { position: fixed; z-index: 45; left: 0.6rem; right: 0.6rem; bottom: calc(5.6rem + env(safe-area-inset-bottom, 0px)); max-height: calc(100dvh - 7rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow: auto; padding: 0.4rem 0.45rem 0.5rem; border-radius: 1.3rem; background: var(--surface); box-shadow: 0 12px 40px rgba(0,0,0,0.22); animation: mcal-up 0.26s cubic-bezier(.2,.8,.2,1); }
+.mm2-me { display: flex; align-items: center; gap: 0.75rem; padding: 0.7rem 0.75rem 0.8rem; }
+.mm2-me div { display: flex; flex-direction: column; min-width: 0; }
+.mm2-me b { font-size: 1.02rem; }
+.mm2-me small { font-size: 0.78rem; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mm2-teams { display: flex; gap: 0.4rem; flex-wrap: wrap; padding: 0 0.75rem 0.7rem; }
+.mm2-team { padding: 0.35rem 0.75rem; border-radius: 99px; font-size: 0.82rem; font-weight: 600; background: var(--surface-2); color: var(--muted); }
+.mm2-team.on { background: var(--accent); color: #fff; }
+.mm2-team small { margin-left: 0.3rem; font-size: 0.7rem; }
+.mm2-list { border-top: 0.5px solid var(--line); padding: 0.3rem 0; }
+.mm2-item { width: 100%; display: flex; align-items: center; gap: 0.85rem; padding: 0.72rem 0.8rem; border-radius: 0.7rem; font-size: 0.97rem; text-align: left; }
+.mm2-item svg { color: var(--accent); flex: none; }
+.mm2-item span { flex: 1; }
+.mm2-item small { font-size: 0.78rem; color: var(--muted); }
+.mm2-item.red, .mm2-item.red svg { color: var(--red); }
+.mm2-item:active { background: var(--surface-2); }
+.mm2-count { min-width: 1.3rem; padding: 0.05rem 0.45rem; border-radius: 99px; background: var(--red); color: #fff; font-size: 0.74rem; text-align: center; }
+.mm2-print .menu-item { padding: 0.72rem 0.8rem; font-size: 0.97rem; }
+.mm2-print .menu-item svg { color: var(--accent); }
+.mm2-demo { display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0.2rem 0.75rem 0.5rem; }
+.mm2-demo button { padding: 0.3rem 0.65rem; border-radius: 99px; font-size: 0.8rem; background: var(--surface-2); }
+.mm2-demo button.on { background: var(--accent); color: #fff; }
