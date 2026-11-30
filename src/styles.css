@@ -816,7 +816,7 @@ button.ref-card:hover { background: color-mix(in srgb, var(--accent) 6%, var(--s
 .push-err { margin: 0; padding: 0.6rem 0.8rem; border-radius: 0.7rem; background: color-mix(in srgb, var(--red) 10%, transparent); color: var(--red); font-size: 0.84rem; }
 /* 홈 화면 앱(PWA)에서는 iOS가 화면 위쪽에 흐림 효과를 덮으므로, 제목을 그 아래로 내림 */
 @media (display-mode: standalone) {
-  .m-app .topbar { padding-top: calc(1.3rem + env(safe-area-inset-top, 0px)); } /* iOS 흐림 효과에 제목이 가리지 않을 만큼 */
+  .m-app .topbar { padding-top: calc(1.5rem + env(safe-area-inset-top, 0px)); } /* iOS 흐림 효과에 제목이 가리지 않을 만큼 */
 }
 
 /* ═════════ 여러 날 일정: 팀 표에서 한 줄로 이어진 막대 ═════════ */
