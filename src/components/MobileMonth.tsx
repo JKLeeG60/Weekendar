@@ -67,9 +67,8 @@ export function MobileMonth({ who, dir, toWeek }: { who: string; dir: 1 | -1 | 0
   // 사람이 바뀌면 아래 시트는 닫는다
   useEffect(() => { setPick(null) }, [who])
 
-  // 요일 머리: 월요일부터
+  // 요일 머리: 일요일부터 (일 빨강, 토 파랑)
   const heads = dowHeads()
-  const monHeads = [...heads.slice(1), heads[0]]
 
   // 지금 누구 달력인지 (큰 제목 오른쪽 알약)
   const mem = tableMembers.find((x) => x.userId === who)
@@ -90,14 +89,14 @@ export function MobileMonth({ who, dir, toWeek }: { who: string; dir: 1 | -1 | 0
           </span>
         )}
       </div>
-      <div className="mcal-wd">{monHeads.map((d, i) => <span key={i} className={i >= 5 ? 'we' : ''}>{d}</span>)}</div>
+      <div className="mcal-wd">{heads.map((d, i) => <span key={i} className={i === 0 ? 'sun' : i === 6 ? 'sat' : ''}>{d}</span>)}</div>
 
       {/* 옆으로 밀면 이 부분이 움직인다 (m-scroll) */}
       <div className="m-scroll mcal-scroll" ref={scroller} onScroll={onScroll}>
         {months.map((ym) => {
-          // 월요일 시작 칸: 그 달 날짜만, 앞뒤는 빈칸
+          // 일요일 시작 칸: 그 달 날짜만, 앞뒤는 빈칸
           const all = monthGrid(ym.y, ym.m).filter((d) => parse(d).getMonth() === ym.m)
-          const lead = (parse(all[0]).getDay() + 6) % 7
+          const lead = parse(all[0]).getDay()
           const cells: (string | null)[] = [...Array(lead).fill(null), ...all]
           while (cells.length % 7) cells.push(null)
           return (
@@ -112,7 +111,8 @@ export function MobileMonth({ who, dir, toWeek }: { who: string; dir: 1 | -1 | 0
                   return (
                     <button
                       key={d}
-                      className={'mcal-d' + (i % 7 >= 5 ? ' we' : '') + (holidayName(d) ? ' red' : '') + (d === pick ? ' sel' : '')}
+                      // 일요일·공휴일 빨강, 토요일 파랑 (공휴일이면 빨강 우선)
+                      className={'mcal-d' + (i % 7 === 0 || holidayName(d) ? ' red' : i % 7 === 6 ? ' blue' : '') + (d === pick ? ' sel' : '')}
                       onClick={() => setPick(pick === d ? null : d)}
                       aria-label={fmtMonthDay(d)}
                     >

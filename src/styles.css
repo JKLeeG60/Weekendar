@@ -2400,7 +2400,8 @@ button.ccal-d.busy { animation: ccal-busy 0.8s ease infinite alternate; }
 @keyframes mcal-who-in { from { opacity: 0; transform: translateX(var(--from, 0)) scale(0.92); } to { opacity: 1; transform: none; } }
 /* 요일 머리 */
 .mcal-wd { flex: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 0.5rem 0.25rem 0.35rem; border-bottom: 0.5px solid var(--line); text-align: center; font-size: 0.7rem; font-weight: 600; color: var(--muted); }
-.mcal-wd .we { color: var(--faint); }
+.mcal-wd .sun { color: var(--red); }
+.mcal-wd .sat { color: var(--accent); }
 /* 달이 이어지는 스크롤 */
 .mcal-scroll { position: relative; gap: 0; padding: 0 0.25rem calc(6.2rem + env(safe-area-inset-bottom, 0px)); }
 .mcal-month h3 { margin: 0; padding-top: 0.9rem; padding-bottom: 0.1rem; font-size: 1.2rem; font-weight: 800; color: var(--text); }
@@ -2409,7 +2410,7 @@ button.ccal-d.busy { animation: ccal-busy 0.8s ease infinite alternate; }
 .mcal-d { min-width: 0; min-height: 6.4rem; display: flex; flex-direction: column; align-items: stretch; gap: 0.12rem; padding: 0.35rem 0.1rem 0.25rem; border-top: 0.5px solid var(--line); text-align: center; overflow: hidden; }
 .mcal-d.empty { border-top-color: transparent; }
 .mcal-d .n { align-self: center; display: grid; place-items: center; width: 1.85rem; height: 1.85rem; border-radius: 50%; font-size: 1.08rem; font-weight: 650; }
-.mcal-d.we .n { color: var(--faint); }
+.mcal-d.blue .n { color: var(--accent); }
 .mcal-d.red .n { color: var(--red); }
 .mcal-d .n.today { background: var(--red); color: #fff; }
 .mcal-d.sel { background: color-mix(in srgb, var(--accent) 8%, transparent); border-radius: 0.6rem; }
