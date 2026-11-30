@@ -816,7 +816,9 @@ button.ref-card:hover { background: color-mix(in srgb, var(--accent) 6%, var(--s
 .push-err { margin: 0; padding: 0.6rem 0.8rem; border-radius: 0.7rem; background: color-mix(in srgb, var(--red) 10%, transparent); color: var(--red); font-size: 0.84rem; }
 /* 홈 화면 앱(PWA)에서는 iOS가 화면 위쪽에 흐림 효과를 덮으므로, 제목을 그 아래로 내림 */
 @media (display-mode: standalone) {
-  .m-app .topbar { padding-top: calc(1.5rem + env(safe-area-inset-top, 0px)); } /* iOS 흐림 효과에 제목이 가리지 않을 만큼 */
+  /* iOS 26 은 화면 맨 위에 '불투명한 고정(sticky/fixed) 띠'가 없으면 시계 아래를 흐리게 덮는다.
+     제목 줄을 불투명한 sticky 띠로 만들어 흐림을 끄고, 여백은 사파리와 같게 */
+  .m-app .topbar { position: sticky; top: 0; z-index: 20; background-color: var(--bg); padding-top: calc(0.9rem + env(safe-area-inset-top, 0px)); }
 }
 
 /* ═════════ 여러 날 일정: 팀 표에서 한 줄로 이어진 막대 ═════════ */
