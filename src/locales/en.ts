@@ -1137,4 +1137,7 @@ export const EN: Record<string, string | [string, string]> = {
   '별점': 'Stars',
   '많을수록 위에': 'More stars = higher',
   '새 일정': 'New event',
+  '지난 할 일 · {n}': 'Overdue · {n}',
+  '어제': 'Yesterday',
+  '그제': '2 days ago',
 }

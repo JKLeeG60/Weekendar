@@ -171,6 +171,9 @@ export function Todos() {
   const topAll = list.filter((x) => !x.parentId || !shown.has(x.parentId)).sort(byOrder)
   const top = [...topAll.filter((x) => !carried(x)), ...topAll.filter(carried)]
   const firstCarried = top.find(carried)?.id
+  const carriedN = top.filter(carried).length
+  // 지난 할 일 날짜: 어제 · 그제 · 그 전은 날짜 (아이폰 미리 알림처럼)
+  const sinceLabel = (d: string) => { const n = Math.round((parse(selected).getTime() - parse(d).getTime()) / 86400000); return n === 1 ? tr('어제') : n === 2 ? tr('그제') : fmtHead(d) }
   const kidsOf = (id: string) => list.filter((x) => x.parentId === id && shown.has(id)).sort(byOrder)
   const left = list.filter((t) => !t.done).length + received.filter((t) => !t.done).length
   // 지난 날에서 넘어온 할 일을 끝내면 끝낸 날로 옮긴다 (안 그러면 '안 끝난 것만 넘기기' 때문에 화면에서 사라짐)
@@ -306,7 +309,7 @@ export function Todos() {
             const h = hint?.id === t.id ? hint.zone : null
             return (
             <React.Fragment key={t.id}>
-            {t.id === firstCarried && <li className="todo-carried-h" aria-hidden>{tr('지난 날에서 넘어온 할 일')}</li>}
+            {t.id === firstCarried && <li className="todo-carried-h" aria-hidden>{tr('지난 할 일 · {n}', { n: carriedN })}</li>}
             <li
               className={'todo-li' + (isChild ? ' child' + (isLast ? ' last' : '') : '') + (h ? ' drop-' + h : '') + (dragId === t.id ? ' drag-src' : '')}
               data-tid={t.id}
@@ -368,7 +371,7 @@ export function Todos() {
                 {starsOf(t) > 0 && <StarStack n={starsOf(t)} />}
                 {t.text}
                 {carried(t) && (
-                  <small className="todo-since">{tr('{date}부터 · {n}일째', { date: fmtHead(t.date), n: Math.round((parse(selected).getTime() - parse(t.date).getTime()) / 86400000) + 1 })}</small>
+                  <small className="todo-since">{sinceLabel(t.date)}</small>
                 )}
                 {kids.length > 0 && (
                   <button

@@ -458,7 +458,8 @@ function useGestures(ref: RefObject<HTMLDivElement | null>, o: { pull: boolean; 
     }
     const move = (e: TouchEvent) => {
       if (mode === 'none') return
-      if (dayDragActive()) { mode = 'none'; reset(); setSt({ dist: 0, busy: false }); return }
+      // 일정을 끌어 다른 날로 옮기는 중이거나, 내 일정 타임라인에서 새 일정을 만들거나 일정을 끄는 중이면 새로고침·넘기기를 하지 않는다
+      if (dayDragActive() || el.querySelector('.timeline.making, .timeline.dragging')) { mode = 'none'; reset(); setSt({ dist: 0, busy: false }); return }
       const mx = e.touches[0].clientX - x0, my = e.touches[0].clientY - y0
       if (mode === 'wait') {
         if (Math.abs(mx) < 8 && Math.abs(my) < 8) return
