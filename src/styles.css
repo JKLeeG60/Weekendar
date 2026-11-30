@@ -1827,7 +1827,7 @@ button.ccal-d.busy { animation: ccal-busy 0.8s ease infinite alternate; }
 .pin-txt span { font-size: 0.88rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pin-bar.open .pin-txt span { white-space: pre-wrap; overflow: visible; max-height: 12rem; overflow-y: auto; }
 .pin-more { width: 1.8rem; height: 1.8rem; color: var(--muted); flex: none; }
-.pin-menu { position: absolute; right: 0.3rem; top: calc(100% + 4px); z-index: 30; min-width: 9rem; padding: 0.3rem; border-radius: 0.75rem; background: var(--surface); box-shadow: 0 10px 30px rgba(0,0,0,0.18), 0 0 0 1px var(--line-soft); display: flex; flex-direction: column; }
+.pin-menu { position: absolute; right: 0.3rem; top: calc(100% + 4px); z-index: 41; /* 바깥 닫기 막(.popover-scrim, 40)보다 위 */ min-width: 9rem; padding: 0.3rem; border-radius: 0.75rem; background: var(--surface); box-shadow: 0 10px 30px rgba(0,0,0,0.18), 0 0 0 1px var(--line-soft); display: flex; flex-direction: column; }
 .pin-menu button { text-align: left; padding: 0.55rem 0.7rem; border-radius: 0.5rem; font-size: 0.88rem; }
 .pin-menu button:hover { background: var(--surface-2); }
 .pin-menu button.red { color: var(--red, #ff3b30); }
