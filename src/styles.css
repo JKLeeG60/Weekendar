@@ -1294,7 +1294,7 @@ body:has(.todos .todo-li.drop-into, .todos .todo-li.drop-before, .todos .todo-li
 .ccal-grid { transition: opacity 0.15s ease; }
 .ccal-grid.loading { opacity: 0.4; }
 .ccal-d { justify-self: center; width: 2rem; height: 2rem; margin: 0.12rem 0; border-radius: 50%; display: grid; place-items: center; font-size: 0.86rem; font-variant-numeric: tabular-nums; position: relative; }
-.ccal-d.none { color: color-mix(in srgb, var(--muted) 38%, transparent); }
+.ccal-d.none { padding: 0; color: color-mix(in srgb, var(--muted) 38%, transparent); } /* 공용 .none 의 왼쪽 여백 때문에 숫자가 밀리지 않게 */
 .ccal-d.other { visibility: hidden; }
 .ccal-d.l1 { background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); font-weight: 600; }
 .ccal-d.l2 { background: color-mix(in srgb, var(--accent) 28%, transparent); color: var(--accent); font-weight: 700; }
