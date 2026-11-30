@@ -36,7 +36,7 @@ const evTo = (e: Partial<EventItem>) => {
   return o
 }
 const todoFrom = (r: any): Todo => ({
-  id: r.id, ownerId: r.owner_id, text: r.title, date: r.date, done: r.done, priority: r.priority,
+  id: r.id, ownerId: r.owner_id, text: r.title, date: r.date, done: r.done, priority: r.priority, stars: r.stars ?? (r.priority ? 1 : 0),
   ...(r.parent_id ? { parentId: r.parent_id } : {}), ...(r.position != null ? { position: r.position } : {}),
   // 업무 배정 (migration_035)
   ...(r.assigned_by ? { assignedBy: r.assigned_by } : {}), ...(r.due_date ? { dueDate: r.due_date } : {}),
@@ -675,7 +675,7 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
         setDb((p) => ({ ...p, todos: p.todos.map((x) => (x.id === id ? { ...x, ...patch, note: patch.note?.trim() || (('note' in patch) ? undefined : x.note) } : x)) }))
         run(() => supabase.from('todos').update(body).eq('id', id))
       },
-      addTodo: (text, date, priority = false) => run(() => supabase.from('todos').insert({ owner_id: me_id, title: text, date, ...(priority ? { priority: true } : {}) })) as unknown as void,
+      addTodo: (text, date, priority = false) => run(() => supabase.from('todos').insert({ owner_id: me_id, title: text, date, ...(priority ? { priority: true, stars: 1 } : {}) })) as unknown as void,
       // 체크/중요 표시는 즉시 반영하고 서버에 저장
       // 상위 할 일을 끝내면 하위 할 일도 모두 끝낸다
       toggleTodo: (id) => {
@@ -692,6 +692,17 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
         const t = db.todos.find((x) => x.id === id); if (!t) return
         setDb((p) => ({ ...p, todos: p.todos.map((x) => (x.id === id ? { ...x, priority: !x.priority } : x)) }))
         run(() => supabase.from('todos').update({ priority: !t.priority }).eq('id', id))
+      },
+      renameTodo: (id, text) => {
+        const body = text.trim()
+        if (!body) return
+        setDb((p) => ({ ...p, todos: p.todos.map((x) => (x.id === id ? { ...x, text: body } : x)) }))
+        run(() => supabase.from('todos').update({ text: body }).eq('id', id))
+      },
+      setStars: (id, n) => {
+        const v = Math.max(0, Math.min(3, Math.round(n)))
+        setDb((p) => ({ ...p, todos: p.todos.map((x) => (x.id === id ? { ...x, stars: v, priority: v > 0 } : x)) }))
+        run(() => supabase.from('todos').update({ stars: v, priority: v > 0 }).eq('id', id))
       },
       // 하위 할 일은 서버에서 함께 지워진다 (on delete cascade)
       removeTodo: (id) => {
@@ -710,7 +721,7 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
       },
       restoreTodo: (t, children = []) =>
         run(async () => {
-          const row = (x: Omit<Todo, 'id' | 'ownerId'>) => ({ owner_id: me_id, title: x.text, date: x.date, done: x.done, priority: x.priority, ...(x.position != null ? { position: x.position } : {}) })
+          const row = (x: Omit<Todo, 'id' | 'ownerId'>) => ({ owner_id: me_id, title: x.text, date: x.date, done: x.done, priority: x.priority, stars: x.stars ?? (x.priority ? 1 : 0), ...(x.position != null ? { position: x.position } : {}) })
           const r = await supabase.from('todos').insert(row(t)).select('id').single()
           if (r.error || !children.length) return r
           return supabase.from('todos').insert(children.map((c) => ({ ...row(c), parent_id: r.data.id })))

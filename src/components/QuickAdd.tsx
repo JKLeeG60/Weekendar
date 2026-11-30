@@ -128,7 +128,7 @@ export function QuickAddModal() {
               <>
                 <Row k={t('날짜')} v={fmtMonthDay(r.date)} />
                 <Row k={t('내용')} v={<b>{r.title || <span className="qa-need">{t('내용을 입력하세요')}</span>}</b>} />
-                {r.priority && <Row k={t('중요')} v={t('깃발 표시')} />}
+                {r.priority && <Row k={t('중요')} v={t('별 {n}개', { n: 1 })} />}
               </>
             )}
             <p className="qa-why">{force ? t('직접 바꿨어요') : why} · {t('Tab 으로 일정 ↔ 할 일')}</p>

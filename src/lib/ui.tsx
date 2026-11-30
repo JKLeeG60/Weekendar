@@ -15,6 +15,7 @@ export type ModalState =
   | { type: 'leave' }
   /** 업무 배정 (userIds: 미리 넣을 담당자) · 내가 배정한 업무 고치기 (todoId) */
   | { type: 'assign'; userIds?: string[]; todoId?: string }
+  | { type: 'todoEdit'; id: string }
   /** 내 목록 → 부재 관리 (휴가·출장 신청과 기록) */
   | { type: 'absence'; tab?: 'leave' | 'trip' | 'team' }
   /** 혼자 쓰다가 팀과 함께 쓰기 (팀 만들기 / 초대 코드로 참여) */

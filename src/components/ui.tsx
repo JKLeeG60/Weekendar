@@ -128,6 +128,7 @@ const PATHS: Record<string, ReactNode> = {
   down: <path d="M6 10l6 6 6-6" />,
   grid: <path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" />,
   swap: <path d="M7 4L3 8l4 4M3 8h14M17 20l4-4-4-4M21 16H7" />,
+  star: <path d="M12 3.5l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.9l-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z" />,
   pen: <path d="M4 20h4L19 9a2.1 2.1 0 00-3-3L5 17zM14.5 7.5l3 3" />,
   trash: <path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3" />,
   flag: <path d="M5 21V4M5 4h11l-2 4 2 4H5" />,

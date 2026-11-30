@@ -387,6 +387,10 @@ export interface Store {
   addTodo: (text: string, date: string, priority?: boolean) => void
   toggleTodo: (id: string) => void
   togglePriority: (id: string) => void
+  /** 할 일 글 고치기 (빈 글이면 그대로) */
+  renameTodo: (id: string, text: string) => void
+  /** 할 일 별점 0~3 */
+  setStars: (id: string, n: number) => void
   removeTodo: (id: string) => void
   /** 할 일을 다른 날로 옮기기 */
   moveTodo: (id: string, date: string) => void
@@ -942,7 +946,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       addTodo: (text, date, priority = false) =>
         set((p) => ({
           ...p,
-          todos: [...p.todos, { id: uid(), ownerId: p.currentUserId!, text, date, done: false, priority }],
+          todos: [...p.todos, { id: uid(), ownerId: p.currentUserId!, text, date, done: false, priority, stars: priority ? 1 : 0 }],
         })),
       // 상위 할 일을 끝내면 하위 할 일도 모두 끝낸다
       toggleTodo: (id) =>
@@ -960,6 +964,15 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         }),
       togglePriority: (id) =>
         set((p) => ({ ...p, todos: p.todos.map((t) => (t.id === id ? { ...t, priority: !t.priority } : t)) })),
+      renameTodo: (id, text) => {
+        const body = text.trim()
+        if (!body) return
+        set((p) => ({ ...p, todos: p.todos.map((t) => (t.id === id ? { ...t, text: body } : t)) }))
+      },
+      setStars: (id, n) => {
+        const v = Math.max(0, Math.min(3, Math.round(n)))
+        set((p) => ({ ...p, todos: p.todos.map((t) => (t.id === id ? { ...t, stars: v, priority: v > 0 } : t)) }))
+      },
       // 하위 할 일도 함께 지우고, 함께 옮긴다
       removeTodo: (id) => set((p) => {
         const x = p.todos.find((t) => t.id === id)

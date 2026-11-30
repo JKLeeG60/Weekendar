@@ -24,6 +24,8 @@ import { SettingsModal } from './Settings'
 import { QuickAddModal } from './QuickAdd'
 import { ShortcutsModal } from './Shortcuts'
 import { AbsenceModal } from './Absence'
+import { useEventActions } from './DayDrop'
+import { StarPick, starsOf } from './PersonalPanel'
 import { connectGcal, gcalStatus } from '../lib/gcal'
 
 const CATS = Object.keys(CATEGORY_LABEL) as Category[]
@@ -65,6 +67,7 @@ function ModalSwitch({ modal }: { modal: ModalState }) {
     case 'leave': return <LeaveModal />
     case 'teamup': return <TeamUpModal />
     case 'assign': return <AssignModal userIds={modal.userIds} todoId={modal.todoId} />
+    case 'todoEdit': return <TodoEditModal id={modal.id} />
     case 'absence': return <AbsenceModal tab={modal.tab} />
     case 'push': return <PushModal />
     case 'member': return <MemberMenu userId={modal.userId} x={modal.x} y={modal.y} />
@@ -1044,6 +1047,57 @@ function AssignModal({ userIds, todoId }: { userIds?: string[]; todoId?: string 
         </div>
         {err && <p className="error">{err}</p>}
         {!base && <p className="hint">{t('배정하면 담당자에게 알림이 가고, 끝내면 알려 드려요.')}</p>}
+      </div>
+    </Modal>
+  )
+}
+
+/** 할 일 수정 (휴대폰: 할 일을 왼쪽으로 밀고 '수정') */
+function TodoEditModal({ id }: { id: string }) {
+  const { db, renameTodo, moveTodo, setStars } = useStore()
+  const { closeModal, openModal, showToast } = useUI()
+  const act = useEventActions()
+  const base = db.todos.find((x) => x.id === id)
+  const [text, setText] = useState(base?.text ?? '')
+  const [date, setDate] = useState(base?.date ?? todayStr())
+  const [stars, setStarsLocal] = useState(base ? starsOf(base) : 0)
+  if (!base) return null
+  const save = () => {
+    if (text.trim() && text.trim() !== base.text) renameTodo(base.id, text)
+    if (date !== base.date) moveTodo(base.id, date)
+    if (stars !== starsOf(base)) setStars(base.id, stars)
+    closeModal()
+    showToast(t('할 일을 고쳤어요'))
+  }
+  return (
+    <Modal
+      title={t('할 일 수정')}
+      onClose={closeModal}
+      footer={
+        <>
+          <button className="btn danger-ghost left" onClick={() => { closeModal(); act.removeTodo(base) }}>{t('삭제')}</button>
+          <button className="btn ghost" onClick={closeModal}>{t('닫기')}</button>
+          <button className="btn primary" disabled={!text.trim()} onClick={save}>{t('저장')}</button>
+        </>
+      }
+    >
+      <div className="form">
+        <input className="title-input" value={text} onChange={(e) => setText(e.target.value)} placeholder={t('할 일')} maxLength={200} />
+        <div className="group">
+          <div className="gr">
+            <span>{t('날짜')}</span>
+            <span className="pills"><PickerField kind="date" value={date} onChange={setDate} label={t('날짜')} /></span>
+          </div>
+          <div className="gr">
+            <span>{t('별점')}<small className="gr-sub">{t('많을수록 위에')}</small></span>
+            <span className="pills"><StarPick value={stars} onPick={setStarsLocal} /></span>
+          </div>
+        </div>
+        {!base.done && (
+          <button className="btn ghost todo-to-event" onClick={() => openModal({ type: 'event', date: base.date, title: base.text, shared: false })}>
+            <Icon name="cal" size={16} /> {t('일정으로 잡기')}
+          </button>
+        )}
       </div>
     </Modal>
   )

@@ -151,6 +151,8 @@ export interface Todo {
   date: string
   done: boolean
   priority: boolean
+  /** 별점 0~3 (많을수록 목록 위). 없으면 예전 중요 표시로 0·1 */
+  stars?: number
   /** 상위 할 일 (한 단계까지) */
   parentId?: string
   /** 목록 안 순서 (작을수록 위). 없으면 예전 순서(중요 → 만든 순) */

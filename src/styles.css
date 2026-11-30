@@ -2457,3 +2457,27 @@ button.ccal-d.busy { animation: ccal-busy 0.8s ease infinite alternate; }
 .mm2-demo { display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0.2rem 0.75rem 0.5rem; }
 .mm2-demo button { padding: 0.3rem 0.65rem; border-radius: 99px; font-size: 0.8rem; background: var(--surface-2); }
 .mm2-demo button.on { background: var(--accent); color: #fff; }
+
+/* ───────── 할 일 줄 밀기: 왼쪽 = 수정·삭제, 오른쪽 = 별 3칸 ───────── */
+.swipe-act small { display: block; font-size: 0.66rem; font-weight: 650; margin-top: 0.1rem; }
+.swipe-del { align-content: center; }
+.swipe-edit { position: absolute; z-index: 0; top: 0; bottom: 0; width: 72px; display: grid; place-items: center; align-content: center; background: #8e8e93; color: #fff; }
+.swipe-row:not(.sliding) .swipe-edit { visibility: hidden; }
+.swipe-row.sliding-r:not(.open) .swipe-body { transition: none; }
+.todo-to-event { display: inline-flex; align-items: center; gap: 0.4rem; align-self: flex-start; }
+.swipe-lead { position: absolute; z-index: 0; left: 0; top: 0; bottom: 0; display: grid; place-items: center; background: #fff6db; border-radius: 0.7rem 0 0 0.7rem; }
+[data-theme='dark'] .swipe-lead { background: #3a3220; }
+.swipe-row:not(.sliding-r) .swipe-lead { visibility: hidden; }
+/* 별 3칸 고르기: 빈 별은 회색 테두리, 고른 칸까지 노랑 */
+.star-pick { display: inline-flex; gap: 0.15rem; }
+.star-pick button { width: 1.9rem; height: 1.9rem; border-radius: 50%; display: grid; place-items: center; color: #c7c7cc; }
+.star-pick button svg { fill: none; }
+.star-pick button.on { color: #ffb800; }
+.star-pick button.on svg { fill: currentColor; }
+/* 할 일 줄 별: 한 글자 폭에 아래에서 위로 */
+.todo-stars { display: inline-flex; flex-direction: column; align-items: center; width: 0.62rem; margin-right: 0.3rem; vertical-align: middle; line-height: 0; }
+.todo-stars i { font-style: normal; font-size: 0.46rem; line-height: 0.5rem; color: #ffb800; }
+.todo-stars i:not(.on) { visibility: hidden; }
+.star-btn.on { color: #ffb800; }
+.star-btn.on svg { fill: currentColor; }
+.gr-sub { display: block; font-size: 0.72rem; color: var(--faint); font-weight: 500; }

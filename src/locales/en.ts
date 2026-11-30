@@ -1130,4 +1130,10 @@ export const EN: Record<string, string | [string, string]> = {
   '내 화면에서 지우기': 'Remove from my view',
   '내 화면에서 공지를 지웠어요. 새 공지가 올라오면 다시 보여요': "Removed from your view. You'll see the next announcement.",
   '메뉴': 'Menu',
+  '할 일을 고쳤어요': 'To-do updated',
+  '할 일 수정': 'Edit to-do',
+  '별 {n}개': '{n} stars',
+  '별 {n}개 · 누르면 바뀌어요': '{n} stars · click to change',
+  '별점': 'Stars',
+  '많을수록 위에': 'More stars = higher',
 }

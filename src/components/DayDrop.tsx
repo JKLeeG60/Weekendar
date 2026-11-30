@@ -143,13 +143,17 @@ export function DayDropStrip() {
 const TRASH_W = 72
 
 export function GestureRow({
-  children, className, onDelete, drag, bodyProps,
+  children, className, onDelete, onEdit, lead, drag, bodyProps,
 }: {
   children: ReactNode
   className?: string
   /** 안쪽 줄에 붙일 속성 (PC 할 일의 브라우저 기본 끌기 등) */
   bodyProps?: HTMLAttributes<HTMLDivElement> & { draggable?: boolean }
   onDelete?: () => void
+  /** 왼쪽으로 밀면 휴지통 왼편에 '수정' (할 일) */
+  onEdit?: () => void
+  /** 오른쪽으로 밀면 왼쪽에 나오는 칸 (할 일: 별 3칸). close() 로 다시 닫는다 */
+  lead?: { width: number; render: (close: () => void) => ReactNode }
   /** 길게 눌러 끌기 (손가락): label = 표시 이름, onDrop = 놓은 날짜
    *  onStart / onMove / onEnd: 날짜가 아닌 곳(할 일 목록 안)에 놓는 것도 처리할 때 */
   drag?: {
@@ -166,7 +170,11 @@ export function GestureRow({
   const g = useRef<{ x0: number; y0: number; base: number; mode: 'idle' | 'swipe' | 'drag' | 'scroll'; timer: number | null; moved: boolean } | null>(null)
   const rowRef = useRef<HTMLDivElement>(null)
   const suppress = useRef(false)
-  const open = x <= -TRASH_W / 2
+  // 왼쪽으로 밀 때 나오는 버튼 폭 (수정 + 삭제), 오른쪽으로 밀 때 (고정)
+  const leftW = (onDelete ? TRASH_W : 0) + (onEdit ? TRASH_W : 0)
+  const rightW = lead ? lead.width : 0
+  const snap = (v: number) => (v <= -leftW / 2 && leftW ? -leftW : v >= rightW / 2 && rightW ? rightW : 0)
+  const open = x !== 0 && (x <= -leftW / 2 || x >= rightW / 2)
 
   // 끄는 중에는 화면이 스크롤되지 않게
   useEffect(() => {
@@ -182,7 +190,7 @@ export function GestureRow({
   return (
     <div
       ref={rowRef}
-      className={'swipe-row' + (open ? ' open' : '') + (x < 0 ? ' sliding' : '') + (lifted ? ' lifted' : '')}
+      className={'swipe-row' + (open ? ' open' : '') + (x < 0 ? ' sliding' : '') + (x > 0 ? ' sliding-r' : '') + (lifted ? ' lifted' : '')}
       onPointerDown={(e) => {
         if (e.button !== 0) return
         g.current = { x0: e.clientX, y0: e.clientY, base: x, mode: 'idle', timer: null, moved: false }
@@ -205,7 +213,7 @@ export function GestureRow({
         const dx = e.clientX - s.x0, dy = e.clientY - s.y0
         if (s.mode === 'drag') { moveDayDrag(e.clientX, e.clientY); drag?.onMove?.(e.clientX, e.clientY); return }
         if (s.mode === 'idle') {
-          if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) && onDelete) {
+          if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) && (leftW || rightW)) {
             s.mode = 'swipe'
             stopTimer()
             ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
@@ -216,7 +224,7 @@ export function GestureRow({
         }
         if (s.mode === 'swipe') {
           s.moved = true
-          setX(Math.max(-TRASH_W * 1.4, Math.min(0, s.base + dx)))
+          setX(Math.max(-leftW * 1.25, Math.min(rightW * 1.25, s.base + dx)))
         }
       }}
       onPointerUp={() => {
@@ -230,7 +238,7 @@ export function GestureRow({
           drag?.onEnd?.(!toDay)
           suppress.current = true
         } else if (s.mode === 'swipe') {
-          setX((v) => (v <= -TRASH_W / 2 ? -TRASH_W : 0))
+          setX(snap)
           suppress.current = true
         }
         if (suppress.current) setTimeout(() => (suppress.current = false), 0)
@@ -239,21 +247,31 @@ export function GestureRow({
         stopTimer()
         if (g.current?.mode === 'drag') { setLifted(false); endDayDrag(false); drag?.onEnd?.(false) }
         g.current = null
-        setX((v) => (v <= -TRASH_W / 2 ? -TRASH_W : 0))
+        setX(snap)
       }}
       onContextMenu={(e) => { if (drag) e.preventDefault() }}
       onClickCapture={(e) => {
         // 밀거나 끈 직후의 누름, 또는 휴지통이 열린 상태에서 다른 곳을 누르면 닫기만
-        if (suppress.current || (open && !(e.target as HTMLElement).closest('.swipe-del'))) {
+        if (suppress.current || (open && !(e.target as HTMLElement).closest('.swipe-act'))) {
           e.preventDefault()
           e.stopPropagation()
           if (!suppress.current) setX(0)
         }
       }}
     >
+      {lead && (
+        <div className="swipe-act swipe-lead" style={{ width: lead.width }}>
+          {lead.render(() => setX(0))}
+        </div>
+      )}
+      {onEdit && (
+        <button className="swipe-act swipe-edit" style={{ right: onDelete ? TRASH_W : 0 }} aria-label={t('수정')} onClick={() => { setX(0); onEdit() }} tabIndex={x < 0 ? 0 : -1}>
+          <Icon name="pen" size={19} /><small>{t('수정')}</small>
+        </button>
+      )}
       {onDelete && (
-        <button className="swipe-del" aria-label={t('삭제')} onClick={() => { setX(0); onDelete() }} tabIndex={open ? 0 : -1}>
-          <Icon name="trash" size={20} />
+        <button className="swipe-act swipe-del" aria-label={t('삭제')} onClick={() => { setX(0); onDelete() }} tabIndex={x < 0 ? 0 : -1}>
+          <Icon name="trash" size={20} />{onEdit && <small>{t('삭제')}</small>}
         </button>
       )}
       <div {...bodyProps} className={'swipe-body' + (className ? ' ' + className : '')} style={{ transform: x ? `translateX(${x}px)` : undefined }}>

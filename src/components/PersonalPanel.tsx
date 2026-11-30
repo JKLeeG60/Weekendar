@@ -132,7 +132,7 @@ function dueText(a: Todo, st: ReturnType<typeof dueState>) {
 }
 
 export function Todos() {
-  const { db, me, addTodo, toggleTodo, togglePriority, arrangeTodos, moveTodo, userOf, tableMembers } = useStore()
+  const { db, me, addTodo, toggleTodo, setStars, arrangeTodos, moveTodo, userOf, tableMembers } = useStore()
   const { selected, openModal, isMobile, showToast } = useUI()
   const act = useEventActions()
   const [text, setText] = useState('')
@@ -147,7 +147,8 @@ export function Todos() {
   // 순서: 직접 정한 순서(position)가 먼저, 아직 안 정한 것은 예전처럼 중요 → 만든 순
   const idx = new Map(db.todos.map((x, i) => [x.id, i]))
   const key = (x: Todo) => x.position ?? 100000 + (x.priority ? 0 : 50000) + (idx.get(x.id) ?? 0)
-  const byOrder = (a: Todo, b: Todo) => Number(a.done) - Number(b.done) || key(a) - key(b)
+  // 별이 많은 할 일이 위 (직접 정한 순서보다 먼저)
+  const byOrder = (a: Todo, b: Todo) => Number(a.done) - Number(b.done) || starsOf(b) - starsOf(a) || key(a) - key(b)
   const list = db.todos
     // 넘기기 설정이 켜져 있으면 지난 날의 못 끝낸 할 일도 함께 보여준다
     .filter((t) => t.ownerId === me?.id && (t.date === selected || (carry && t.date < selected && !t.done)))
@@ -328,6 +329,10 @@ export function Todos() {
             <GestureRow
               className={'todo-item' + (t.done ? ' done' : '')}
               onDelete={() => act.removeTodo(t)}
+              // 휴대폰: 왼쪽으로 밀면 수정·삭제, 오른쪽으로 밀면 고정
+              onEdit={isMobile ? () => openModal({ type: 'todoEdit', id: t.id }) : undefined}
+              // 오른쪽으로 밀면: 작은 빈 별 3칸 (누른 칸까지 채움, 같은 칸을 다시 누르면 지움)
+              lead={isMobile ? { width: 118, render: (close) => <StarPick value={starsOf(t)} onPick={(n) => { setStars(t.id, n); close() }} /> } : undefined}
               drag={!t.done ? {
                 label: t.text,
                 onDrop: (d) => act.moveTodo(t.id, d),
@@ -358,6 +363,8 @@ export function Todos() {
                 {t.done && <Icon name="check" size={13} />}
               </button>
               <span className="todo-text">
+                {/* 별점: 한 글자 칸 안에 아래에서 위로 쌓기 */}
+                {starsOf(t) > 0 && <StarStack n={starsOf(t)} />}
                 {t.text}
                 {carried(t) && (
                   <small className="todo-since">{tr('{date}부터 · {n}일째', { date: fmtHead(t.date), n: Math.round((parse(selected).getTime() - parse(t.date).getTime()) / 86400000) + 1 })}</small>
@@ -375,7 +382,7 @@ export function Todos() {
                 )}
                 {h === 'into' && <span className="todo-into">{tr('하위 할 일로')}</span>}
               </span>
-              {!t.done && (
+              {!t.done && !isMobile && (
                 <button
                   className="icon-btn tiny to-event"
                   onClick={() => openModal({ type: 'event', date: selected, title: t.text, shared: false })}
@@ -385,9 +392,12 @@ export function Todos() {
                   <Icon name="cal" size={14} />
                 </button>
               )}
-              <button className={'icon-btn tiny flag' + (t.priority ? ' on' : '')} onClick={() => togglePriority(t.id)} aria-label={tr('중요 표시')}>
-                <Icon name="flag" size={14} />
-              </button>
+              {/* 데스크톱: 누를 때마다 별 0 → 1 → 2 → 3 → 0 */}
+              {!isMobile && (
+                <button className={'icon-btn tiny flag star-btn' + (starsOf(t) ? ' on' : '')} onClick={() => setStars(t.id, (starsOf(t) + 1) % 4)} aria-label={tr('별 {n}개', { n: starsOf(t) })} title={tr('별 {n}개 · 누르면 바뀌어요', { n: starsOf(t) })}>
+                  <Icon name="star" size={14} />
+                </button>
+              )}
               <button className="icon-btn tiny del" onClick={() => act.removeTodo(t)} aria-label={tr('삭제')}>
                 <Icon name="x" size={14} />
               </button>
@@ -653,5 +663,30 @@ function Timeline({ occs, date, onAdd, onOpen, onChange, onDropTodo, onMoveDay, 
         })}
       </div>
     </div>
+  )
+}
+
+/** 할 일 별점 (예전 중요 표시는 별 1개) */
+export const starsOf = (t: Todo) => t.stars ?? (t.priority ? 1 : 0)
+
+/** 할 일 줄: 한 글자 칸 안에 작은 별을 아래에서 위로 n개 */
+export function StarStack({ n }: { n: number }) {
+  return (
+    <span className="todo-stars" aria-label={t('별 {n}개', { n })}>
+      {[3, 2, 1].map((i) => <i key={i} className={i <= n ? 'on' : ''}>★</i>)}
+    </span>
+  )
+}
+
+/** 별 3칸 고르기 (밀었을 때 · 수정 창). 같은 칸을 다시 누르면 0 */
+export function StarPick({ value, onPick }: { value: number; onPick: (n: number) => void }) {
+  return (
+    <span className="star-pick" role="radiogroup" aria-label={t('별점')}>
+      {[1, 2, 3].map((i) => (
+        <button key={i} type="button" role="radio" aria-checked={value === i} className={i <= value ? 'on' : ''} onClick={() => onPick(value === i ? 0 : i)} aria-label={t('별 {n}개', { n: i })}>
+          <Icon name="star" size={17} />
+        </button>
+      ))}
+    </span>
   )
 }
