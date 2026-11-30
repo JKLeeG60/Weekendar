@@ -1140,4 +1140,9 @@ export const EN: Record<string, string | [string, string]> = {
   '지난 할 일 · {n}': 'Overdue · {n}',
   '어제': 'Yesterday',
   '그제': '2 days ago',
+  '아래로 내리기': 'Minimize',
+  '원래 크기로': 'Restore size',
+  '크게': 'Enlarge',
+  '대화창 펼치기': 'Open chat',
+  '● 닫기 · ● 내리기 · ● 크게': '● Close · ● Minimize · ● Enlarge',
 }

@@ -2487,3 +2487,23 @@ button.ccal-d.busy { animation: ccal-busy 0.8s ease infinite alternate; }
 .tl-new { position: absolute; z-index: 4; left: 3.6rem; right: 0.2rem; border-radius: 0.55rem; background: color-mix(in srgb, var(--accent) 18%, transparent); border: 1.5px solid var(--accent); padding: 0.2rem 0.5rem; pointer-events: none; overflow: hidden; box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 22%, transparent); }
 .tl-new span { font-size: 0.78rem; font-weight: 700; color: var(--accent); white-space: nowrap; }
 .timeline.making, .timeline.making * { -webkit-user-select: none; user-select: none; }
+
+/* ───────── 데스크톱 대화창: 맥 창처럼 위쪽 막대 + 빨강·노랑·초록 ───────── */
+.chat-window { flex-direction: column; }
+.chat-window.big { top: 1.4rem; width: min(48rem, calc(100vw - 2.8rem)); }
+.chat-titlebar { flex: none; position: relative; height: 2.3rem; display: flex; align-items: center; padding: 0 0.85rem; background: var(--surface); border-bottom: 0.5px solid var(--line); cursor: grab; user-select: none; }
+.chat-window.dragging .chat-titlebar { cursor: grabbing; }
+.chat-window.big .chat-titlebar { cursor: default; }
+.chat-titlebar-t { position: absolute; left: 50%; transform: translateX(-50%); font-size: 0.8rem; font-weight: 700; color: var(--muted); pointer-events: none; }
+.chat-titlebar-tip { position: absolute; left: 0.5rem; top: calc(100% + 0.35rem); z-index: 5; white-space: nowrap; background: #1c1c1e; color: #fff; font-size: 0.74rem; font-weight: 600; padding: 0.35rem 0.6rem; border-radius: 0.5rem; animation: mcal-tip 0.25s ease-out; pointer-events: none; }
+.tl-lights { display: inline-flex; gap: 0.5rem; align-items: center; }
+.tl-lights button { width: 0.78rem; height: 0.78rem; border-radius: 50%; display: grid; place-items: center; color: rgba(0,0,0,0.55); box-shadow: inset 0 0 0 0.5px rgba(0,0,0,0.12); }
+.tl-lights button svg { opacity: 0; stroke-width: 3.2; transition: opacity 0.12s; }
+.tl-lights:hover button svg { opacity: 1; }
+.tl-lights .r { background: #ff5f57; }
+.tl-lights .y { background: #febc2e; }
+.tl-lights .g { background: #28c840; }
+.chat-mini { position: fixed; right: 1.4rem; bottom: 1.4rem; z-index: 45; display: flex; align-items: center; gap: 0.6rem; height: 2.75rem; padding: 0 1rem 0 0.9rem; border-radius: 99px; background: var(--surface); box-shadow: 0 10px 30px rgba(0,0,0,0.18), 0 0 0 0.5px var(--line); cursor: pointer; animation: chatin 0.2s ease; }
+.chat-mini:hover { box-shadow: 0 12px 34px rgba(0,0,0,0.22), 0 0 0 0.5px var(--line); }
+.chat-mini-t { font-size: 0.88rem; font-weight: 650; }
+.chat-mini-n { min-width: 1.3rem; padding: 0.05rem 0.45rem; border-radius: 99px; background: var(--red); color: #fff; font-size: 0.72rem; text-align: center; }

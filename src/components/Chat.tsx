@@ -63,7 +63,24 @@ export function ChatButton() {
 
 /** 데스크탑: 오른쪽 위에 뜨는 대화창 */
 export function ChatWindow() {
-  const { chatOpen, setChatOpen, modal } = useUI()
+  const { chatOpen, setChatOpen, modal, chatTab } = useUI()
+  const { chatUnread: teamUnread, dmUnread } = useStore()
+  // 맥 창처럼: 노랑 = 아래로 내리기(오른쪽 아래 알약), 초록 = 크게(화면 오른쪽에 꽉 차게)
+  const [mini, setMini] = useState(false)
+  const [big, setBig] = useState(false)
+  // 처음 한 번만 동그라미 안내
+  const [tip, setTip] = useState(false)
+  useEffect(() => {
+    if (!chatOpen) return
+    let seen = true
+    try { seen = localStorage.getItem('wk-tip-chatbar') === '1'; localStorage.setItem('wk-tip-chatbar', '1') } catch { /* 무시 */ }
+    if (seen) return
+    setTip(true)
+    const a = setTimeout(() => setTip(false), 4500)
+    return () => clearTimeout(a)
+  }, [chatOpen])
+  // 위 툴바 말풍선으로 다시 열면 알약은 없앤다
+  useEffect(() => { if (chatOpen) setMini(false) }, [chatOpen])
   useEffect(() => {
     if (!chatOpen) return
     const h = (e: globalThis.KeyboardEvent) => {
@@ -81,7 +98,7 @@ export function ChatWindow() {
     const el = winRef.current
     if (!el || e.button !== 0) return
     const target = e.target as HTMLElement
-    if (!target.closest('.chat-head, .chat-tabs') || target.closest('button')) return
+    if (big || !target.closest('.chat-titlebar, .chat-head, .chat-tabs') || target.closest('button')) return
     const r = el.getBoundingClientRect()
     const dx = e.clientX - r.left
     const dy = e.clientY - r.top
@@ -105,17 +122,41 @@ export function ChatWindow() {
     window.addEventListener('resize', fit)
     return () => window.removeEventListener('resize', fit)
   }, [pos])
-  if (!chatOpen) return null
+  const unread = teamUnread + dmUnread
+  const lights = (
+    <span className="tl-lights">
+      <button className="r" onClick={() => { setMini(false); setChatOpen(false) }} aria-label={t('대화창 닫기')} title={t('닫기 (Esc)')}><Icon name="x" size={8} /></button>
+      <button className="y" onClick={() => { setMini(true); setChatOpen(false) }} aria-label={t('아래로 내리기')} title={t('아래로 내리기')}><Icon name="down" size={9} /></button>
+      <button className="g" onClick={() => { setMini(false); if (!chatOpen) setChatOpen(true); setBig((v) => !v) }} aria-label={big ? t('원래 크기로') : t('크게')} title={big ? t('원래 크기로') : t('크게')}><Icon name={big ? 'chevD' : 'plus'} size={8} /></button>
+    </span>
+  )
+  // 내려 둔 대화창: 오른쪽 아래 알약 (누르면 다시 펼침)
+  if (!chatOpen) {
+    if (!mini) return null
+    return (
+      <div className="chat-mini" role="button" tabIndex={0} onClick={(e) => { if (!(e.target as HTMLElement).closest('.tl-lights')) setChatOpen(true) }} onKeyDown={(e) => { if (e.key === 'Enter') setChatOpen(true) }} aria-label={t('대화창 펼치기')}>
+        {lights}
+        <span className="chat-mini-t">{chatTab === 'dm' ? t('개인 대화') : t('팀 대화')}</span>
+        {unread > 0 && <b className="chat-mini-n">{unread > 99 ? '99+' : unread}</b>}
+      </div>
+    )
+  }
   return (
     <div
       ref={winRef}
-      className={'chat-window' + (dragging ? ' dragging' : '')}
+      className={'chat-window' + (dragging ? ' dragging' : '') + (big ? ' big' : '')}
       role="dialog"
       aria-label={t('팀 대화')}
       onPointerDown={startDrag}
-      style={pos ? { left: pos.x, top: pos.y, right: 'auto', bottom: 'auto', width: pos.w, height: pos.h } : undefined}
+      style={pos && !big ? { left: pos.x, top: pos.y, right: 'auto', bottom: 'auto', width: pos.w, height: pos.h } : undefined}
     >
-      <ChatPanel onClose={() => setChatOpen(false)} />
+      {/* 맨 위 창 막대: 잡고 끌면 옮겨지고, 왼쪽 동그라미는 닫기·내리기·크게 */}
+      <div className="chat-titlebar" onDoubleClick={(e) => { if (!(e.target as HTMLElement).closest('button')) setBig((v) => !v) }}>
+        {lights}
+        <span className="chat-titlebar-t">{chatTab === 'dm' ? t('개인 대화') : t('팀 대화')}</span>
+        {tip && <span className="chat-titlebar-tip">{t('● 닫기 · ● 내리기 · ● 크게')}</span>}
+      </div>
+      <ChatPanel />
     </div>
   )
 }
