@@ -72,6 +72,7 @@ export function DayAgenda() {
           // 초대받은 회의 · 휴가·출장 신청으로 생긴 일정은 끌어 옮기지 않는다 (부재 관리에서 바꿈)
           fixed={(o) => o.ownerId !== me?.id || absences.some((a) => a.eventId === o.baseId && a.status === 'approved')}
           onAdd={(t) => openModal({ type: 'event', date: selected, start: t })}
+          onAddRange={(st, en) => openModal({ type: 'event', date: selected, draft: { start: st, end: en } })}
           onOpen={(o) => openModal({ type: 'detail', occ: o })}
           onMoveDay={(o, day) => act.moveEvent(o.baseId, selected, day)}
           onChange={(o, start, end) => {
@@ -463,8 +464,10 @@ function layout(occs: Occurrence[]) {
 type Drag = { id: string; mode: 'move' | 'resize'; y0: number; s0: number; e0: number; s: number; e: number; active: boolean }
 const SNAP = 15
 
-function Timeline({ occs, date, onAdd, onOpen, onChange, onDropTodo, onMoveDay, fixed }: {
+function Timeline({ occs, date, onAdd, onAddRange, onOpen, onChange, onDropTodo, onMoveDay, fixed }: {
   occs: Occurrence[]; date: string
+  /** 빈 곳을 끌어서 고른 시간으로 일정 추가 (PC: 누른 채 끌기, 휴대폰: 길게 눌러 끌기) */
+  onAddRange?: (start: string, end: string) => void
   /** 끌어서 옮길 수 없는 일정 (초대받은 회의: 만든 사람만 옮긴다) */
   fixed?: (o: Occurrence) => boolean
   /** 끌어서 위 날짜 띠에 놓으면 그날로 옮기기 */
@@ -482,6 +485,11 @@ function Timeline({ occs, date, onAdd, onOpen, onChange, onDropTodo, onMoveDay, 
   const suppressClick = useRef(false)
   const holdTimer = useRef<number | null>(null)
   const [dropAt, setDropAt] = useState<number | null>(null)
+  // 빈 곳 끌어서 새 일정: a = 처음 누른 시각, b = 지금 시각 (분)
+  const [mk, setMk] = useState<{ a: number; b: number; y0: number; active: boolean } | null>(null)
+  const mkRef = useRef(mk)
+  mkRef.current = mk
+  const mkTimer = useRef<number | null>(null)
 
   const items = layout(occs)
   const first = Math.min(8, ...items.map((i) => Math.floor(i.s / 60)))
@@ -511,7 +519,7 @@ function Timeline({ occs, date, onAdd, onOpen, onChange, onDropTodo, onMoveDay, 
   useEffect(() => {
     const el = ref.current
     if (!el) return
-    const h = (e: TouchEvent) => { if (dragRef.current?.active) e.preventDefault() }
+    const h = (e: TouchEvent) => { if (dragRef.current?.active || mkRef.current?.active) e.preventDefault() }
     el.addEventListener('touchmove', h, { passive: false })
     return () => el.removeEventListener('touchmove', h)
   }, [])
@@ -578,12 +586,65 @@ function Timeline({ occs, date, onAdd, onOpen, onChange, onDropTodo, onMoveDay, 
     }
   }
 
+  // ── 빈 곳 끌어서 새 일정 ──
+  const mkRange = (m: { a: number; b: number }) => {
+    let st = Math.min(m.a, m.b), en = Math.max(m.a, m.b)
+    if (en - st < SNAP) en = st + SNAP
+    return { st: Math.max(0, st), en: Math.min(en, 23 * 60 + 59) }
+  }
+  function mkDown(e: React.PointerEvent) {
+    if (!onAddRange || e.button !== 0 || (e.target as HTMLElement).closest('.tl-event')) return
+    const a = Math.min(23 * 60 + 30, Math.max(0, Math.floor(minAt(e.clientY) / SNAP) * SNAP))
+    const m = { a, b: a + SNAP, y0: e.clientY, active: false }
+    ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
+    if (e.pointerType === 'touch') {
+      // 터치: 길게 누르면 30분 상자가 생기고, 그대로 끌어 길이를 정한다
+      mkTimer.current = window.setTimeout(() => {
+        setMk({ ...m, b: a + 30, active: true })
+        navigator.vibrate?.(10)
+      }, 350)
+    }
+    setMk(m)
+  }
+  function mkMove(e: React.PointerEvent) {
+    const m = mkRef.current
+    if (!m) return
+    const dy = e.clientY - m.y0
+    if (!m.active) {
+      if (e.pointerType === 'touch') {
+        if (Math.abs(dy) > 8) { if (mkTimer.current) window.clearTimeout(mkTimer.current); setMk(null) } // 스크롤하려는 것
+        return
+      }
+      if (Math.abs(dy) < 6) return
+    }
+    // 아래로 끌면 끝이, 위로 끌면 시작이 따라온다 (15분 단위)
+    const cur = minAt(e.clientY)
+    const b = Math.round(cur / SNAP) * SNAP
+    setMk({ ...m, active: true, b: Math.max(0, Math.min(24 * 60, b)) })
+  }
+  function mkUp() {
+    if (mkTimer.current) window.clearTimeout(mkTimer.current)
+    mkTimer.current = null
+    const m = mkRef.current
+    setMk(null)
+    if (!m?.active || !onAddRange) return
+    suppressClick.current = true
+    setTimeout(() => (suppressClick.current = false), 0)
+    const { st, en } = mkRange(m)
+    onAddRange(hhmm(st), hhmm(en))
+  }
+  const mkShow = mk?.active ? mkRange(mk) : null
+
   return (
     <div className="panel-scroll timeline-scroll" ref={ref}>
       <div
         ref={tlRef}
-        className={'timeline' + (drag?.active ? ' dragging' : '') + (dropAt !== null ? ' dropping' : '')}
+        className={'timeline' + (drag?.active ? ' dragging' : '') + (dropAt !== null ? ' dropping' : '') + (mk?.active ? ' making' : '')}
         style={{ height: `${(last - first + 1) * HOUR_H}rem` }}
+        onPointerDown={mkDown}
+        onPointerMove={mkMove}
+        onPointerUp={mkUp}
+        onPointerCancel={() => { if (mkTimer.current) window.clearTimeout(mkTimer.current); setMk(null) }}
         onClick={(e) => {
           if (suppressClick.current) return
           const m = minAt(e.clientY)
@@ -613,6 +674,12 @@ function Timeline({ occs, date, onAdd, onOpen, onChange, onDropTodo, onMoveDay, 
         {showNow && (
           <div className="now-line" style={{ top: `${topOf(nowMin)}rem` }}>
             <span>{hhmm(nowMin)}</span>
+          </div>
+        )}
+        {/* 끌어서 만드는 새 일정 상자 */}
+        {mkShow && (
+          <div className="tl-new" style={{ top: `${topOf(mkShow.st)}rem`, height: `${Math.max(((mkShow.en - mkShow.st) / 60) * HOUR_H, 0.9)}rem` }}>
+            <span>{hhmm(mkShow.st)}–{hhmm(mkShow.en)} {t('새 일정')}</span>
           </div>
         )}
         {dropAt !== null && (

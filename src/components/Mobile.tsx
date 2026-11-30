@@ -119,7 +119,7 @@ export function MobileMain() {
         {tab === 'chat' && <ChatPanel />}
       </div>
       {tab !== 'chat' && <Fab goTab={setTab} />}
-      {tip && (
+      {tip && tab === 'team' && (
         <button className={'m-tab-tip' + (solo ? '' : ' five')} onClick={seeTip}>
           {t('한 번 더 누르면 월간으로 볼 수 있어요')}
         </button>

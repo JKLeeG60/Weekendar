@@ -1136,4 +1136,5 @@ export const EN: Record<string, string | [string, string]> = {
   '별 {n}개 · 누르면 바뀌어요': '{n} stars · click to change',
   '별점': 'Stars',
   '많을수록 위에': 'More stars = higher',
+  '새 일정': 'New event',
 }

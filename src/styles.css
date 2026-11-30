@@ -2481,3 +2481,9 @@ button.ccal-d.busy { animation: ccal-busy 0.8s ease infinite alternate; }
 .star-btn.on { color: #ffb800; }
 .star-btn.on svg { fill: currentColor; }
 .gr-sub { display: block; font-size: 0.72rem; color: var(--faint); font-weight: 500; }
+
+/* 내 일정 타임라인: 빈 곳을 끌어서 새 일정 */
+.timeline.making { cursor: ns-resize; }
+.tl-new { position: absolute; z-index: 4; left: 3.6rem; right: 0.2rem; border-radius: 0.55rem; background: color-mix(in srgb, var(--accent) 18%, transparent); border: 1.5px solid var(--accent); padding: 0.2rem 0.5rem; pointer-events: none; overflow: hidden; box-shadow: 0 6px 16px color-mix(in srgb, var(--accent) 22%, transparent); }
+.tl-new span { font-size: 0.78rem; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.timeline.making, .timeline.making * { -webkit-user-select: none; user-select: none; }
