@@ -1120,4 +1120,11 @@ export const EN: Record<string, string | [string, string]> = {
   '주말 일정 {n}개 · 눌러서 펼치기': '{n} weekend events · click to show',
   '달성': 'Done',
   '달성 취소': 'Undo',
+  '팀 월간표': 'Team Month',
+  '월간표': 'Month',
+  '월간예정사항': 'Monthly Schedule',
+  '내 월간예정사항': 'My Monthly Schedule',
+  '한 번 더 누르면 월간으로 볼 수 있어요': 'Tap again for the month view',
+  '주간표로 보기': 'Open week',
+  '누구의 일정': 'Whose calendar',
 }

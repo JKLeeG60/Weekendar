@@ -19,6 +19,7 @@ import { AbsencePill } from './AbsencePill'
 import { dayOff, KIND_LABEL, leaveName, OFF_CATS, offHides, waitingOn } from '../lib/absence'
 import { SearchSheet } from './Search'
 import { DayDropStrip, GestureRow, Toast, useEventActions } from './DayDrop'
+import { MobileMonth } from './MobileMonth'
 import { dayDragActive, useDayDrag } from '../lib/dayDrag'
 
 type Tab = 'team' | 'me' | 'todo' | 'memo' | 'chat'
@@ -30,7 +31,7 @@ export function MobileMain() {
   const [tab, setTab] = useState<Tab>('team')
   const [pressTab, setPressTab] = useState<Tab | null>(null)
   const { toast, setChatOpen, chatOpen } = useUI()
-  const { db, me, chatUnread: teamUnread, chatMentions, dmUnread, solo, refresh } = useStore()
+  const { db, me, chatUnread: teamUnread, chatMentions, dmUnread, solo, refresh, tableMembers } = useStore()
   const bodyRef = useRef<HTMLDivElement>(null)
   // 팀 대화 + 1:1 대화 안 읽은 수
   const chatUnread = teamUnread + dmUnread
@@ -52,47 +53,93 @@ export function MobileMain() {
   const carry = me?.todoCarry !== false
   const left = db.todos.filter((t) => t.ownerId === me?.id && !t.done && (carry ? t.date <= selected : t.date === selected)).length
 
-  // 옆으로 밀기: 팀 주간표는 평일만 (금 다음은 다음 주 월), 나머지는 하루씩
+  // 팀 탭: 주간표 ↔ 월간표 (팀 탭을 한 번 더 누르면 바뀐다)
+  const [teamMode, setTeamMode] = useState<'week' | 'month'>('week')
+  const [flip, setFlip] = useState(0) // 바뀔 때마다 늘려서 등장 효과를 다시 건다
+  // 월간표에서 옆으로 밀면 바뀌는 사람: 팀 전체 · 나 · 팀원 … (처음은 항상 "나")
+  const order = solo ? [me?.id ?? ''] : ['all', ...tableMembers.filter((x) => x.userId === me?.id).map((x) => x.userId), ...tableMembers.filter((x) => x.userId !== me?.id).map((x) => x.userId)]
+  const [who, setWho] = useState<{ id: string; dir: 1 | -1 | 0 }>({ id: me?.id ?? 'all', dir: 0 })
+  const toMonth = () => { setWho({ id: me?.id ?? 'all', dir: 0 }); setTeamMode('month'); setFlip((n) => n + 1); seeTip() }
+  const toWeek = (d?: string) => { if (d) setSelected(d); setTeamMode('week'); setFlip((n) => n + 1) }
+  // 처음 한 번만: "한 번 더 누르면 월간으로" 말풍선
+  const [tip, setTip] = useState(false)
+  const seeTip = () => { setTip(false); try { localStorage.setItem('wk-tip-team-month', '1') } catch { /* 저장 못 해도 괜찮음 */ } }
+  useEffect(() => {
+    if (tab !== 'team' || teamMode !== 'week' || !me || me.tutorialSeen === false) return
+    let seen = true
+    try { seen = localStorage.getItem('wk-tip-team-month') === '1' } catch { /* 무시 */ }
+    if (seen) return
+    const a = setTimeout(() => setTip(true), 800)
+    return () => clearTimeout(a)
+  }, [tab, teamMode, me])
+  useEffect(() => {
+    if (!tip) return
+    const a = setTimeout(seeTip, 7000)
+    return () => clearTimeout(a)
+  }, [tip])
+
+  // 옆으로 밀기: 팀 주간표는 평일만 (금 다음은 다음 주 월), 나머지는 하루씩 / 월간표는 한 달씩
   const swipeDay = (dir: 1 | -1) => {
+    if (tab === 'team' && teamMode === 'month') {
+      const i = order.indexOf(who.id)
+      const next = order[i + dir]
+      if (next) setWho({ id: next, dir })
+      return
+    }
     if (tab !== 'team') { setSelected(addDays(selected, dir)); return }
     let d = addDays(selected, dir)
     while (!weekendVisible() && (parse(d).getDay() === 0 || parse(d).getDay() === 6)) d = addDays(d, dir)
     setSelected(d)
   }
-  const ptr = useGestures(bodyRef, { pull: tab !== 'chat', swipe: tab !== 'chat', refresh, onSwipe: swipeDay })
+  // 월간표 양 끝(팀 전체 / 마지막 팀원)에서는 더 넘어가지 않고 제자리로
+  const canGo = (dir: 1 | -1) => !(tab === 'team' && teamMode === 'month' && !order[order.indexOf(who.id) + dir])
+  const ptr = useGestures(bodyRef, { pull: tab !== 'chat', swipe: tab !== 'chat', refresh, onSwipe: swipeDay, canGo })
 
   return (
     <div className="m-app">
       {/* 팀 탭은 기존 제목(○○팀 주간예정사항), 나머지 탭은 탭 이름 */}
-      <Header mobileTitle={tab === 'team' ? (solo ? t('내 주간예정사항') : t('주간예정사항')) : t(TAB_TITLE[tab])} teamMenu={tab === 'team'} />
+      <Header mobileTitle={tab === 'team' ? (teamMode === 'month' ? (solo ? t('내 월간예정사항') : t('월간예정사항')) : solo ? t('내 주간예정사항') : t('주간예정사항')) : t(TAB_TITLE[tab])} teamMenu={tab === 'team'} />
       <div className="m-body" ref={bodyRef}>
         {/* 아래로 당겨 새로고침 (대화 탭 제외) */}
         <div className={'m-ptr' + (ptr.busy ? ' busy' : '')} style={{ height: ptr.dist, opacity: Math.min(1, ptr.dist / PTR_GO) }} role="status" aria-label={ptr.busy ? t('새로고침 중') : undefined}>
           <span className="m-ptr-ico" style={{ transform: ptr.busy ? undefined : `rotate(${ptr.dist * 4}deg)` }}><Icon name="refresh" size={18} /></span>
         </div>
-        {tab === 'team' && <MobileTeam />}
+        {tab === 'team' && (
+          <div key={flip} className={'m-team-wrap' + (flip ? (teamMode === 'month' ? ' to-month' : ' to-week') : '')}>
+            {teamMode === 'month' ? <MobileMonth who={who.id} dir={who.dir} toWeek={toWeek} /> : <MobileTeam />}
+          </div>
+        )}
         {tab === 'me' && <DayAgenda />}
         {tab === 'todo' && <Todos />}
         {tab === 'memo' && <MemoTab />}
         {tab === 'chat' && <ChatPanel />}
       </div>
       {tab !== 'chat' && <Fab goTab={setTab} />}
+      {tip && (
+        <button className={'m-tab-tip' + (solo ? '' : ' five')} onClick={seeTip}>
+          {t('한 번 더 누르면 월간으로 볼 수 있어요')}
+        </button>
+      )}
       {/* 혼자 쓸 때는 대화 탭이 없다 (주간표·내 일정·할 일·메모 4탭) */}
       <nav className={'m-tabs' + (solo ? '' : ' five')} aria-label={t('화면 전환')}>
         {([
-          ['team', solo ? '주간표' : '팀 주간표', 'cal'],
+          ['team', teamMode === 'month' ? (solo ? '월간표' : '팀 월간표') : solo ? '주간표' : '팀 주간표', teamMode === 'month' ? 'grid' : 'cal'],
           ['me', '내 일정', 'person'],
           ['todo', '할 일', 'list'],
           ['memo', '메모', 'note'],
           ['chat', '대화', 'chat'],
         ] as const).filter(([k]) => !(solo && k === 'chat')).map(([k, label, icon]) => (
           <button
-            key={k} className={'m-tab' + (tab === k ? ' on' : '') + (pressTab === k ? ' pressing' : '')} onClick={() => setTab(k)} aria-current={tab === k}
+            key={k} className={'m-tab' + (tab === k ? ' on' : '') + (pressTab === k ? ' pressing' : '')} aria-current={tab === k}
+            // 팀 탭을 보고 있을 때 한 번 더 누르면 주간표 ↔ 월간표
+            onClick={() => { if (k === 'team' && tab === 'team') { if (teamMode === 'week') toMonth(); else toWeek() } else setTab(k) }}
             // 누르는 동안 유리 방울 (아이폰은 :active 가 잘 안 먹어서 직접 표시)
             onPointerDown={() => setPressTab(k)} onPointerUp={() => setPressTab(null)} onPointerCancel={() => setPressTab(null)} onPointerLeave={() => setPressTab(null)}
           >
             <span className="m-tab-ico">
               <Icon name={icon} size={22} />
+              {/* 지금 보고 있는 팀 탭: 한 번 더 누르면 바뀐다는 작은 표시 */}
+              {k === 'team' && tab === 'team' && <i className="m-tab-sw" aria-hidden><Icon name="swap" size={9} /></i>}
               {k === 'todo' && left > 0 && <b>{left}</b>}
               {k === 'chat' && chatUnread > 0 && <b className={chatMentions > 0 ? 'at' : ''}>{chatMentions > 0 ? '@' : ''}{chatUnread > 99 ? '99+' : chatUnread}</b>}
             </span>
@@ -344,7 +391,7 @@ const SWIPE_GO = 60
  * 처음 움직인 방향으로 둘 중 하나만 정한다. 입력 중·끌어 옮기는 중·가로 스크롤 영역에서는 동작하지 않음.
  * touchmove 를 막아야(passive: false) 화면 전체가 같이 끌려가지 않는다.
  */
-function useGestures(ref: RefObject<HTMLDivElement | null>, o: { pull: boolean; swipe: boolean; refresh: () => Promise<void>; onSwipe: (dir: 1 | -1) => void }) {
+function useGestures(ref: RefObject<HTMLDivElement | null>, o: { pull: boolean; swipe: boolean; refresh: () => Promise<void>; onSwipe: (dir: 1 | -1) => void; canGo?: (dir: 1 | -1) => boolean }) {
   const [st, setSt] = useState({ dist: 0, busy: false })
   const busyRef = useRef(false)
   const opt = useRef(o)
@@ -420,8 +467,9 @@ function useGestures(ref: RefObject<HTMLDivElement | null>, o: { pull: boolean; 
       if (m === 'swipe') {
         const w = el.clientWidth
         const fast = Math.abs(dx) > 30 && Math.abs(dx) / Math.max(1, performance.now() - t0) > 0.45 // 휙 튕기기
-        if (Math.abs(dx) < SWIPE_GO && !fast) { paint(0, 1, 220); await wait(230); reset(); return }
         const dir: 1 | -1 = dx < 0 ? 1 : -1
+        // 짧게 밀었거나 더 넘어갈 곳이 없으면 제자리로
+        if ((Math.abs(dx) < SWIPE_GO && !fast) || opt.current.canGo?.(dir) === false) { paint(0, 1, 220); await wait(230); reset(); return }
         busyRef.current = true
         // ① 지금 목록이 민 방향으로 빠져나가고
         paint(-dir * w, 0.2, 170)

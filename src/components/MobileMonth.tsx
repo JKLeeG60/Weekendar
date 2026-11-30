@@ -1,0 +1,163 @@
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useStore } from '../lib/store'
+import { useUI } from '../lib/ui'
+import { dowHeads, fmtMonthDay, holidayLabel, holidayName, monthGrid, parse, todayStr } from '../lib/date'
+import { isMultiDay, occurrencesOn } from '../lib/events'
+import { getLang, t } from '../lib/i18n'
+import { CATEGORY_LABEL } from '../lib/types'
+import { Avatar, Icon } from './ui'
+
+const MONTH_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const RANGE = 12 // 지금 달 앞뒤로 몇 달씩 이어 붙일지
+
+type YM = { y: number; m: number }
+const shift = ({ y, m }: YM, n: number): YM => { const k = y * 12 + m + n; return { y: Math.floor(k / 12), m: ((k % 12) + 12) % 12 } }
+const key = ({ y, m }: YM) => `${y}-${m}`
+const monthName = (m: number) => (getLang() === 'en' ? MONTH_EN[m] : `${m + 1}월`)
+
+/**
+ * 휴대폰 팀 월간표: 팀 주간표 탭을 한 번 더 누르면 나온다.
+ * - 위아래로 스크롤하면 달이 끊김 없이 이어진다 (아이폰 캘린더처럼)
+ * - 옆으로 밀면 팀 전체 · 나 · 팀원 순서로 사람이 바뀐다 (Mobile.tsx 가 who 를 바꿈)
+ * - 큰 제목 오른쪽 알약이 지금 누구 달력인지 보여 준다
+ * - 날짜를 누르면 아래에서 그날 일정이 올라온다
+ */
+export function MobileMonth({ who, dir, toWeek }: { who: string; dir: 1 | -1 | 0; toWeek: (d: string) => void }) {
+  const { db, me, tableMembers, userOf, solo } = useStore()
+  const { selected, openModal } = useUI()
+  const today = todayStr()
+  const anchor = useRef<YM>({ y: parse(selected).getFullYear(), m: parse(selected).getMonth() }).current
+  const months = useMemo(() => Array.from({ length: RANGE * 2 + 1 }, (_, i) => shift(anchor, i - RANGE)), [anchor])
+  const [title, setTitle] = useState<YM>(anchor)
+  const [pick, setPick] = useState<string | null>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+
+  const mine = who === me?.id
+  const ids = useMemo(() => new Set(tableMembers.map((x) => x.userId)), [tableMembers])
+  // 다른 사람은 팀에 공유한 일정만, 나는 전부
+  const evs = useMemo(() => {
+    if (who === 'all') return db.events.filter((e) => ids.has(e.ownerId) && (e.ownerId === me?.id || e.shared))
+    return db.events.filter((e) => e.ownerId === who && (mine || e.shared))
+  }, [db.events, who, me?.id, ids, mine])
+
+  // 처음에는 고른 날의 달이 맨 위에 오게
+  useLayoutEffect(() => {
+    const el = scroller.current?.querySelector<HTMLElement>(`[data-ym="${key(anchor)}"]`)
+    if (el && scroller.current) scroller.current.scrollTop = el.offsetTop
+  }, [anchor])
+
+  // 스크롤하면 맨 위 큰 제목이 지금 보이는 달로 바뀐다
+  const onScroll = () => {
+    const box = scroller.current
+    if (!box) return
+    const top = box.scrollTop + 40
+    let cur = months[0]
+    for (const s of box.querySelectorAll<HTMLElement>('[data-ym]')) {
+      if (s.offsetTop <= top) { const [y, m] = s.dataset.ym!.split('-').map(Number); cur = { y, m } } else break
+    }
+    if (key(cur) !== key(title)) setTitle(cur)
+  }
+  const goToday = () => {
+    const d = parse(today)
+    const el = scroller.current?.querySelector<HTMLElement>(`[data-ym="${d.getFullYear()}-${d.getMonth()}"]`)
+    if (el) scroller.current!.scrollTo({ top: el.offsetTop, behavior: 'smooth' })
+  }
+  const isNow = title.y === parse(today).getFullYear() && title.m === parse(today).getMonth()
+
+  // 사람이 바뀌면 아래 시트는 닫는다
+  useEffect(() => { setPick(null) }, [who])
+
+  // 요일 머리: 월요일부터
+  const heads = dowHeads()
+  const monHeads = [...heads.slice(1), heads[0]]
+
+  // 지금 누구 달력인지 (큰 제목 오른쪽 알약)
+  const mem = tableMembers.find((x) => x.userId === who)
+  const role = mem ? (mem.role === 'leader' ? t('팀장') : mem.title || '') : ''
+  const whoLabel = who === 'all' ? t('팀 전체') : mine ? t('내 일정') : role ? `${userOf(who).name} · ${role}` : userOf(who).name
+
+  const list = pick ? occurrencesOn(evs, pick) : []
+
+  return (
+    <div className="mcal">
+      <div className="mcal-head">
+        <h2>{monthName(title.m)}<small>{title.y}</small></h2>
+        {!isNow && <button className="mcal-today" onClick={goToday}>{t('오늘')}</button>}
+        {!solo && (
+          <span key={who} className={'mcal-who' + (who === 'all' ? ' all' : mine ? ' me' : '')} data-dir={dir} aria-live="polite">
+            {who === 'all' ? <span className="mcal-who-ic"><Icon name="users" size={12} /></span> : <Avatar name={userOf(who).name} size={20} />}
+            {whoLabel}
+          </span>
+        )}
+      </div>
+      <div className="mcal-wd">{monHeads.map((d, i) => <span key={i} className={i >= 5 ? 'we' : ''}>{d}</span>)}</div>
+
+      {/* 옆으로 밀면 이 부분이 움직인다 (m-scroll) */}
+      <div className="m-scroll mcal-scroll" ref={scroller} onScroll={onScroll}>
+        {months.map((ym) => {
+          // 월요일 시작 칸: 그 달 날짜만, 앞뒤는 빈칸
+          const all = monthGrid(ym.y, ym.m).filter((d) => parse(d).getMonth() === ym.m)
+          const lead = (parse(all[0]).getDay() + 6) % 7
+          const cells: (string | null)[] = [...Array(lead).fill(null), ...all]
+          while (cells.length % 7) cells.push(null)
+          return (
+            <section key={key(ym)} data-ym={key(ym)} className="mcal-month">
+              <h3 style={{ paddingLeft: `calc(${(lead / 7) * 100}% + 0.35rem)` }}>
+                {monthName(ym.m)}{ym.m === 0 && <small>{ym.y}</small>}
+              </h3>
+              <div className="mcal-grid">
+                {cells.map((d, i) => {
+                  if (!d) return <span key={'x' + i} className="mcal-d empty" />
+                  const occ = occurrencesOn(evs, d)
+                  return (
+                    <button
+                      key={d}
+                      className={'mcal-d' + (i % 7 >= 5 ? ' we' : '') + (holidayName(d) ? ' red' : '') + (d === pick ? ' sel' : '')}
+                      onClick={() => setPick(pick === d ? null : d)}
+                      aria-label={fmtMonthDay(d)}
+                    >
+                      <span className={'n' + (d === today ? ' today' : '')}>{parse(d).getDate()}</span>
+                      {occ.slice(0, 2).map((o) => <i key={o.id} className="mcal-chip" data-cat={o.category}>{o.title}</i>)}
+                      {occ.length > 2 && <i className="mcal-more">+{occ.length - 2}</i>}
+                    </button>
+                  )
+                })}
+              </div>
+            </section>
+          )
+        })}
+      </div>
+
+      {/* 날짜를 누르면: 아래에서 그날 일정이 올라온다 */}
+      {pick && (
+        <>
+          <div className="mcal-scrim" onClick={() => setPick(null)} />
+          <div className="mcal-sheet" role="dialog" aria-label={fmtMonthDay(pick)}>
+            <button className="mcal-grab" onClick={() => setPick(null)} aria-label={t('닫기')} />
+            <div className="mcal-sheet-head">
+              <b>{fmtMonthDay(pick)}{!solo && who !== 'all' && !mine ? ` · ${userOf(who).name}` : ''}{holidayName(pick) ? ` · ${holidayLabel(pick)}` : ''}</b>
+              <button className="mcal-goweek" onClick={() => toWeek(pick)}>{t('주간표로 보기')}<Icon name="chevR" size={14} /></button>
+            </div>
+            {list.length === 0 ? (
+              <p className="m-none">{t('일정 없음')}</p>
+            ) : (
+              <ul className="mo-list">
+                {list.map((o) => (
+                  <li key={o.id}>
+                    <button className="m-item" data-cat={o.category} onClick={() => openModal({ type: 'detail', occ: o })}>
+                      {isMultiDay(o) ? <span className="m-time allday-time">{t('종일')}</span> : <span className="m-time">{o.start}<small>{o.end}</small></span>}
+                      <span className="m-main"><b>{o.title}</b>{o.place && <small>{o.place}</small>}</span>
+                      {who === 'all'
+                        ? <span className="mcal-owner">{userOf(o.ownerId).name}</span>
+                        : <span className="cat-tag" data-cat={o.category}>{t(CATEGORY_LABEL[o.category])}</span>}
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </>
+      )}
+    </div>
+  )
+}

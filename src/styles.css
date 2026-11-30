@@ -2367,3 +2367,59 @@ button.ccal-d.busy { animation: ccal-busy 0.8s ease infinite alternate; }
 .goal-acts button:active { transform: scale(0.96); }
 .goal-acts .del { color: #ffe1de; background: rgba(255,255,255,0.12); }
 .goal-acts .del.sure { background: #ff3b30; color: #fff; }
+
+/* ───────── 휴대폰 팀 월간표 (팀 탭을 한 번 더 누르면) ───────── */
+.m-team-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.m-team-wrap.to-month { animation: mcal-in 0.36s cubic-bezier(.2,.8,.2,1); transform-origin: 50% 70%; }
+.m-team-wrap.to-week { animation: mcal-out 0.36s cubic-bezier(.2,.8,.2,1); transform-origin: 50% 30%; }
+@keyframes mcal-in { from { opacity: 0; transform: scale(1.12); } to { opacity: 1; transform: none; } }
+@keyframes mcal-out { from { opacity: 0; transform: scale(0.9); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .m-team-wrap.to-month, .m-team-wrap.to-week { animation: none; } }
+
+/* 지금 보고 있는 팀 탭의 ⇄ 표시 */
+.m-tab-sw { position: absolute; top: -0.25rem; right: -0.7rem; width: 0.95rem; height: 0.95rem; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; box-shadow: 0 0 0 1.5px var(--surface); }
+.m-tab-sw svg { stroke-width: 3; }
+/* 처음 한 번만 뜨는 말풍선 */
+.m-tab-tip { position: absolute; z-index: 40; left: 1rem; bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); max-width: 15rem; padding: 0.65rem 0.85rem; border-radius: 0.9rem; background: #1c1c1e; color: #fff; font-size: 0.84rem; font-weight: 600; text-align: left; box-shadow: 0 8px 22px rgba(0,0,0,0.25); animation: mcal-tip 0.3s ease-out; }
+.m-tab-tip::after { content: ''; position: absolute; left: 2rem; bottom: -0.4rem; border: 0.45rem solid transparent; border-top-color: #1c1c1e; border-bottom: 0; }
+@keyframes mcal-tip { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+
+.mcal { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 -1rem; background: var(--surface); border-radius: 1.2rem 1.2rem 0 0; }
+/* 큰 달 제목 + 누구 달력인지 알약 */
+.mcal-head { flex: none; display: flex; align-items: center; gap: 0.5rem; padding: 0.7rem 1.1rem 0.2rem; }
+.mcal-head h2 { margin: 0 auto 0 0; font-size: 2.1rem; font-weight: 800; letter-spacing: -0.02em; line-height: 1.1; }
+.mcal-head h2 small { margin-left: 0.45rem; font-size: 0.95rem; font-weight: 600; color: var(--faint); letter-spacing: 0; }
+.mcal-today { flex: none; font-size: 0.78rem; font-weight: 650; color: var(--accent); padding: 0.28rem 0.6rem; border-radius: 99px; background: color-mix(in srgb, var(--accent) 10%, transparent); }
+.mcal-who { flex: none; display: inline-flex; align-items: center; gap: 0.35rem; max-width: 11rem; padding: 0.22rem 0.65rem 0.22rem 0.25rem; border-radius: 99px; font-size: 0.78rem; font-weight: 700; color: var(--text); background: var(--surface-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; animation: mcal-who-in 0.32s cubic-bezier(.2,.8,.2,1); }
+.mcal-who.me, .mcal-who.all { color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, transparent); }
+.mcal-who[data-dir='1'] { --from: 1.4rem; }
+.mcal-who[data-dir='-1'] { --from: -1.4rem; }
+.mcal-who-ic { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; background: var(--accent); color: #fff; }
+@keyframes mcal-who-in { from { opacity: 0; transform: translateX(var(--from, 0)) scale(0.92); } to { opacity: 1; transform: none; } }
+/* 요일 머리 */
+.mcal-wd { flex: none; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); padding: 0.5rem 0.25rem 0.35rem; border-bottom: 0.5px solid var(--line); text-align: center; font-size: 0.7rem; font-weight: 600; color: var(--muted); }
+.mcal-wd .we { color: var(--faint); }
+/* 달이 이어지는 스크롤 */
+.mcal-scroll { position: relative; gap: 0; padding: 0 0.25rem calc(6.2rem + env(safe-area-inset-bottom, 0px)); }
+.mcal-month h3 { margin: 0; padding-top: 0.9rem; padding-bottom: 0.1rem; font-size: 1.2rem; font-weight: 800; color: var(--text); }
+.mcal-month h3 small { margin-left: 0.35rem; font-size: 0.8rem; color: var(--faint); font-weight: 600; }
+.mcal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.mcal-d { min-width: 0; min-height: 6.4rem; display: flex; flex-direction: column; align-items: stretch; gap: 0.12rem; padding: 0.35rem 0.1rem 0.25rem; border-top: 0.5px solid var(--line); text-align: center; overflow: hidden; }
+.mcal-d.empty { border-top-color: transparent; }
+.mcal-d .n { align-self: center; display: grid; place-items: center; width: 1.85rem; height: 1.85rem; border-radius: 50%; font-size: 1.08rem; font-weight: 650; }
+.mcal-d.we .n { color: var(--faint); }
+.mcal-d.red .n { color: var(--red); }
+.mcal-d .n.today { background: var(--red); color: #fff; }
+.mcal-d.sel { background: color-mix(in srgb, var(--accent) 8%, transparent); border-radius: 0.6rem; }
+.mcal-d.sel .n:not(.today) { background: var(--text); color: var(--surface); }
+.mcal-chip { display: block; font-style: normal; font-size: 0.6rem; font-weight: 650; line-height: 1.4; text-align: left; padding: 0 0.22rem; border-radius: 0.25rem; white-space: nowrap; overflow: hidden; color: var(--cc, var(--accent)); background: color-mix(in srgb, var(--cc, var(--accent)) 14%, transparent); }
+.mcal-more { font-style: normal; font-size: 0.58rem; font-weight: 600; color: var(--faint); text-align: left; padding-left: 0.22rem; }
+/* 날짜를 누르면: 아래에서 올라오는 시트 */
+.mcal-scrim { position: fixed; inset: 0; z-index: 34; }
+.mcal-sheet { position: fixed; z-index: 35; left: 0.6rem; right: 0.6rem; bottom: calc(5.5rem + env(safe-area-inset-bottom, 0px)); max-height: 50vh; overflow: auto; padding: 0.3rem 0.95rem 0.8rem; border-radius: 1.3rem; background: var(--surface); box-shadow: 0 -4px 30px rgba(0,0,0,0.14), 0 0 0 0.5px var(--line); animation: mcal-up 0.28s cubic-bezier(.2,.8,.2,1); }
+@keyframes mcal-up { from { opacity: 0; transform: translateY(24px); } to { opacity: 1; transform: none; } }
+.mcal-grab { display: block; width: 2.4rem; height: 0.32rem; margin: 0.25rem auto 0.6rem; border-radius: 99px; background: var(--line); }
+.mcal-sheet-head { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin-bottom: 0.45rem; }
+.mcal-sheet-head b { font-size: 1rem; font-weight: 750; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mcal-goweek { flex: none; display: inline-flex; align-items: center; gap: 0.1rem; font-size: 0.8rem; font-weight: 650; color: var(--accent); }
+.mcal-owner { flex: none; font-size: 0.72rem; font-weight: 600; color: var(--muted); }

@@ -18,7 +18,7 @@ export function Header({ mobileTitle, eyebrow, teamMenu }: { mobileTitle?: strin
   // 두 팀에 속해 있으면 팀 전환 (데스크탑: 왼쪽 끝 버튼, 휴대폰: 제목을 눌러 목록)
   const multi = myTeams.length > 1
   const [teamOpen, setTeamOpen] = useState(false)
-  const { selected, setSelected, openModal, monthView, setMonthView, searchOpen, setSearchOpen } = useUI()
+  const { selected, setSelected, openModal, monthView, setMonthView, searchOpen, setSearchOpen, isMobile } = useUI()
   const [pop, setPop] = useState<'bell' | 'menu' | null>(null)
   // 단축키(알림)로 알림 목록 열고 닫기
   useEffect(() => {
@@ -82,10 +82,10 @@ export function Header({ mobileTitle, eyebrow, teamMenu }: { mobileTitle?: strin
         {/* 검색 (데스크탑 ⌘F, 휴대폰은 달력 아이콘 왼쪽) */}
         <button className={'icon-btn' + (searchOpen ? ' on' : '')} onClick={() => setSearchOpen(true)} aria-label={t('검색')} title={t('검색 (⌘F)')}><Icon name="search" /></button>
         {!solo && <ChatButton />}
-        {/* 내 월간 일정 */}
-        <button className={'icon-btn' + (monthView ? ' on' : '')} onClick={() => (monthView ? setMonthView(null) : me && openModal({ type: 'month', userId: me.id }))} aria-label={t('내 월간 일정')} title={monthView ? t('주간 팀 표로') : t('내 월간 일정')}>
+        {/* 내 월간 일정 (휴대폰은 팀 탭을 한 번 더 누르면 월간표) */}
+        {!isMobile && <button className={'icon-btn' + (monthView ? ' on' : '')} onClick={() => (monthView ? setMonthView(null) : me && openModal({ type: 'month', userId: me.id }))} aria-label={t('내 월간 일정')} title={monthView ? t('주간 팀 표로') : t('내 월간 일정')}>
           <Icon name="cal" />
-        </button>
+        </button>}
         <div className="rel">
           <button className="icon-btn" onClick={() => setPop(pop === 'bell' ? null : 'bell')} aria-label={t('알림')} title={t('알림')}>
             <Icon name="bell" />
