@@ -27,6 +27,8 @@ import { AbsenceModal } from './Absence'
 import { useEventActions } from './DayDrop'
 import { StarPick, starsOf } from './PersonalPanel'
 import { connectGcal, gcalStatus } from '../lib/gcal'
+import { PlaceRoomField, RoomAdmin, RoomClash, useRoomBookings } from './RoomPick'
+import { roomClash } from '../lib/rooms'
 
 const CATS = Object.keys(CATEGORY_LABEL) as Category[]
 /** 휴가·반차·출장은 부재 관리에서 신청한다 (이미 그 분류인 일정을 고칠 때만 보인다) */
@@ -90,7 +92,7 @@ const addHour = (t: string) => {
 }
 
 function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft }: { date: string; start?: string; occ?: Occurrence; titleHint?: string; sharedHint?: boolean; draft?: Partial<EventItem> }) {
-  const { db, addEvent, updateEvent, deleteEvent, mode, me, solo } = useStore()
+  const { db, addEvent, updateEvent, deleteEvent, mode, me, solo, meetingRooms } = useStore()
   const { closeModal, showToast } = useUI()
   const base: EventItem | undefined = occ ? db.events.find((e) => e.id === occ.baseId) : undefined
   const [title, setTitle] = useState(draft?.title ?? base?.title ?? titleHint ?? '')
@@ -112,10 +114,17 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft 
   // 여러 날(종일) 일정: 예) 월~수 출장
   const [multi, setMulti] = useState(draft ? !!draft.endDate : base ? isMultiDay(base) : false)
   const [endDate, setEndDate] = useState(draft?.endDate ?? (base?.endDate && base.endDate > base.date ? base.endDate : addDays(base?.date ?? date, 2)))
-  const bad = !title.trim() || (multi ? endDate <= d : end <= start)
+  const badBase = !title.trim() || (multi ? endDate <= d : end <= start)
   // 회의 참석자 (나는 빼고). 여러 날 일정·혼자 쓰기에는 없다
   const [att, setAtt] = useState<string[]>((draft?.attendees ?? base?.attendees ?? []).map((a) => a.userId))
   const withAtt = !solo && !multi
+  // 회의실 예약 (여러 날 일정에는 없음)
+  const [roomId, setRoomId] = useState<string | undefined>(draft && 'roomId' in draft ? draft.roomId : base?.roomId)
+  const useRooms = !solo && !multi && meetingRooms.length > 0
+  const bookings = useRoomBookings(d, useRooms)
+  const slot = useRooms ? { date: d, start, end, repeat, until: base?.until } : null
+  const people = (withAtt ? att.length : 0) + 1
+  const clash = !!(slot && roomId && end > start && roomClash(bookings, roomId, slot, base?.id))
   // 모두 비는 시간 화면 (창 안에서 넘어가는 화면)
   const [finding, setFinding] = useState(false)
   const [pick, setPick] = useState<{ date: string; start: number } | null>(null)
@@ -125,10 +134,13 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft 
     setCategory(c)
   }
 
+  const bad = badBase || clash
+
   function save() {
+    const room = useRooms && roomId && meetingRooms.some((r) => r.id === roomId) ? roomId : undefined
     const data = multi
-      ? { title: title.trim(), date: d, endDate, start: '00:00', end: '23:59', place: place.trim(), category, repeat: 'none' as Repeat, shared, remind: undefined, gcal }
-      : { title: title.trim(), date: d, endDate: undefined, start, end, place: place.trim(), category, repeat, shared, remind, gcal }
+      ? { title: title.trim(), date: d, endDate, start: '00:00', end: '23:59', place: place.trim(), category, repeat: 'none' as Repeat, shared, remind: undefined, gcal, roomId: undefined }
+      : { title: title.trim(), date: d, endDate: undefined, start, end, place: place.trim(), category, repeat, shared, remind, gcal, roomId: room }
     if (data.remind !== undefined) askNotifyPermission()
     // 참석자: 있거나 원래 있었을 때만 보낸다 (응답은 저장소가 그대로 지킨다)
     const people = withAtt ? att : []
@@ -144,7 +156,7 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft 
   function linkGoogle() {
     const kept: Partial<EventItem> = multi
       ? { title, date: d, endDate, place, category, shared, gcal: true }
-      : { title, date: d, start, end, place, category, repeat, shared, remind, gcal: true, attendees: att.map((u) => ({ userId: u, status: 'pending' as const })) }
+      : { title, date: d, start, end, place, category, repeat, shared, remind, gcal: true, roomId, attendees: att.map((u) => ({ userId: u, status: 'pending' as const })) }
     connectGcal({ type: 'event', date: d, event: occ, draft: kept }, me?.email)
   }
 
@@ -221,10 +233,17 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft 
                 : <PickerField kind="time" value={end} onChange={setEnd} label={t('종료 시간')} bad={end <= start} />}
             </span>
           </div>
-          <label className="gr"><span>{t('장소')}</span><input value={place} onChange={(e) => setPlace(e.target.value)} placeholder={t('장소 추가')} /></label>
+          <PlaceRoomField place={place} setPlace={setPlace} roomId={roomId} setRoomId={setRoomId} slot={slot} people={people} skipId={base?.id} bookings={bookings} />
         </div>
         {multi ? endDate <= d && <p className="error">{t('종료 날짜는 시작 날짜 이후여야 해요.')}</p>
           : end <= start && <p className="error">{t('종료 시간은 시작 시간 이후여야 해요.')}</p>}
+        {slot && roomId && end > start && (
+          <RoomClash
+            roomId={roomId} slot={slot} skipId={base?.id} bookings={bookings} people={people}
+            onRoom={(id) => { setRoomId(id); setPlace(meetingRooms.find((r) => r.id === id)?.name ?? place) }}
+            onStart={(a, b) => { setStart(a); setEnd(b) }}
+          />
+        )}
         <div className="group">
           <div className="gr col">
             <span>{t('카테고리')}</span>
@@ -622,6 +641,8 @@ function AdminModal() {
         <WeekendToggle />
 
         <ChatRetention />
+
+        <RoomAdmin />
 
         {pending.length > 0 && (
           <section>

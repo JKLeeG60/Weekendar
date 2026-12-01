@@ -2614,3 +2614,59 @@ body:has(.memo-sheet.open.side) .panel-handle { opacity: 0; pointer-events: none
 .drive-ask li b { flex: none; width: 1.35rem; height: 1.35rem; border-radius: 50%; display: grid; place-items: center; font-size: 0.72rem; background: var(--accent-soft); color: var(--accent); }
 .drive-go { display: block; width: 100%; height: 3rem; border-radius: 0.9rem; background: var(--accent); color: #fff; font-size: 1rem; font-weight: 700; }
 .drive-later { display: block; width: 100%; padding: 0.75rem 0 0.2rem; color: var(--muted); font-size: 0.9rem; }
+
+/* ───────── 회의실 (1차) ───────── */
+/* 데스크탑 보기 전환: 팀 일정 | 월간 일정 | 회의실 (왼쪽 위) */
+#tb-left { flex-direction: column; align-items: flex-start; justify-content: center; gap: 0.45rem; }
+.view-seg { display: inline-flex; padding: 2px; border-radius: 0.7rem; background: rgba(118, 118, 128, 0.12); flex: none; }
+.view-seg button { padding: 0.32rem 0.85rem; border-radius: 0.55rem; font-size: 0.85rem; font-weight: 600; color: var(--muted); white-space: nowrap; }
+.view-seg button:hover { color: var(--text); }
+.view-seg button.on { background: var(--surface); color: var(--text); box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12), 0 0 0 0.5px rgba(0, 0, 0, 0.04); }
+[data-theme='dark'] .view-seg button.on { background: #636366; }
+/* 회의실 주간표 */
+.room-who { display: flex; align-items: center; gap: 0.6rem; padding: 0 0.2rem; text-align: left; }
+.room-ic { flex: none; width: 2rem; height: 2rem; border-radius: 0.55rem; display: grid; place-items: center; color: #fff; font-size: 0.85rem; font-weight: 800; }
+.room-now { display: inline-block; margin-top: 0.25rem; font-size: 0.7rem; font-weight: 700; padding: 0.05rem 0.45rem; border-radius: 0.4rem; white-space: nowrap; }
+.room-now::before { content: '● '; }
+.room-now.free { color: var(--green); background: color-mix(in srgb, var(--green) 12%, transparent); }
+.room-now.busy { color: var(--red); background: color-mix(in srgb, var(--red) 10%, transparent); }
+.room-now.next { color: #c77700; background: rgba(255, 149, 0, 0.13); }
+.room-chip { --cc: var(--room); }
+.room-chip .room-by { margin-left: auto; display: inline-flex; align-items: center; gap: 0.2rem; font-size: 0.72rem; color: var(--muted); flex: none; order: 6; }
+.room-chip.roomy { align-items: center; }
+.room-chip .chip-title { flex: 1 1 auto; }
+.room-chip.hidden .chip-title { color: var(--muted); font-weight: 500; }
+.room-chip.mine { box-shadow: inset 3px 0 0 var(--cc), 0 0 0 1px color-mix(in srgb, var(--cc) 35%, transparent); }
+.room-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.8rem; color: var(--muted); padding: 4rem 1rem; text-align: center; }
+.room-empty p { margin: 0; font-size: 1.05rem; font-weight: 600; color: var(--text); }
+/* 일정 입력: 장소 + 회의실 고르기 */
+.place-in { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: flex-end; gap: 0.4rem; }
+.place-in input { flex: 1; min-width: 0; }
+.place-in input.is-room { color: var(--accent); font-weight: 600; }
+.room-pick { margin: -0.3rem 0 0.2rem; padding: 0.35rem; border-radius: 0.9rem; background: var(--surface); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.12), 0 0 0 0.5px var(--line); }
+.room-pick-hd { font-size: 0.75rem; font-weight: 700; color: var(--muted); padding: 0.3rem 0.5rem 0.4rem; }
+.room-opt { display: flex; align-items: center; gap: 0.6rem; width: 100%; padding: 0.45rem 0.5rem; border-radius: 0.6rem; text-align: left; }
+.room-opt:hover:not(:disabled) { background: var(--line-soft); }
+.room-opt.on { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.room-opt:disabled { opacity: 0.5; cursor: default; }
+.room-opt i { flex: none; width: 1.45rem; height: 1.45rem; border-radius: 0.4rem; display: grid; place-items: center; color: #fff; font-size: 0.68rem; font-weight: 800; font-style: normal; }
+.room-opt-name { flex: 1; min-width: 0; font-size: 0.9rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.room-opt-name small { margin-left: 0.35rem; font-size: 0.75rem; font-weight: 500; color: var(--muted); }
+.room-st { flex: none; font-size: 0.72rem; font-weight: 600; padding: 0.1rem 0.45rem; border-radius: 0.4rem; white-space: nowrap; }
+.room-st.free { color: var(--green); background: color-mix(in srgb, var(--green) 12%, transparent); }
+.room-st.busy { color: var(--red); background: color-mix(in srgb, var(--red) 10%, transparent); }
+.room-st.small { color: #c77700; background: rgba(255, 149, 0, 0.13); }
+.room-pick-ft { margin: 0; padding: 0.35rem 0.5rem 0.2rem; font-size: 0.74rem; color: var(--faint); }
+.room-clash { padding: 0.7rem 0.8rem; border-radius: 0.8rem; background: color-mix(in srgb, var(--red) 8%, transparent); }
+.room-clash p { margin: 0 0 0.55rem; color: var(--red); font-size: 0.85rem; font-weight: 600; line-height: 1.45; }
+.room-clash-acts { display: flex; gap: 0.4rem; flex-wrap: wrap; }
+/* 팀 관리 → 회의실 */
+.room-row { display: flex; align-items: center; gap: 0.5rem; padding: 0.45rem 0.3rem; border-bottom: 1px solid var(--line-soft); }
+.room-row input { min-width: 0; }
+.room-row .grow { flex: 1; }
+.room-row .room-cap { width: 4.2rem; }
+.room-row .room-eq { width: 12rem; }
+.room-row.add { border-bottom: 0; }
+.room-color { flex: none; width: 1.3rem; height: 1.3rem; border-radius: 0.4rem; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); }
+.room-row input { height: 2.4rem; border-radius: 0.6rem; border: 1px solid var(--line); background: var(--surface); padding: 0 0.7rem; font-size: 0.95rem; color: var(--text); }
+.room-row input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }

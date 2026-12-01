@@ -18,7 +18,7 @@ export function Header({ mobileTitle, eyebrow, teamMenu }: { mobileTitle?: strin
   // 두 팀에 속해 있으면 팀 전환 (데스크탑: 왼쪽 끝 버튼, 휴대폰: 제목을 눌러 목록)
   const multi = myTeams.length > 1
   const [teamOpen, setTeamOpen] = useState(false)
-  const { selected, setSelected, openModal, monthView, setMonthView, searchOpen, setSearchOpen, isMobile } = useUI()
+  const { selected, setSelected, openModal, monthView, setMonthView, roomView, setRoomView, searchOpen, setSearchOpen, isMobile } = useUI()
   const [pop, setPop] = useState<'bell' | 'menu' | null>(null)
   // 단축키(알림)로 알림 목록 열고 닫기
   useEffect(() => {
@@ -31,8 +31,16 @@ export function Header({ mobileTitle, eyebrow, teamMenu }: { mobileTitle?: strin
   return (
     <header className="topbar">
       {/* 월간 보기일 때 팀원 사진 줄이 이 자리에 들어온다 (People.tsx) */}
-      <div className="tb-side" id={mobileTitle === undefined ? 'tb-left' : undefined} aria-hidden={monthView || ((multi || solo) && mobileTitle === undefined) ? undefined : true}>
-        {multi && mobileTitle === undefined && !monthView && <TeamSeg />}
+      <div className="tb-side" id={mobileTitle === undefined ? 'tb-left' : undefined} aria-hidden={monthView || mobileTitle === undefined ? undefined : true}>
+        {/* 데스크탑: 보기 전환 (팀 일정 | 월간 일정 | 회의실) */}
+        {!isMobile && mobileTitle === undefined && (
+          <div className="view-seg" role="tablist" aria-label={t('보기')}>
+            <button role="tab" aria-selected={!monthView && !roomView} className={!monthView && !roomView ? 'on' : ''} onClick={() => { setMonthView(null); setRoomView(false) }}>{solo ? t('주간 일정') : t('팀 일정')}</button>
+            <button role="tab" aria-selected={!!monthView} className={monthView ? 'on' : ''} onClick={() => { if (!monthView && me) openModal({ type: 'month', userId: me.id }) }}>{t('월간 일정')}</button>
+            {!solo && <button role="tab" aria-selected={roomView} className={roomView ? 'on' : ''} onClick={() => setRoomView(true)}>{t('회의실')}</button>}
+          </div>
+        )}
+        {multi && mobileTitle === undefined && !monthView && !roomView && <TeamSeg />}
         {/* 혼자 쓰는 중: 팀과 함께 쓰기 (승인 대기 중이면 그 팀 이름) */}
         {solo && mobileTitle === undefined && !monthView && <TeamUpButton />}
       </div>
@@ -48,7 +56,7 @@ export function Header({ mobileTitle, eyebrow, teamMenu }: { mobileTitle?: strin
               {teamOpen && <TeamMenu onClose={() => setTeamOpen(false)} />}
             </div>
           ) : (
-            <h1>{mobileTitle ?? (solo ? (monthView ? t('내 월간 일정') : t('내 주간예정사항')) : monthView ? t('{team} 월간 일정', { team: team?.name ?? '' }) : t('{team} 주간예정사항', { team: team?.name ?? '' }))}</h1>
+            <h1>{mobileTitle ?? (solo ? (monthView ? t('내 월간 일정') : t('내 주간예정사항')) : monthView ? t('{team} 월간 일정', { team: team?.name ?? '' }) : roomView ? t('{team} 회의실 예약', { team: team?.name ?? '' }) : t('{team} 주간예정사항', { team: team?.name ?? '' }))}</h1>
           )}
         </div>
         {/* 주 이동: 화살표가 바꾸는 대상(날짜) 양옆에 둔다. 모바일에서는 숨김(주간 카드에 따로 있음) */}
@@ -82,10 +90,6 @@ export function Header({ mobileTitle, eyebrow, teamMenu }: { mobileTitle?: strin
         {/* 검색 (데스크탑 ⌘F, 휴대폰은 달력 아이콘 왼쪽) */}
         <button className={'icon-btn' + (searchOpen ? ' on' : '')} onClick={() => setSearchOpen(true)} aria-label={t('검색')} title={t('검색 (⌘F)')}><Icon name="search" /></button>
         {!solo && <ChatButton />}
-        {/* 내 월간 일정 (휴대폰은 팀 탭을 한 번 더 누르면 월간표) */}
-        {!isMobile && <button className={'icon-btn' + (monthView ? ' on' : '')} onClick={() => (monthView ? setMonthView(null) : me && openModal({ type: 'month', userId: me.id }))} aria-label={t('내 월간 일정')} title={monthView ? t('주간 팀 표로') : t('내 월간 일정')}>
-          <Icon name="cal" />
-        </button>}
         <div className="rel">
           <button className="icon-btn" onClick={() => setPop(pop === 'bell' ? null : 'bell')} aria-label={t('알림')} title={t('알림')}>
             <Icon name="bell" />

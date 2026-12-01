@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { unshare } from './drive'
 import { supabase } from './supabase'
 import { Ctx, type Store } from './store'
-import type { Absence, AttendStatus, Attendee, BusyEvent, ChangeRequest, ChatPin, ChatRoom, DB, EventConfirm, EventItem, Member, Message, MemoPage, MyTeam, Notice, Role, ScheduledMessage, Todo, WeekGoal } from './types'
+import type { Absence, AttendStatus, Attendee, BusyEvent, ChangeRequest, ChatPin, ChatRoom, DB, EventConfirm, EventItem, Member, Message, MeetingRoom, MemoPage, MyTeam, RoomBooking, Notice, Role, ScheduledMessage, Todo, WeekGoal } from './types'
 import { chatCounts, chatScope, dmPeer, dmThreads, parseMentions, roomThreads } from './chat'
 import { localize, t as tr, useLang } from './i18n'
 import { TERMS_VERSION } from './legal'
@@ -19,6 +19,7 @@ const evFrom = (r: any): EventItem => ({
   remind: r.remind_min ?? undefined,
   gcal: !!r.gcal,
   ...(r.changed_at ? { changedAt: Date.parse(r.changed_at), changeText: r.change_text ?? '' } : {}),
+  ...(r.room_id ? { roomId: r.room_id } : {}),
 })
 const evTo = (e: Partial<EventItem>) => {
   const o: Record<string, unknown> = {}
@@ -34,6 +35,7 @@ const evTo = (e: Partial<EventItem>) => {
   if ('endDate' in e) o.end_date = e.endDate || null
   if ('remind' in e) o.remind_min = e.remind ?? null
   if (e.gcal !== undefined) o.gcal = e.gcal
+  if ('roomId' in e) o.room_id = e.roomId || null
   return o
 }
 const todoFrom = (r: any): Todo => ({
@@ -146,6 +148,10 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
     const gl = await supabase.from('week_goals').select('id, owner_id, week, title, done')
     if (gl.error) console.warn('이번 주 목표를 불러오지 못했어요', gl.error.message)
     const goals: WeekGoal[] = ((gl.data ?? []) as any[]).map((x) => ({ id: x.id, ownerId: x.owner_id, week: x.week, text: x.title, done: !!x.done }))
+    // 회의실 (내가 속한 팀들 것. 화면에는 지금 보는 팀 것만. migration_043 전이면 비어 있음)
+    const mr = await supabase.from('meeting_rooms').select('id, team_id, name, capacity, color, equipment, position')
+    if (mr.error) console.warn('회의실을 불러오지 못했어요', mr.error.message)
+    const meetingRooms: MeetingRoom[] = ((mr.data ?? []) as any[]).map((x) => ({ id: x.id, teamId: x.team_id, name: x.name, capacity: x.capacity ?? undefined, color: x.color, equipment: x.equipment ?? '', position: x.position ?? 0 }))
     // 내가 만든 메모 목록 (제목·상위·순서만. migration_041 전이면 비어 있음)
     const pg = await supabase.from('memo_pages').select('id, owner_id, parent_id, position, title').eq('owner_id', uid)
     if (pg.error) console.warn('메모 목록을 불러오지 못했어요', pg.error.message)
@@ -182,6 +188,7 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
       todos: (td.data ?? []).map(todoFrom),
       goals,
       pages,
+      meetingRooms,
       pins,
       scheduled,
       messages: (ms.data ?? []).map(msgFrom).reverse(),
@@ -662,6 +669,28 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
           if (r.error || !('attendees' in patch)) return r
           return supabase.rpc('set_attendees', { p_event: id, p_users: (patch.attendees ?? []).map((a) => a.userId) })
         }) as unknown as void,
+      meetingRooms: (db.meetingRooms ?? []).filter((r) => r.teamId === team?.id).sort((a, b) => a.position - b.position),
+      addMeetingRoom: (r) => {
+        if (!team) return
+        const position = (db.meetingRooms ?? []).filter((x) => x.teamId === team.id).reduce((a, x) => Math.max(a, x.position), -1) + 1
+        return run(() => supabase.from('meeting_rooms').insert({ team_id: team.id, name: r.name.slice(0, 40), capacity: r.capacity ?? null, color: r.color, equipment: r.equipment, position })) as unknown as void
+      },
+      updateMeetingRoom: (id, patch) => {
+        const o: Record<string, unknown> = {}
+        if (patch.name !== undefined) o.name = patch.name.slice(0, 40)
+        if ('capacity' in patch) o.capacity = patch.capacity ?? null
+        if (patch.color !== undefined) o.color = patch.color
+        if (patch.equipment !== undefined) o.equipment = patch.equipment
+        if (patch.position !== undefined) o.position = patch.position
+        setDb((p) => ({ ...p, meetingRooms: (p.meetingRooms ?? []).map((x) => (x.id === id ? { ...x, ...patch } : x)) }))
+        return run(() => supabase.from('meeting_rooms').update(o).eq('id', id)) as unknown as void
+      },
+      deleteMeetingRoom: (id) => run(() => supabase.from('meeting_rooms').delete().eq('id', id)) as unknown as void,
+      roomBookings: async (from, to) => {
+        const { data, error } = await supabase.rpc('room_bookings', { p_from: from, p_to: to })
+        if (error) { console.warn('회의실 예약을 불러오지 못했어요', error.message); return [] }
+        return ((data ?? []) as any[]).map((x): RoomBooking => ({ id: x.id, roomId: x.room_id, ownerId: x.owner_id, title: x.title ?? null, date: x.date, start: x.start_time, end: x.end_time, repeat: x.repeat_rule, until: x.until ?? undefined }))
+      },
       respondInvite: (eventId, status) => {
         // 바로 화면에 반영하고 서버에 보낸다
         setDb((p) => ({ ...p, events: p.events.map((x) => (x.id === eventId ? { ...x, attendees: x.attendees?.map((a) => (a.userId === me_id ? { ...a, status } : a)) } : x)) }))

@@ -20,6 +20,8 @@ import type {
   Member,
   Message,
   FileMeta,
+  MeetingRoom,
+  RoomBooking,
   MemoPage,
   MyTeam,
   ChatRef,
@@ -293,7 +295,17 @@ function seed(): DB {
   absences.unshift(wait)
   for (const u of ['u_leader', 'u_admin']) notices.push({ id: uid(), userId: u, kind: 'absence', absenceId: wait.id, read: false, text: `최유리님이 휴가를 신청했어요: ${absenceNoticeText(wait)}`, createdAt: ago(40) })
 
-  return { users, teams, members, events, requests, todos, notices, messages, chatReads, messageReads: {}, reactions, rooms, absences, currentUserId: null }
+  // 회의실 (체험용): 일정 장소가 회의실 이름과 같으면 그 회의실을 예약한 것으로
+  const meetingRooms: MeetingRoom[] = [
+    { id: 'rm_big', teamId, name: '대회의실', capacity: 12, color: '#5856d6', equipment: 'TV · 화상회의', position: 0 },
+    { id: 'rm_a', teamId, name: '회의실 A', capacity: 6, color: '#007aff', equipment: 'TV', position: 1 },
+    { id: 'rm_b', teamId, name: '소회의실 B', capacity: 4, color: '#30b0c7', equipment: '', position: 2 },
+    { id: 'rm_c', teamId, name: '회의실 C', capacity: 4, color: '#ff9500', equipment: '화이트보드', position: 3 },
+  ]
+  const roomOf = new Map(meetingRooms.map((r) => [r.name, r.id]))
+  const teamUsers = new Set(members.filter((m) => m.teamId === teamId).map((m) => m.userId))
+  const linked = events.map((e) => (roomOf.has(e.place) && teamUsers.has(e.ownerId) && !(e.endDate && e.endDate > e.date) ? { ...e, roomId: roomOf.get(e.place) } : e))
+  return { users, teams, members, events: linked, requests, todos, notices, messages, chatReads, messageReads: {}, reactions, rooms, absences, meetingRooms, currentUserId: null }
 }
 
 function load(): DB {
@@ -379,6 +391,14 @@ export interface Store {
   respondInvite: (eventId: string, status: 'accepted' | 'declined') => void | Promise<void>
   /** 고른 사람들의 바쁜 시간 (모두 비는 시간 찾기용, 제목 없음) */
   busyOf: (userIds: string[], from: string, to: string) => Promise<BusyEvent[]>
+  // 회의실 (팀마다, 관리자가 관리)
+  /** 지금 보는 팀의 회의실 (순서대로) */
+  meetingRooms: MeetingRoom[]
+  addMeetingRoom: (r: Pick<MeetingRoom, 'name' | 'capacity' | 'color' | 'equipment'>) => void
+  updateMeetingRoom: (id: string, patch: Partial<Pick<MeetingRoom, 'name' | 'capacity' | 'color' | 'equipment' | 'position'>>) => void
+  deleteMeetingRoom: (id: string) => void
+  /** 팀의 회의실 예약 (기간 안에 걸치는 것, 반복 포함). 나만 보는 남의 일정은 제목 없이 */
+  roomBookings: (from: string, to: string) => Promise<RoomBooking[]>
   /** 팀장이 바꾼 일정을 "확인했어요" (팀원) */
   confirmEvent: (id: string) => void
   // 팀장 일정 변경 요청
@@ -889,6 +909,30 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         userIds.flatMap((u) => db.events
           .filter((e) => goesTo(e, u) && e.date <= to && (e.repeat !== 'none' || (e.endDate ?? e.date) >= from) && (!e.until || e.until >= from))
           .map((e): BusyEvent => ({ id: e.id, userId: u, date: e.date, endDate: e.endDate, start: e.start, end: e.end, repeat: e.repeat, until: e.until, category: e.category }))),
+      meetingRooms: (db.meetingRooms ?? []).filter((r) => r.teamId === myMember?.teamId).sort((a, b) => a.position - b.position),
+      addMeetingRoom: (r) =>
+        set((p) => {
+          const tm = p.members.find((m) => m.userId === p.currentUserId && m.teamId === myMember?.teamId)
+          if (!tm?.isAdmin) return p
+          const mine = (p.meetingRooms ?? []).filter((x) => x.teamId === tm.teamId)
+          const position = mine.reduce((a, x) => Math.max(a, x.position), -1) + 1
+          return { ...p, meetingRooms: [...(p.meetingRooms ?? []), { ...r, name: r.name.slice(0, 40), id: 'rm_' + uid(), teamId: tm.teamId, position }] }
+        }),
+      updateMeetingRoom: (id, patch) =>
+        set((p) => ({ ...p, meetingRooms: (p.meetingRooms ?? []).map((x) => (x.id === id ? { ...x, ...patch } : x)) })),
+      deleteMeetingRoom: (id) =>
+        set((p) => ({
+          ...p,
+          meetingRooms: (p.meetingRooms ?? []).filter((x) => x.id !== id),
+          // 일정은 남기고 예약만 푼다
+          events: p.events.map((e) => (e.roomId === id ? { ...e, roomId: undefined } : e)),
+        })),
+      roomBookings: async (from, to) => {
+        const rooms = new Set((db.meetingRooms ?? []).filter((r) => r.teamId === myMember?.teamId).map((r) => r.id))
+        return db.events
+          .filter((e) => e.roomId && rooms.has(e.roomId) && e.date <= to && (e.repeat !== 'none' || e.date >= from) && (!e.until || e.until >= from))
+          .map((e): RoomBooking => ({ id: e.id, roomId: e.roomId!, ownerId: e.ownerId, title: e.shared || e.ownerId === db.currentUserId ? e.title : null, date: e.date, start: e.start, end: e.end, repeat: e.repeat, until: e.until }))
+      },
       confirmEvent: (id) =>
         set((p) => {
           const e = p.events.find((x) => x.id === id)

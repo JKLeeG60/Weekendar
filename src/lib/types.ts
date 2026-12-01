@@ -87,6 +87,34 @@ export interface EventItem {
   changeText?: string
   /** 회의 참석자 (만든 사람은 빼고). 참석자 줄에도 이 일정이 보인다 */
   attendees?: Attendee[]
+  /** 예약한 회의실 (장소 칸에서 고름). 있으면 place 에도 회의실 이름이 들어간다 */
+  roomId?: string
+}
+
+/** 팀 회의실 (관리자가 만듦) */
+export interface MeetingRoom {
+  id: string
+  teamId: string
+  name: string
+  /** 수용 인원 */
+  capacity?: number
+  color: string
+  /** 장비 (예: "TV · 화상회의") */
+  equipment: string
+  position: number
+}
+
+/** 회의실 예약 한 건 (= 회의실을 고른 일정). 나만 보는 남의 일정이면 title 이 null */
+export interface RoomBooking {
+  id: string
+  roomId: string
+  ownerId: string
+  title: string | null
+  date: string
+  start: string
+  end: string
+  repeat: Repeat
+  until?: string
 }
 
 /** 회의 참석자와 응답: 응답 대기 · 참석 · 불참 */
@@ -325,6 +353,7 @@ export interface DB {
   goals?: WeekGoal[]
   memos?: Memo[]
   pages?: MemoPage[]
+  meetingRooms?: MeetingRoom[]
   notices: Notice[]
   /** 대화 공지 (대화방마다 1개) */
   pins?: ChatPin[]

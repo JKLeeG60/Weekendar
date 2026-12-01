@@ -5,6 +5,7 @@ import { addDays, parse, setWeekendFoldAllowed, setWeekendShown } from '../lib/d
 import { Header } from './Header'
 import { TeamTable } from './TeamTable'
 import { MonthView } from './People'
+import { RoomTable } from './RoomTable'
 import { SearchSheet } from './Search'
 import { PersonalPanel } from './PersonalPanel'
 import { Modals } from './Modals'
@@ -29,7 +30,7 @@ import { useAppBadge } from '../lib/badge'
 import { useWeekendFold } from '../lib/weekendFold'
 
 export function Main() {
-  const { selected, setSelected, modal, openModal, toast, panelOpen, togglePanel, isMobile, showToast, chatOpen, setChatOpen, monthView, setMonthView, searchOpen, setSearchOpen } = useUI()
+  const { selected, setSelected, modal, openModal, toast, panelOpen, togglePanel, isMobile, showToast, chatOpen, setChatOpen, monthView, setMonthView, roomView, searchOpen, setSearchOpen } = useUI()
   // 끌어서 바꾸는 오른쪽 칸 폭 (이 브라우저에 기억)
   const lay = useLayout()
   const appRef = useRef<HTMLDivElement>(null)
@@ -145,7 +146,7 @@ export function Main() {
     <div ref={appRef} className={'app' + (panelOpen ? '' : ' panel-closed')} style={{ gridTemplateColumns: panelOpen ? `${100 - lay.right}fr ${lay.right}fr` : '1fr 0fr' }}>
       <main className="team">
         <Header />
-        {myMember && (monthView ? <MonthView key={monthView.userId + (monthView.date ?? '')} userId={monthView.userId} date={monthView.date} /> : <TeamTable />)}
+        {myMember && (monthView ? <MonthView key={monthView.userId + (monthView.date ?? '')} userId={monthView.userId} date={monthView.date} /> : roomView && !isMobile && !solo ? <RoomTable /> : <TeamTable />)}
       </main>
       <div className="panel-col">
         {panelOpen && (
