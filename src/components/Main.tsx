@@ -21,6 +21,7 @@ import { useAutoTutorial } from './Tutorial'
 import { useAutoWeekStart } from './WeekGoals'
 import { comboOf, resolveShortcuts, type ShortcutId } from '../lib/shortcuts'
 import { finishGcalConnect } from '../lib/gcal'
+import { finishDriveConnect } from '../lib/drive'
 import { useLayout, clampRight, RIGHT_DEFAULT } from '../lib/layout'
 import { Resizer } from './Resizer'
 import { Icon } from './ui'
@@ -45,6 +46,12 @@ export function Main() {
       if (!r) return
       showToast(r.msg)
       if (r.back) openModal(r.back) // 쓰던 일정 창을 토글이 켜진 채로 다시 연다
+    })
+    // 대화에서 '구글 드라이브 연결'을 누르고 돌아온 경우: 열쇠를 저장하고 대화를 다시 연다
+    finishDriveConnect().then((msg) => {
+      if (!msg) return
+      showToast(msg)
+      setChatOpen(true)
     })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mode, me?.id])

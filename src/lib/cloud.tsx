@@ -1,5 +1,6 @@
 /** Supabase 데이터 계층. Store 인터페이스는 체험 모드(store.tsx)와 동일하다. */
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { unshare } from './drive'
 import { supabase } from './supabase'
 import { Ctx, type Store } from './store'
 import type { Absence, AttendStatus, Attendee, BusyEvent, ChangeRequest, ChatPin, ChatRoom, DB, EventConfirm, EventItem, Member, Message, MemoPage, MyTeam, Notice, Role, ScheduledMessage, Todo, WeekGoal } from './types'
@@ -60,6 +61,7 @@ const msgFrom = (r: any): Message => ({
   ...(r.sticker && !r.deleted_at ? { sticker: r.sticker } : {}),
   ...(r.room_id ? { roomId: r.room_id } : {}),
   ...(r.system ? { system: true } : {}),
+  ...(r.file && !r.deleted_at ? { file: r.file } : {}),
 })
 /** 같은 id는 새 값으로 바꾸고 시간순 정렬 */
 const mergeMsgs = (list: Message[], add: Message[]) => {
@@ -812,7 +814,7 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
 
       sendMessage: async (body, ref, toId, opts) => {
         const text = body.trim()
-        if ((!text && !ref && !opts?.sticker) || !team) return
+        if ((!text && !ref && !opts?.sticker && !opts?.file) || !team) return
         const people = tableMembers.map((x) => ({ id: x.userId, name: userOf(x.userId).name }))
         // 1:1 대화·전달한 메시지에서는 @호출을 쓰지 않는다
         const { mentions, mentionAll } = toId || opts?.roomId || opts?.forwarded ? { mentions: [] as string[], mentionAll: false } : parseMentions(text, people)
@@ -824,6 +826,7 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
           ...(opts?.forwarded ? { forwarded: true } : {}),
           ...(opts?.roomId ? { room_id: opts.roomId } : {}),
           ...(opts?.sticker ? { sticker: opts.sticker } : {}),
+          ...(opts?.file ? { file: opts.file } : {}),
         }).select().single()
         if (error) { fail(error); return }
         const m = msgFrom(data)
@@ -842,11 +845,14 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
         supabase.from('chat_reads').upsert({ user_id: me_id, team_id: team?.id, last_read_at: new Date(m.createdAt).toISOString() }).then(() => {})
       },
       deleteMessage: async (id) => {
+        // 보낸 파일이면 구글 드라이브 공유도 끊는다 (내 드라이브의 파일은 남김)
+        const f = db.messages.find((x) => x.id === id && x.authorId === me_id)?.file
+        if (f) await unshare(f.id).catch((e) => console.warn('드라이브 공유를 끊지 못했어요', e))
         const { error } = await supabase.rpc('delete_message', { p_id: id })
         if (error) { fail(error); return }
         setDb((p) => ({
           ...p,
-          messages: p.messages.map((m) => (m.id === id ? { ...m, body: '', ref: undefined, mentions: [], mentionAll: false, deleted: true } : m)),
+          messages: p.messages.map((m) => (m.id === id ? { ...m, body: '', ref: undefined, file: undefined, mentions: [], mentionAll: false, deleted: true } : m)),
           reactions: Object.fromEntries(Object.entries(p.reactions ?? {}).filter(([k]) => k !== id)),
         }))
       },

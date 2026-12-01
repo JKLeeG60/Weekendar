@@ -289,6 +289,18 @@ export interface Message {
   roomId?: string
   /** 초대·나가기 같은 안내 (가운데 회색 글씨로 보여줌) */
   system?: boolean
+  /** 보낸 파일 (보낸 사람의 구글 드라이브에 있음, 여기엔 정보만) */
+  file?: FileMeta
+}
+
+/** 대화로 보낸 파일 정보: 드라이브 파일 id, 이름, 크기, 종류, 드라이브 주소, 공유된 사람 수 */
+export interface FileMeta {
+  id: string
+  name: string
+  size: number
+  mime: string
+  link?: string
+  shared?: number
 }
 
 /** 그룹 대화방: 사람마다 들어온 시각(그 전 대화는 안 보임)과 마지막 읽은 시각 */

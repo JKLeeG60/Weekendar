@@ -19,6 +19,7 @@ import type {
   EventItem,
   Member,
   Message,
+  FileMeta,
   MemoPage,
   MyTeam,
   ChatRef,
@@ -509,7 +510,7 @@ export interface Store {
 }
 
 /** 보낼 때 덧붙이는 정보: 답장 대상, 전달 여부 */
-export interface SendOpts { replyTo?: string; forwarded?: boolean; roomId?: string; sticker?: string }
+export interface SendOpts { replyTo?: string; forwarded?: boolean; roomId?: string; sticker?: string; file?: FileMeta }
 
 export const Ctx = createContext<Store | null>(null)
 export const useStore = () => {
@@ -1201,7 +1202,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
       sendMessage: (body, ref, toId, opts) => {
         const text = body.trim()
-        if ((!text && !ref && !opts?.sticker) || !myMember || !db.currentUserId) return
+        if ((!text && !ref && !opts?.sticker && !opts?.file) || !myMember || !db.currentUserId) return
         const people = tableMembers.map((m) => ({ id: m.userId, name: userOf(m.userId).name }))
         // 1:1 대화·전달한 메시지에서는 @호출을 쓰지 않는다
         const { mentions, mentionAll } = toId || opts?.roomId || opts?.forwarded ? { mentions: [], mentionAll: false } : parseMentions(text, people)
@@ -1213,6 +1214,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ...(opts?.replyTo ? { replyTo: opts.replyTo } : {}),
           ...(opts?.forwarded ? { forwarded: true } : {}),
           ...(opts?.sticker ? { sticker: opts.sticker } : {}),
+          ...(opts?.file ? { file: opts.file } : {}),
         }
         const rid = opts?.roomId
         set((p) => rid
@@ -1226,7 +1228,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           ...p,
           messages: p.messages.map((m) =>
             m.id === id && m.authorId === p.currentUserId
-              ? { ...m, body: '', ref: undefined, mentions: [], mentionAll: false, deleted: true }
+              ? { ...m, body: '', ref: undefined, file: undefined, mentions: [], mentionAll: false, deleted: true }
               : m,
           ),
           // 지운 메시지의 반응도 함께 지운다

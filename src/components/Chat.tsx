@@ -6,7 +6,8 @@ import { occurrencesOn } from '../lib/events'
 import { addDays, dowHeads, fmtHead, fmtLong, fmtMonthDay, monthGrid, monthTitle, todayStr, weekDays } from '../lib/date'
 import { ALL, ALL_EN, chatScope, mentionsMe, retentionLabel, splitMentions, timeLabel } from '../lib/chat'
 import { getLang, localize, t } from '../lib/i18n'
-import type { ChatPin, ChatRef, Message, ScheduledMessage } from '../lib/types'
+import type { ChatPin, ChatRef, FileMeta, Message, ScheduledMessage } from '../lib/types'
+import { DriveRelink, MAX_FILE, connectDrive, downloadUrl, driveStatus, kindOf, shareWith, sizeLabel, uploadFile, viewUrl } from '../lib/drive'
 import { Avatar, Icon } from './ui'
 import { STICKER_PACKS, stickerLabel, stickerUrl } from '../lib/stickers'
 
@@ -18,6 +19,7 @@ const snippet = (m: Message | undefined) =>
   !m ? t('원본 메시지를 찾을 수 없어요')
     : m.deleted ? t('삭제된 메시지예요')
     : m.sticker ? t('(이모티콘)')
+    : m.file ? '📎 ' + m.file.name
     : m.body ? m.body.split('\n')[0]
     : m.ref ? t('일정을 공유했어요') + ' · ' + m.ref.title
     : ''
@@ -277,7 +279,7 @@ function DmList({ onPick }: { onPick: (id: string) => void }) {
     ...dmThreads.map((th) => ({ kind: 'dm' as const, at: th.last.createdAt, th })),
     ...rooms.map((r) => ({ kind: 'room' as const, at: r.last?.createdAt ?? r.joinedAt, r })),
   ].sort((a, b) => b.at - a.at)
-  const lastText = (m: Message) => m.system ? localize(m.body) : m.deleted ? t('삭제된 메시지예요') : m.sticker ? t('(이모티콘)') : m.body || (m.ref ? t('일정을 공유했어요') : '')
+  const lastText = (m: Message) => m.system ? localize(m.body) : m.deleted ? t('삭제된 메시지예요') : m.sticker ? t('(이모티콘)') : m.file ? '📎 ' + m.file.name : m.body || (m.ref ? t('일정을 공유했어요') : '')
   const talked = new Set(dmThreads.map((x) => x.peerId))
   const others = tableMembers.filter((m) => m.userId !== me?.id && !talked.has(m.userId))
   const sub = (id: string) => {
@@ -336,7 +338,7 @@ function DmList({ onPick }: { onPick: (id: string) => void }) {
 
 /** 메시지 목록 + 입력창. peer 가 있으면 그 사람과의 1:1 대화 */
 function ChatBody({ peer, room }: { peer?: string; room?: string }) {
-  const { messages: teamMessages, team, me, tableMembers, userOf, sendMessage, deleteMessage, markChatRead, db, getReadReceipts, dmMessages, markDmRead, reactions, react, rooms, roomMessages, markRoomRead, pins, pinMessage, unpin, scheduled, scheduleMessage } = useStore()
+  const { mode, messages: teamMessages, team, me, tableMembers, userOf, sendMessage, deleteMessage, markChatRead, db, getReadReceipts, dmMessages, markDmRead, reactions, react, rooms, roomMessages, markRoomRead, pins, pinMessage, unpin, scheduled, scheduleMessage } = useStore()
   // 대화 종류: 그룹 대화방 / 1:1 / 팀 대화
   const roomInfo = room ? rooms.find((r) => r.id === room) : undefined
   const messages = room ? roomMessages(room) : peer ? dmMessages(peer) : teamMessages
@@ -387,7 +389,17 @@ function ChatBody({ peer, room }: { peer?: string; room?: string }) {
   const [caret, setCaret] = useState(0)
   const [pickIdx, setPickIdx] = useState(0)
   const [ref, setRef] = useState<ChatRef | null>(null)
-  const [attachOpen, setAttachOpen] = useState(false)
+  // 첨부: 'menu' 고르기(일정/파일) → 'events' 이번 주 일정 목록
+  const [attachOpen, setAttachOpen] = useState<false | 'menu' | 'events'>(false)
+  // 파일 보내기 (구글 드라이브 경유): 올리는 중인 파일, 처음 연결 안내, 연결 상태
+  const fileRef = useRef<HTMLInputElement>(null)
+  const [ups, setUps] = useState<{ key: string; name: string; size: number; pct: number; err?: string; file: File }[]>([])
+  const [driveAsk, setDriveAsk] = useState(false)
+  const [drive, setDrive] = useState<'unknown' | 'ok' | 'none'>(mode === 'cloud' ? 'unknown' : 'ok')
+  useEffect(() => {
+    if (mode !== 'cloud') return
+    driveStatus().then((s) => setDrive(s.connected && !s.broken ? 'ok' : 'none'))
+  }, [mode])
   const [stickerOpen, setStickerOpen] = useState(false)
   const composing = useRef(false)
   const nextCaret = useRef<number | null>(null)
@@ -440,6 +452,44 @@ function ChatBody({ peer, room }: { peer?: string; room?: string }) {
     setReplyTo(null)
     setSchedPick(false)
     showToast(t('{when}에 보내도록 예약했어요', { when: fmtWhen(at) }))
+  }
+
+  /** 이 대화에서 파일을 받을 사람들의 이메일 (나 빼고) */
+  function recipients(): string[] {
+    const ids = room ? roomInfo?.memberIds ?? [] : peer ? [peer] : tableMembers.map((x) => x.userId)
+    return ids.filter((id) => id !== me?.id).map((id) => userOf(id).email).filter(Boolean)
+  }
+
+  /** [파일 보내기]: 드라이브가 연결돼 있으면 바로 파일 고르기, 아니면 처음 한 번 연결 안내 */
+  function pickFile() {
+    setAttachOpen(false)
+    if (drive === 'none') { setDriveAsk(true); return }
+    fileRef.current?.click()
+  }
+
+  /** 고른 파일 보내기: 내 구글 드라이브에 올리고 → 대화 상대에게 보기 권한 → 대화에 파일 카드 */
+  async function sendFile(file: File, key = Math.random().toString(36).slice(2)) {
+    if (file.size > MAX_FILE) { showToast(t('파일은 100MB까지 보낼 수 있어요')); return }
+    const set = (p: Partial<{ pct: number; err: string }>) => setUps((l) => l.map((u) => (u.key === key ? { ...u, ...p } : u)))
+    setUps((l) => [...l.filter((u) => u.key !== key), { key, name: file.name, size: file.size, pct: 0, file }])
+    const opts = { ...(room ? { roomId: room } : {}) }
+    try {
+      let meta: FileMeta
+      if (mode !== 'cloud') {
+        // 체험 모드: 실제로 올리지 않고 진행만 보여 준다
+        for (let i = 1; i <= 10; i++) { await new Promise((r) => setTimeout(r, 90)); set({ pct: i / 10 }) }
+        meta = { id: 'demo-' + key, name: file.name, size: file.size, mime: file.type, shared: recipients().length || 1 }
+      } else {
+        const up = await uploadFile(file, (pct) => set({ pct: Math.min(0.98, pct) }))
+        const shared = await shareWith(up.id, recipients())
+        meta = { ...up, shared }
+      }
+      sendMessage(file.name, undefined, peer, { ...opts, file: meta })
+      setUps((l) => l.filter((u) => u.key !== key))
+    } catch (e) {
+      if (e instanceof DriveRelink) { setUps((l) => l.filter((u) => u.key !== key)); setDrive('none'); setDriveAsk(true); return }
+      set({ err: (e as Error).message || t('보내지 못했어요') })
+    }
   }
 
   function send() {
@@ -604,7 +654,26 @@ function ChatBody({ peer, room }: { peer?: string; room?: string }) {
             </Fragment>
           )
         })}
+        {ups.map((u) => (
+          <div key={u.key} className="bub-row mine">
+            <div className="bub-col">
+              <div className="bub-line">
+                <div className="bub file">
+                  <FileCard f={{ id: '', name: u.name, size: u.size, mime: '' }} pct={u.err ? undefined : u.pct} err={u.err} />
+                </div>
+                {u.err && (
+                  <span className="bub-meta up-acts">
+                    <button onClick={() => void sendFile(u.file, u.key)}>{t('다시 보내기')}</button>
+                    <button onClick={() => setUps((l) => l.filter((x) => x.key !== u.key))}>{t('취소')}</button>
+                  </span>
+                )}
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
+
+      {driveAsk && <DriveAsk email={me?.email} onClose={() => setDriveAsk(false)} />}
 
       {receipt && (
         <ReadReceipts
@@ -686,7 +755,22 @@ function ChatBody({ peer, room }: { peer?: string; room?: string }) {
         )}
         {stickerOpen && <StickerPick onPick={sendSticker} onClose={() => setStickerOpen(false)} />}
         {calOpen && me && <ChatCalendar scope={scope} onClose={() => setCalOpen(false)} />}
-        {attachOpen && (
+        {attachOpen === 'menu' && (
+          <>
+            <div className="popover-scrim" onMouseDown={() => setAttachOpen(false)} />
+            <div className="attach-menu" role="menu">
+              <button role="menuitem" onClick={() => setAttachOpen('events')}>
+                <i style={{ background: 'var(--accent)' }}><Icon name="eventCards" size={17} /></i>
+                <span>{t('이번 주 일정')}<small>{t('팀 표의 일정을 카드로')}</small></span>
+              </button>
+              <button role="menuitem" onClick={pickFile}>
+                <i style={{ background: 'var(--green)' }}><Icon name="addBox" size={17} /></i>
+                <span>{t('파일 보내기')}<small>{t('내 구글 드라이브를 거쳐 전달')}</small></span>
+              </button>
+            </div>
+          </>
+        )}
+        {attachOpen === 'events' && (
           <>
             <div className="popover-scrim" onMouseDown={() => setAttachOpen(false)} />
             <div className="attach-pick">
@@ -729,9 +813,10 @@ function ChatBody({ peer, room }: { peer?: string; room?: string }) {
           <button className={'icon-btn chat-cal-btn' + (calOpen ? ' on' : '')} onClick={() => setCalOpen((v) => !v)} aria-label={t('대화 달력')} aria-expanded={calOpen} title={t('대화 달력')}>
             <Icon name="calClock" size={20} />
           </button>
-          <button className="icon-btn" onClick={() => setAttachOpen((v) => !v)} aria-label={t('일정 첨부')} title={t('일정 첨부')}>
+          <button className="icon-btn" onClick={() => setAttachOpen((v) => (v ? false : 'menu'))} aria-label={t('첨부')} title={t('일정·파일 첨부')} aria-expanded={!!attachOpen}>
             <Icon name="eventCards" size={20} />
           </button>
+          <input ref={fileRef} type="file" hidden onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) void sendFile(f) }} />
           <textarea
             ref={taRef}
             rows={1}
@@ -885,7 +970,7 @@ function Bubble(props: {
         <div className="bub-line">
           <div
             ref={bubRef}
-            className={'bub' + (m.deleted ? ' deleted' : '') + (m.sticker && !m.deleted ? ' stk' : '') + (live ? ' holdable' : '') + (pressed ? ' pressed' : '')}
+            className={'bub' + (m.deleted ? ' deleted' : '') + (m.sticker && !m.deleted ? ' stk' : '') + (m.file && !m.deleted ? ' file' : '') + (live ? ' holdable' : '') + (pressed ? ' pressed' : '')}
             title={live ? t('길게 누르거나 오른쪽 클릭하면 메뉴가 열려요') : undefined}
             {...hold}
           >
@@ -899,7 +984,8 @@ function Bubble(props: {
                   </button>
                 )}
                 {m.sticker && <img className="stk-img" src={stickerUrl(m.sticker)} alt={stickerLabel(m.sticker) || t('이모티콘')} draggable={false} />}
-                {m.body && splitMentions(m.body, names).map((p, i) => (p.mention ? <span key={i} className="mn">{p.text}</span> : <Fragment key={i}>{p.text}</Fragment>))}
+                {m.file && <FileCard f={m.file} mine={mine} />}
+                {m.body && !m.file && splitMentions(m.body, names).map((p, i) => (p.mention ? <span key={i} className="mn">{p.text}</span> : <Fragment key={i}>{p.text}</Fragment>))}
                 {m.ref && <RefCard r={m.ref} onClick={() => props.onRef(m.ref!)} />}
               </>
             )}
@@ -1008,9 +1094,9 @@ function MsgMenu(props: {
   const items = (
     <>
       <button onClick={props.onReply}><Icon name="reply" size={16} />{t('답장')}</button>
-      <button onClick={props.onForward}><Icon name="forward" size={16} />{t('전달')}</button>
-      {m.body && <button onClick={props.onCopy}><Icon name="copy" size={16} />{t('복사')}</button>}
-      {props.onPin && m.body && (
+      {!m.file && <button onClick={props.onForward}><Icon name="forward" size={16} />{t('전달')}</button>}
+      {m.body && !m.file && <button onClick={props.onCopy}><Icon name="copy" size={16} />{t('복사')}</button>}
+      {props.onPin && m.body && !m.file && (
         <button onClick={props.onPin}><Icon name="megaphone" size={16} />{props.pinned ? t('공지 내리기') : t('공지로 등록')}</button>
       )}
       {mine && <button onClick={props.onReads}><Icon name="eye" size={16} />{t('읽은 사람')}</button>}
@@ -1669,5 +1755,58 @@ function ChatCalendar({ scope, onClose }: { scope: string; onClose: () => void }
         </div>
       </div>
     </>
+  )
+}
+
+/** 대화의 파일 카드: 누르면 구글 드라이브에서 열고, ↓ 는 바로 내려받기. 올리는 중이면 진행 막대 */
+function FileCard({ f, mine, pct, err }: { f: FileMeta; mine?: boolean; pct?: number; err?: string }) {
+  const { showToast } = useUI()
+  const k = kindOf(f.name)
+  const demo = f.id.startsWith('demo-')
+  const uploading = pct !== undefined || !!err
+  const open = (url: string) => {
+    if (demo) { showToast(t('체험 모드에서는 실제 파일을 보내지 않아요')); return }
+    window.open(url, '_blank', 'noopener')
+  }
+  const meta = err ? err
+    : pct !== undefined ? t('보내는 중 {p}%', { p: Math.round(pct * 100) }) + ' · ' + sizeLabel(f.size)
+    : mine ? sizeLabel(f.size) + ' · ' + t('{n}명에게 공유됨', { n: f.shared ?? 0 })
+    : sizeLabel(f.size)
+  return (
+    <div className={'fcard' + (err ? ' err' : '')}>
+      <button className="fcard-main" onClick={() => !uploading && open(viewUrl(f))} disabled={uploading} title={uploading ? undefined : t('구글 드라이브에서 열기')}>
+        <span className="fcard-ext" style={{ background: k.color }}>{k.ext}</span>
+        <span className="fcard-txt">
+          <b>{f.name}</b>
+          <small>{meta}</small>
+        </span>
+      </button>
+      {!uploading && !mine && (
+        <button className="fcard-dl" onClick={() => open(downloadUrl(f.id))} aria-label={t('내려받기')} title={t('내려받기')}><Icon name="download" size={16} /></button>
+      )}
+      {pct !== undefined && !err && <i className="fcard-bar" style={{ width: Math.max(4, pct * 100) + '%' }} />}
+    </div>
+  )
+}
+
+/** 처음 파일을 보낼 때 한 번: 구글 드라이브 연결 안내 */
+function DriveAsk({ email, onClose }: { email?: string; onClose: () => void }) {
+  useEsc(onClose)
+  return createPortal(
+    <>
+      <div className="drive-dim" onClick={onClose} />
+      <div className="drive-ask" role="dialog" aria-modal="true" aria-label={t('구글 드라이브로 파일 보내기')}>
+        <span className="drive-ic"><Icon name="addBox" size={26} /></span>
+        <h3>{t('구글 드라이브로 파일 보내기')}</h3>
+        <ul>
+          <li><b>1</b><span>{t("파일은 내 구글 드라이브의 'Weekendar' 폴더에 올라가요.")}</span></li>
+          <li><b>2</b><span>{t('이 대화에 있는 사람에게만 보기 권한이 자동으로 공유돼요.')}</span></li>
+          <li><b>3</b><span>{t('Weekendar 서버에는 파일이 저장되지 않아요. 받는 사람은 누르면 바로 열려요.')}</span></li>
+        </ul>
+        <button className="drive-go" onClick={() => void connectDrive(email)}>{t('구글 드라이브 연결')}</button>
+        <button className="drive-later" onClick={onClose}>{t('다음에')}</button>
+      </div>
+    </>,
+    document.body,
   )
 }
