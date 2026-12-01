@@ -2691,3 +2691,14 @@ body:has(.memo-sheet.open.side) .panel-handle { opacity: 0; pointer-events: none
 /* 일일 메모 ⋯: 데스크톱에서는 내가 만든 메모처럼 [숨기기] 바로 왼쪽에 */
 .memo-head .mp-menu-wrap.day { margin-left: auto; }
 .memo-head .mp-menu-wrap.day + .memo-hide { margin-left: 0.3rem; }
+
+/* ───── 메모 목록: 밀어서 삭제(왼쪽) · 고정(오른쪽), 고정됨 칸 ───── */
+.mp-swipe .swipe-lead { background: #ff9f0a; border-radius: 0; }
+[data-theme='dark'] .mp-swipe .swipe-lead { background: #ff9f0a; }
+.mp-swipe .swipe-del { border-radius: 0; }
+.mp-pinbtn { width: 100%; height: 100%; display: grid; place-items: center; align-content: center; color: #fff; }
+.mp-pinbtn small { display: block; font-size: 0.66rem; font-weight: 650; margin-top: 0.1rem; }
+.mp-tree.full .mp-group > .mp-swipe:first-child .mp-row { box-shadow: none; }
+.mp-pinsec { display: flex; align-items: center; gap: 0.3rem; }
+.mp-pinsec svg { color: #ff9f0a; }
+.mp-pinmark { flex: none; display: inline-grid; place-items: center; color: #ff9f0a; }

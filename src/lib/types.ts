@@ -225,6 +225,8 @@ export interface Memo {
   ownerId: string
   date: string
   body: string
+  /** 목록 맨 위에 고정한 시각(ms) */
+  pinnedAt?: number
 }
 
 /** 내가 만든 메모 (노션처럼 하위로 넣을 수 있음, 나만 보임). 내용(body)은 열 때 따로 불러온다 */
@@ -236,6 +238,8 @@ export interface MemoPage {
   title: string
   /** 체험 모드에서만 함께 보관 (실서비스는 loadPage 로 불러옴) */
   body?: string
+  /** 목록 맨 위에 고정한 시각(ms) */
+  pinnedAt?: number
 }
 
 /** 이번 주 목표: 할 일과 따로, 한 주에 하나, 나만 보임 (week = 그 주의 월요일) */
@@ -355,6 +359,8 @@ export interface DB {
   goals?: WeekGoal[]
   memos?: Memo[]
   pages?: MemoPage[]
+  /** 실서비스: 고정한 일일 메모 날짜 → 고정한 시각(ms) (체험 모드는 memos 에서 계산) */
+  dayPins?: Record<string, number>
   /** 체험 모드: 대화로 보낸 메모 내용 (memo_shares 와 같은 역할) */
   memoShares?: Record<string, string>
   meetingRooms?: MeetingRoom[]

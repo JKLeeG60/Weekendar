@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ChangeEvent, type PointerEvent as RPointerEvent } from 'react'
+import { Fragment, useEffect, useRef, useState, type ChangeEvent, type ReactNode, type PointerEvent as RPointerEvent } from 'react'
 import { useStore } from '../lib/store'
 import { fmtHead, fmtLong, todayStr } from '../lib/date'
 import { getLang, t } from '../lib/i18n'
@@ -7,6 +7,7 @@ import type { MemoPage } from '../lib/types'
 import { Icon } from './ui'
 import { useUI } from '../lib/ui'
 import { ForwardPicker } from './Chat'
+import { GestureRow } from './DayDrop'
 import { downloadMd, isNew, markNew, mdFileName, toMd } from '../lib/memoShare'
 
 /**
@@ -70,7 +71,7 @@ interface TreeProps {
 }
 
 export function MemoTree({ sel, day, onDay, onPage, variant, daysKey }: TreeProps) {
-  const { pages, memoDays, addPage, arrangePages, importMemo } = useStore()
+  const { pages, memoDays, addPage, arrangePages, importMemo, dayPins, pinDay, pinPage, deletePage, restorePages, loadMemo, saveMemo, loadPage } = useStore()
   const { showToast } = useUI()
   const full = variant === 'full'
 
@@ -90,11 +91,51 @@ export function MemoTree({ sel, day, onDay, onPage, variant, daysKey }: TreeProp
 
   // ───── 일일 메모 (쓴 날만) ─────
   const [days, setDays] = useState<{ date: string; body: string }[] | null>(null)
+  const [reload, setReload] = useState(0) // 목록에서 지우거나 되돌리면 다시 불러온다
   useEffect(() => {
     let alive = true
     memoDays().then((r) => { if (alive) setDays(r) })
     return () => { alive = false }
-  }, [memoDays, daysKey])
+  }, [memoDays, daysKey, reload])
+
+  // ───── 밀어서 지우기 · 고정 (휴대폰 목록) ─────
+  async function delDay(date: string) {
+    const body = await loadMemo(date)
+    const pin = dayPins[date]
+    if (!(await saveMemo(date, ''))) return
+    setReload((n) => n + 1)
+    showToast(t('{date} 메모를 지웠어요', { date: fmtHead(date) }), {
+      label: t('되돌리기'),
+      run: async () => { await saveMemo(date, body); if (pin) pinDay(date, true); setReload((n) => n + 1) },
+    })
+  }
+  async function delPage(id: string) {
+    const ids = [id, ...descOf(pages, id)]
+    const snap = await Promise.all(ids.map(async (x) => ({ ...pages.find((p) => p.id === x)!, body: await loadPage(x) })))
+    deletePage(id)
+    showToast(ids.length > 1 ? t('메모와 하위 메모 {n}개를 지웠어요', { n: ids.length - 1 }) : t('메모를 지웠어요'), {
+      label: t('되돌리기'),
+      run: () => { void restorePages(snap) },
+    })
+  }
+  // 고정됨: 일일 메모와 내가 만든 메모를 고정한 순서대로 (최근 것이 위)
+  const pinned = [
+    ...Object.entries(dayPins).map(([date, at]) => ({ kind: 'day' as const, date, at })),
+    ...pages.filter((p) => p.pinnedAt).map((p) => ({ kind: 'page' as const, p, at: p.pinnedAt! })),
+  ].sort((a, b) => b.at - a.at)
+  const sw = (key: string, isPinned: boolean, onPin: () => void, onDel: () => void, row: ReactNode) =>
+    full ? <MemoSwipe key={key} pinned={isPinned} onPin={onPin} onDelete={onDel}>{row}</MemoSwipe> : <Fragment key={key}>{row}</Fragment>
+  const dayRow = (date: string, body: string | undefined, lv: number, pad: string) => (
+    <button data-lv={lv} className={'mp-row day' + (sel.kind === 'day' && day === date ? ' on' : '')} style={{ paddingLeft: pad }} onClick={() => onDay(date)}>
+      <span className="mp-txt">
+        <b>{fmtHead(date)}</b>
+        {full && body !== undefined && <small>{memoPreview(body)}</small>}
+      </span>
+      {lv > 0 && dayPins[date] && <span className="mp-pinmark"><Icon name="tack" size={full ? 13 : 11} /></span>}
+      {date === today && <em className="mp-today">{t('오늘')}</em>}
+      {full && <Icon name="chevR" size={15} />}
+    </button>
+  )
   const today = todayStr()
   const dayRows = days ?? []
   // 연 › 월 묶음 (오래된 것부터)
@@ -235,6 +276,23 @@ export function MemoTree({ sel, day, onDay, onPage, variant, daysKey }: TreeProp
 
   return (
     <div className={'mp-tree ' + variant + (drag ? ' dragging' : '')} ref={treeRef}>
+      {pinned.length > 0 && (
+        <>
+          <div className="mp-sec mp-pinsec"><Icon name="tack" size={full ? 14 : 12} />{t('고정됨')}</div>
+          <div className="mp-group">
+            {pinned.map((x) => x.kind === 'day'
+              ? sw('pin-' + x.date, true, () => pinDay(x.date, false), () => void delDay(x.date),
+                  dayRow(x.date, dayRows.find((d) => d.date === x.date)?.body, 0, `${full ? 1 : 0.45}rem`))
+              : sw('pin-' + x.p.id, true, () => pinPage(x.p.id, false), () => void delPage(x.p.id),
+                  <div role="button" tabIndex={0} data-lv={0} className={'mp-row page' + (sel.kind === 'page' && sel.id === x.p.id ? ' on' : '')} style={{ paddingLeft: `${full ? 1 : 0.45}rem` }}
+                    onClick={() => onPage(x.p.id)} onKeyDown={(e) => { if (e.key === 'Enter') onPage(x.p.id) }}>
+                    <Icon name="note" size={full ? 15 : 13} />
+                    <span className="mp-txt"><b>{pageTitle(x.p)}</b></span>
+                    {full && <Icon name="chevR" size={15} />}
+                  </div>))}
+          </div>
+        </>
+      )}
       <div className="mp-sec">{t('일일 메모')}</div>
       <div className="mp-group">
         {days !== null && !dayRows.length && <p className="mp-empty">{t('아직 쓴 메모가 없어요')}</p>}
@@ -252,16 +310,10 @@ export function MemoTree({ sel, day, onDay, onPage, variant, daysKey }: TreeProp
                   <span className="mp-txt"><b>{mLabel(mg.ym)}</b></span>
                   {!isOpen(mg.ym) && <span className="mp-n">{mg.items.length}</span>}
                 </button>
-                {isOpen(mg.ym) && mg.items.map((d) => (
-                  <button key={d.date} data-lv={2} className={'mp-row day' + (sel.kind === 'day' && day === d.date ? ' on' : '')} style={{ paddingLeft: `calc(${pad0}rem + 2 * var(--mp-step))` }} onClick={() => onDay(d.date)}>
-                    <span className="mp-txt">
-                      <b>{fmtHead(d.date)}</b>
-                      {full && <small>{memoPreview(d.body)}</small>}
-                    </span>
-                    {d.date === today && <em className="mp-today">{t('오늘')}</em>}
-                    {full && <Icon name="chevR" size={15} />}
-                  </button>
-                ))}
+                {isOpen(mg.ym) && mg.items.map((d) =>
+                  sw(d.date, !!dayPins[d.date], () => pinDay(d.date, !dayPins[d.date]), () => void delDay(d.date),
+                    dayRow(d.date, d.body, 2, `calc(${pad0}rem + 2 * var(--mp-step))`)),
+                )}
               </div>
             ))}
           </div>
@@ -276,9 +328,8 @@ export function MemoTree({ sel, day, onDay, onPage, variant, daysKey }: TreeProp
         {!rows.length && <button className="mp-row more" onClick={() => onPage(addPage(null), true)}>{t('＋ 첫 메모 만들기')}</button>}
         {rows.map(({ p, lv, kids }) => {
           const d = drop?.id === p.id ? drop.mode : ''
-          return (
+          return sw(p.id, !!p.pinnedAt, () => pinPage(p.id, !p.pinnedAt), () => void delPage(p.id), (
             <div
-              key={p.id}
               data-pid={p.id}
               data-lv={lv}
               role="button"
@@ -295,11 +346,12 @@ export function MemoTree({ sel, day, onDay, onPage, variant, daysKey }: TreeProp
                 : <span className="mp-twisty" />}
               <Icon name="note" size={full ? 15 : 13} />
               <span className="mp-txt"><b>{pageTitle(p)}</b></span>
+              {p.pinnedAt && <span className="mp-pinmark"><Icon name="tack" size={full ? 13 : 11} /></span>}
               {isNew(p.id) && <em className="mp-new">{t('새로 추가')}</em>}
               {full && kids > 0 && <span className="mp-n">{kids}</span>}
               {full && <Icon name="chevR" size={15} />}
             </div>
-          )
+          ))
         })}
         <button className="mp-row mp-import" onClick={() => fileRef.current?.click()}>
           <Icon name="share" size={full ? 15 : 13} />
@@ -337,9 +389,32 @@ export function MemoCrumb({ id, onPage }: { id: string; onPage: (id: string) => 
 }
 
 /** 메모 머리의 ⋯ 메뉴: 하위 메모 추가 · 지우기(한 번 더 눌러 확인) */
+/** 휴대폰 메모 목록 한 줄: 왼쪽으로 밀면 삭제, 오른쪽으로 밀면 고정 / 해제 */
+function MemoSwipe({ children, pinned, onPin, onDelete }: { children: ReactNode; pinned: boolean; onPin: () => void; onDelete: () => void }) {
+  return (
+    <div className="mp-swipe">
+      <GestureRow
+        delLabel
+        onDelete={onDelete}
+        lead={{
+          width: 72,
+          render: (close) => (
+            <button className="mp-pinbtn" onClick={() => { close(); onPin() }} aria-label={pinned ? t('고정 해제') : t('맨 위에 고정')}>
+              <Icon name={pinned ? 'untack' : 'tack'} size={20} />
+              <small>{pinned ? t('해제') : t('고정')}</small>
+            </button>
+          ),
+        }}
+      >
+        {children}
+      </GestureRow>
+    </div>
+  )
+}
+
 /** 일일 메모 ⋯ 메뉴: 메모 검색 · 팀원에게 보내기 · .md 파일로 저장 · 메모 지우기 (내가 만든 메모와 같고, 하위 메모만 없음) */
 export function DayMenu({ date, onSearch, onClear }: { date: string; onSearch: () => void; onClear: () => void }) {
-  const { solo, me, tableMembers, userOf, loadMemo, packDay, sendMessage } = useStore()
+  const { solo, me, tableMembers, userOf, loadMemo, packDay, sendMessage, dayPins, pinDay } = useStore()
   const { showToast } = useUI()
   const [open, setOpen] = useState(false)
   const [sure, setSure] = useState(false)
@@ -369,6 +444,14 @@ export function DayMenu({ date, onSearch, onClear }: { date: string; onSearch: (
     sendMessage('', undefined, toId ?? undefined, { file: f })
     showToast(toId ? t('{name}님에게 메모를 보냈어요', { name: userOf(toId).name }) : t('팀 대화로 메모를 보냈어요'))
   }
+  async function pin() {
+    setOpen(false)
+    if (dayPins[date]) { pinDay(date, false); return }
+    await settle()
+    if (!(await loadMemo(date)).trim()) { showToast(t('이 날은 아직 쓴 메모가 없어요')); return }
+    pinDay(date, true)
+    showToast(t('목록 맨 위에 고정했어요'))
+  }
   function clear() {
     if (!sure) { setSure(true); return }
     setOpen(false); setSure(false)
@@ -380,6 +463,7 @@ export function DayMenu({ date, onSearch, onClear }: { date: string; onSearch: (
       {open && (
         <div className="mp-menu" role="menu">
           <button role="menuitem" onClick={() => { setOpen(false); onSearch() }}><Icon name="search" size={15} />{t('메모 검색')}</button>
+          <button role="menuitem" onClick={pin}><Icon name={dayPins[date] ? 'untack' : 'tack'} size={15} />{dayPins[date] ? t('고정 해제') : t('맨 위에 고정')}</button>
           {!solo && <button role="menuitem" onClick={() => { setOpen(false); setSend(true) }}><Icon name="forward" size={15} />{t('팀원에게 보내기')}</button>}
           <button role="menuitem" onClick={saveFile}><Icon name="download" size={15} />{t('.md 파일로 저장')}</button>
           <button role="menuitem" className={'danger' + (sure ? ' sure' : '')} onClick={clear}>
@@ -402,7 +486,7 @@ export function DayMenu({ date, onSearch, onClear }: { date: string; onSearch: (
 }
 
 export function PageMenu({ id, onPage, onGone, onSearch }: { id: string; onPage: (id: string, fresh?: boolean) => void; onGone: () => void; onSearch: () => void }) {
-  const { pages, addPage, deletePage, solo, me, tableMembers, userOf, memoMd, packMemo, sendMessage } = useStore()
+  const { pages, addPage, deletePage, solo, me, tableMembers, userOf, memoMd, packMemo, sendMessage, pinPage } = useStore()
   const { showToast } = useUI()
   const [open, setOpen] = useState(false)
   const [sure, setSure] = useState(false)
@@ -439,6 +523,9 @@ export function PageMenu({ id, onPage, onGone, onSearch }: { id: string; onPage:
         <div className="mp-menu" role="menu">
           <button role="menuitem" onClick={() => { setOpen(false); onSearch() }}><Icon name="search" size={15} />{t('메모 검색')}</button>
           <button role="menuitem" onClick={() => { setOpen(false); onPage(addPage(id), true) }}><Icon name="plus" size={15} />{t('하위 메모 추가')}</button>
+          <button role="menuitem" onClick={() => { setOpen(false); pinPage(id, !page?.pinnedAt); if (!page?.pinnedAt) showToast(t('목록 맨 위에 고정했어요')) }}>
+            <Icon name={page?.pinnedAt ? 'untack' : 'tack'} size={15} />{page?.pinnedAt ? t('고정 해제') : t('맨 위에 고정')}
+          </button>
           {!solo && <button role="menuitem" onClick={() => { setOpen(false); setSend(true) }}><Icon name="forward" size={15} />{t('팀원에게 보내기')}</button>}
           <button role="menuitem" onClick={saveFile}><Icon name="download" size={15} />{t('.md 파일로 저장')}</button>
           <button role="menuitem" className={'danger' + (sure ? ' sure' : '')} onClick={() => {

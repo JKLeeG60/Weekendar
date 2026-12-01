@@ -154,9 +154,13 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
     if (mr.error) console.warn('회의실을 불러오지 못했어요', mr.error.message)
     const meetingRooms: MeetingRoom[] = ((mr.data ?? []) as any[]).map((x) => ({ id: x.id, teamId: x.team_id, name: x.name, capacity: x.capacity ?? undefined, color: x.color, equipment: x.equipment ?? '', position: x.position ?? 0 }))
     // 내가 만든 메모 목록 (제목·상위·순서만. migration_041 전이면 비어 있음)
-    const pg = await supabase.from('memo_pages').select('id, owner_id, parent_id, position, title').eq('owner_id', uid)
+    const pg = await supabase.from('memo_pages').select('id, owner_id, parent_id, position, title, pinned_at').eq('owner_id', uid)
     if (pg.error) console.warn('메모 목록을 불러오지 못했어요', pg.error.message)
-    const pages: MemoPage[] = ((pg.data ?? []) as any[]).map((x) => ({ id: x.id, ownerId: x.owner_id, parentId: x.parent_id ?? null, position: Number(x.position) || 0, title: x.title ?? '' }))
+    const pages: MemoPage[] = ((pg.data ?? []) as any[]).map((x) => ({ id: x.id, ownerId: x.owner_id, parentId: x.parent_id ?? null, position: Number(x.position) || 0, title: x.title ?? '', ...(x.pinned_at ? { pinnedAt: Date.parse(x.pinned_at) } : {}) }))
+    // 고정한 일일 메모 (migration_045 전이면 비어 있음)
+    const dp = await supabase.from('memos').select('date, pinned_at').eq('owner_id', uid).not('pinned_at', 'is', null)
+    if (dp.error) console.warn('고정한 메모를 불러오지 못했어요', dp.error.message)
+    const dayPins: Record<string, number> = Object.fromEntries(((dp.data ?? []) as any[]).map((x) => [x.date, Date.parse(x.pinned_at)]))
     // 대화 공지·내 예약 메시지 (migration_027 전이면 비어 있음)
     const [pn, sc] = await Promise.all([
       supabase.from('chat_pins').select('scope, message_id, body, author_id, pinned_by, pinned_at'),
@@ -189,6 +193,7 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
       todos: (td.data ?? []).map(todoFrom),
       goals,
       pages,
+      dayPins,
       meetingRooms,
       pins,
       scheduled,
@@ -531,6 +536,27 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
         const { error } = await supabase.from('memo_pages').update({ body: body.slice(0, 20000), updated_at: new Date().toISOString() }).eq('id', id)
         return !error
       },
+      dayPins: db.dayPins ?? {},
+      pinDay: (date, on) => {
+        const at = new Date()
+        setDb((p) => {
+          const next = { ...(p.dayPins ?? {}) }
+          if (on) next[date] = at.getTime(); else delete next[date]
+          return { ...p, dayPins: next }
+        })
+        run(() => supabase.from('memos').update({ pinned_at: on ? at.toISOString() : null }).eq('owner_id', me_id).eq('date', date))
+      },
+      pinPage: (id, on) => {
+        const at = new Date()
+        setDb((p) => ({ ...p, pages: (p.pages ?? []).map((x) => (x.id === id ? { ...x, pinnedAt: on ? at.getTime() : undefined } : x)) }))
+        run(() => supabase.from('memo_pages').update({ pinned_at: on ? at.toISOString() : null }).eq('id', id))
+      },
+      restorePages: async (list) => {
+        const rows = list.map((x) => ({ id: x.id, owner_id: me_id, parent_id: x.parentId, position: x.position, title: x.title, body: x.body ?? '', pinned_at: x.pinnedAt ? new Date(x.pinnedAt).toISOString() : null }))
+        const { error } = await supabase.from('memo_pages').insert(rows)
+        if (error) { fail(error); return }
+        setDb((p) => ({ ...p, pages: [...(p.pages ?? []).filter((x) => !list.some((y) => y.id === x.id)), ...list.map(({ body: _b, ...x }) => x)] }))
+      },
       memoMd: async (id) => {
         const list = await memoList(id)
         return list.length ? toMd(list, tr('제목 없음')) : ''
@@ -569,6 +595,8 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
         const { error } = text.trim()
           ? await supabase.from('memos').upsert({ owner_id: me_id, date, body: text, updated_at: new Date().toISOString() }, { onConflict: 'owner_id,date' })
           : await supabase.from('memos').delete().eq('owner_id', me_id).eq('date', date)
+        // 내용을 비우면 고정도 함께 풀린다
+        if (!error && !text.trim() && db.dayPins?.[date]) setDb((p) => { const next = { ...(p.dayPins ?? {}) }; delete next[date]; return { ...p, dayPins: next } })
         return !error
       },
 

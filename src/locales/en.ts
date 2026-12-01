@@ -1246,4 +1246,13 @@ export const EN: Record<string, string | [string, string]> = {
   "내 메모에 추가": "Add to my memos",
   "{date} 메모": "Memo {date}",
   "이 날은 아직 쓴 메모가 없어요": "No memo written on this day yet",
+  "{date} 메모를 지웠어요": "Deleted memo for {date}",
+  "메모와 하위 메모 {n}개를 지웠어요": "Deleted memo and {n} sub-memos",
+  "메모를 지웠어요": "Memo deleted",
+  "고정됨": "Pinned",
+  "고정 해제": "Unpin",
+  "맨 위에 고정": "Pin to top",
+  "해제": "Unpin",
+  "고정": "Pin",
+  "목록 맨 위에 고정했어요": "Pinned to the top",
 }

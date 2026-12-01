@@ -143,9 +143,11 @@ export function DayDropStrip() {
 const TRASH_W = 72
 
 export function GestureRow({
-  children, className, onDelete, onEdit, lead, drag, bodyProps,
+  children, className, onDelete, onEdit, lead, drag, bodyProps, delLabel,
 }: {
   children: ReactNode
+  /** 휴지통 아래에 "삭제" 글자도 (메모 목록) */
+  delLabel?: boolean
   className?: string
   /** 안쪽 줄에 붙일 속성 (PC 할 일의 브라우저 기본 끌기 등) */
   bodyProps?: HTMLAttributes<HTMLDivElement> & { draggable?: boolean }
@@ -271,7 +273,7 @@ export function GestureRow({
       )}
       {onDelete && (
         <button className="swipe-act swipe-del" aria-label={t('삭제')} onClick={() => { setX(0); onDelete() }} tabIndex={x < 0 ? 0 : -1}>
-          <Icon name="trash" size={20} />{onEdit && <small>{t('삭제')}</small>}
+          <Icon name="trash" size={20} />{(onEdit || delLabel) && <small>{t('삭제')}</small>}
         </button>
       )}
       <div {...bodyProps} className={'swipe-body' + (className ? ' ' + className : '')} style={{ transform: x ? `translateX(${x}px)` : undefined }}>

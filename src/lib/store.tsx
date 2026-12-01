@@ -472,6 +472,13 @@ export interface Store {
   arrangePages: (updates: { id: string; parentId: string | null; position: number }[]) => void
   loadPage: (id: string) => Promise<string>
   savePage: (id: string, body: string) => Promise<boolean>
+  /** 고정한 일일 메모: 날짜 → 고정한 시각(ms) */
+  dayPins: Record<string, number>
+  /** 일일 메모·내가 만든 메모를 목록 맨 위에 고정 / 해제 */
+  pinDay: (date: string, on: boolean) => void
+  pinPage: (id: string, on: boolean) => void
+  /** 지운 메모 되돌리기: 지우기 전의 메모들(본문 포함)을 같은 id 로 다시 넣는다 */
+  restorePages: (list: MemoPage[]) => Promise<void>
   /** 메모와 하위 메모를 .md 한 파일 글로 (내려받기·보내기용) */
   memoMd: (id: string) => Promise<string>
   /** 대화로 보낼 메모 준비: 내용을 보관하고 메시지에 붙일 파일 정보를 돌려준다 (너무 길면 null) */
@@ -1249,6 +1256,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         set((p) => ({ ...p, pages: (p.pages ?? []).map((x) => (x.id === id && x.ownerId === p.currentUserId ? { ...x, body: body.slice(0, 20000) } : x)) }))
         return true
       },
+      dayPins: Object.fromEntries((db.memos ?? []).filter((m) => m.ownerId === db.currentUserId && m.pinnedAt && m.body.trim()).map((m) => [m.date, m.pinnedAt!])),
+      pinDay: (date, on) =>
+        set((p) => ({ ...p, memos: (p.memos ?? []).map((m) => (m.ownerId === p.currentUserId && m.date === date ? { ...m, pinnedAt: on ? Date.now() : undefined } : m)) })),
+      pinPage: (id, on) =>
+        set((p) => ({ ...p, pages: (p.pages ?? []).map((x) => (x.id === id && x.ownerId === p.currentUserId ? { ...x, pinnedAt: on ? Date.now() : undefined } : x)) })),
+      restorePages: async (list) =>
+        set((p) => ({ ...p, pages: [...(p.pages ?? []).filter((x) => !list.some((y) => y.id === x.id)), ...list] })),
       memoMd: async (id) => {
         const mine = (db.pages ?? []).filter((x) => x.ownerId === db.currentUserId)
         return toMd(treeOf(mine, id).map(({ page, depth }) => ({ title: page.title, body: page.body ?? '', depth })), tr('제목 없음'))
@@ -1300,7 +1314,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const me = p.currentUserId
           if (!me) return p
           const rest = (p.memos ?? []).filter((m) => !(m.ownerId === me && m.date === date))
-          return { ...p, memos: body.trim() ? [...rest, { ownerId: me, date, body: body.slice(0, 20000) }] : rest }
+          const was = (p.memos ?? []).find((m) => m.ownerId === me && m.date === date)
+          // 내용을 비우면 고정도 함께 풀린다
+          return { ...p, memos: body.trim() ? [...rest, { ownerId: me, date, body: body.slice(0, 20000), ...(was?.pinnedAt ? { pinnedAt: was.pinnedAt } : {}) }] : rest }
         })
         return true
       },
