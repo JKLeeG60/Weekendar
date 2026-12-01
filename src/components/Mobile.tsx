@@ -118,7 +118,6 @@ export function MobileMain() {
         {tab === 'memo' && <MemoTab />}
         {tab === 'chat' && <ChatPanel />}
       </div>
-      {tab !== 'chat' && <Fab goTab={setTab} />}
       {tip && tab === 'team' && (
         <button className={'m-tab-tip' + (solo ? '' : ' five')} onClick={seeTip}>
           {t('한 번 더 누르면 월간으로 볼 수 있어요')}
@@ -523,39 +522,3 @@ function useGestures(ref: RefObject<HTMLDivElement | null>, o: { pull: boolean; 
   return st
 }
 
-/** 오른쪽 아래 ＋ : 일정·할 일·메모·휴가 신청을 어느 탭에서나 바로 */
-function Fab({ goTab }: { goTab: (t: Tab) => void }) {
-  const [open, setOpen] = useState(false)
-  const [pressing, setPressing] = useState(false)
-  const { openModal, selected } = useUI()
-  const { solo, myMember } = useStore()
-  const focusSoon = (sel: string) => setTimeout(() => document.querySelector<HTMLElement>(sel)?.focus(), 250)
-  const items: [string, string, string, () => void][] = [
-    ['일정 추가', 'cal', '#007aff', () => openModal({ type: 'event', date: selected })],
-    ['할 일 추가', 'check', '#34c759', () => { goTab('todo'); focusSoon('[data-todo-input]') }],
-    ['메모 쓰기', 'note', '#ff9f0a', () => { goTab('memo'); focusSoon('.m-body .ProseMirror, .m-body [contenteditable="true"]') }],
-    ...(!solo && myMember && myMember.role !== 'pending' ? [['휴가·출장 신청', 'suitcase', '#ff3b30', () => openModal({ type: 'absence' })] as [string, string, string, () => void]] : []),
-  ]
-  return (
-    <>
-      {open && <div className="m-fab-scrim" onClick={() => setOpen(false)} />}
-      {open && (
-        <div className="m-fab-menu" role="menu">
-          {items.map(([label, icon, color, run]) => (
-            <button key={label} role="menuitem" onClick={() => { setOpen(false); run() }}>
-              <span className="m-fab-ic" style={{ background: color }}><Icon name={icon} size={16} /></span>{t(label)}
-            </button>
-          ))}
-        </div>
-      )}
-      <button
-        className={'m-fab' + (open ? ' open' : '') + (pressing ? ' pressing' : '')}
-        // 아이폰은 :active 가 잘 안 먹어서 누르는 동안 직접 표시
-        onPointerDown={() => setPressing(true)} onPointerUp={() => setPressing(false)} onPointerCancel={() => setPressing(false)} onPointerLeave={() => setPressing(false)}
-        onClick={() => setOpen((v) => !v)} aria-label={open ? t('닫기') : t('추가')} aria-expanded={open}
-      >
-        <Icon name="plus" size={26} />
-      </button>
-    </>
-  )
-}
