@@ -476,6 +476,8 @@ export interface Store {
   memoMd: (id: string) => Promise<string>
   /** 대화로 보낼 메모 준비: 내용을 보관하고 메시지에 붙일 파일 정보를 돌려준다 (너무 길면 null) */
   packMemo: (id: string) => Promise<FileMeta | null>
+  /** 일일 메모를 대화로 보낼 준비 (title 은 화면에 보이는 날짜 제목, 내용이 없거나 너무 길면 null) */
+  packDay: (date: string, title: string) => Promise<FileMeta | null>
   /** 대화로 받은 메모의 .md 글 (볼 수 없거나 지워졌으면 null) */
   memoShareText: (id: string) => Promise<string | null>
   /** .md 글을 내 메모로 (하위 메모 구조 포함) → 맨 위 메모 id */
@@ -1260,6 +1262,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const sid = 'memo-' + uid()
         set((p) => ({ ...p, memoShares: { ...(p.memoShares ?? {}), [sid]: md } }))
         return { id: sid, name: (list[0].title.trim() || tr('제목 없음')) + '.md', size: new Blob([md]).size, mime: 'text/markdown', memo: { count: list.length - 1, preview: mdPreview(list) } }
+      },
+      packDay: async (date, title) => {
+        const body = (db.memos ?? []).find((m) => m.ownerId === db.currentUserId && m.date === date)?.body ?? ''
+        if (!body.trim()) return null
+        const list = [{ title, body, depth: 0 }]
+        const md = toMd(list, title)
+        if (md.length > SHARE_MAX) return null
+        const sid = 'memo-' + uid()
+        set((p) => ({ ...p, memoShares: { ...(p.memoShares ?? {}), [sid]: md } }))
+        return { id: sid, name: title + '.md', size: new Blob([md]).size, mime: 'text/markdown', memo: { count: 0, preview: mdPreview(list) } }
       },
       memoShareText: async (id) => {
         // 지운 메시지에 붙었던 메모는 읽을 수 없다

@@ -6,7 +6,7 @@ import { getLang, t } from '../lib/i18n'
 import { memoPreview } from '../lib/memo'
 import type { MemoStatus } from './MemoEditor'
 import { MiniCalendar } from './MiniCalendar'
-import { MemoCrumb, MemoTree, PageMenu, PageTop, type MemoSel } from './MemoPages'
+import { MemoCrumb, MemoTree, PageMenu, DayMenu, PageTop, type MemoSel } from './MemoPages'
 import { Icon } from './ui'
 
 /**
@@ -106,7 +106,7 @@ function StatusLine({ s, at }: { s: MemoStatus; at?: Date }) {
 
 /** 데스크탑: 할 일 아래 "메모" 줄 + 올라오는 메모 창 (왼쪽에 목록) */
 export function MemoDock() {
-  const { loadMemo, pages } = useStore()
+  const { loadMemo, saveMemo, pages } = useStore()
   const { selected, setSelected } = useUI()
   const [open, setOpen] = useState(false)
   const [search, setSearch] = useState<string | null>(null) // 열려 있으면 찾는 글자
@@ -117,6 +117,17 @@ export function MemoDock() {
   const [sel, setSel] = useState<MemoSel>({ kind: 'day' })
   const [side, setSideState] = useState(readSide)
   const [savedN, setSavedN] = useState(0) // 저장할 때마다 올려서 목록의 날짜를 다시 불러온다
+  const [edN, setEdN] = useState(0) // 일일 메모를 지우면 편집기를 새로 연다
+  const [clearing, setClearing] = useState(false)
+  // 일일 메모 지우기: 편집기를 먼저 닫아 마지막 저장을 끝낸 뒤 비우고, 새 편집기로 다시 연다
+  const clearDay = async () => {
+    setClearing(true)
+    await new Promise((r) => setTimeout(r, 400))
+    await saveMemo(selected, '')
+    setEdN((n) => n + 1)
+    setClearing(false)
+    setSavedN((n) => n + 1)
+  }
   const closeTimer = useRef<number | undefined>(undefined)
   const setSide = (v: boolean) => { setSideState(v); try { localStorage.setItem(SIDE_KEY, v ? '1' : '0') } catch { /* 무시 */ } }
   const page = sel.kind === 'page' ? pages.find((p) => p.id === sel.id) : undefined
@@ -163,7 +174,6 @@ export function MemoDock() {
           <aside className="memo-side" aria-label={t('메모 목록')}>
             <div className="memo-side-top">
               <b>{t('메모')}</b>
-              <button className="icon-btn" onClick={() => setSearch('')} aria-label={t('메모 검색')} title={t('메모 검색')}><Icon name="search" size={15} /></button>
               <button className="icon-btn" onClick={() => setSide(false)} aria-label={t('목록 접기')} title={t('목록 접기')}><Icon name="chevL" size={15} /></button>
             </div>
             <div className="memo-side-scroll">
@@ -177,21 +187,22 @@ export function MemoDock() {
             {page ? (
               <>
                 <MemoCrumb id={page.id} onPage={toPage} />
-                <PageMenu id={page.id} onPage={toPage} onGone={() => setSel({ kind: 'day' })} />
+                <PageMenu id={page.id} onPage={toPage} onGone={() => setSel({ kind: 'day' })} onSearch={() => setSearch('')} />
               </>
             ) : (
               <>
                 {!side && <button className="memo-title" onClick={hide} title={t('메모 숨기기')}>{t('메모')}</button>}
                 <MemoDateNav hint={!side} />
-                {!side && <button className="icon-btn memo-find" onClick={() => setSearch('')} aria-label={t('메모 검색')} title={t('메모 검색')}><Icon name="search" size={17} /></button>}
+                <DayMenu date={selected} onSearch={() => setSearch('')} onClear={clearDay} />
               </>
             )}
             <button className="memo-hide" onClick={hide}>{t('숨기기')}<Icon name="chevD" size={14} /></button>
           </div>
           {page && sel.kind === 'page' && <PageTop id={page.id} fresh={sel.fresh} onPage={toPage} />}
-          {mounted && (
+          {mounted && !clearing && (
             <Suspense fallback={<div className="memo-loading">{t('불러오는 중…')}</div>}>
               <MemoEditor
+                key={edN}
                 date={page ? todayStr() : selected}
                 pageId={page?.id}
                 onStatus={onStatus}
@@ -211,7 +222,7 @@ export function MemoDock() {
 
 /** 휴대폰: 메모 탭. 처음엔 오늘(고른 날) 메모, 왼쪽 위 [목록] → 목록 화면 → 메모 열기 */
 export function MemoTab() {
-  const { pages } = useStore()
+  const { pages, saveMemo } = useStore()
   const { selected, setSelected } = useUI()
   const [status, setStatus] = useState<MemoStatus>('idle')
   const [at, setAt] = useState<Date>()
@@ -219,6 +230,17 @@ export function MemoTab() {
   const [view, setView] = useState<'doc' | 'list'>('doc')
   const [sel, setSel] = useState<MemoSel>({ kind: 'day' })
   const [savedN, setSavedN] = useState(0)
+  const [edN, setEdN] = useState(0)
+  const [clearing, setClearing] = useState(false)
+  // 일일 메모 지우기: 편집기를 먼저 닫아 마지막 저장을 끝낸 뒤 비우고, 새 편집기로 다시 연다
+  const clearDay = async () => {
+    setClearing(true)
+    await new Promise((r) => setTimeout(r, 400))
+    await saveMemo(selected, '')
+    setEdN((n) => n + 1)
+    setClearing(false)
+    setSavedN((n) => n + 1)
+  }
   const page = sel.kind === 'page' ? pages.find((p) => p.id === sel.id) : undefined
   useEffect(() => { if (sel.kind === 'page' && !page) { setSel({ kind: 'day' }); setView('list') } }, [sel, page])
   const toDay = (d: string) => { setSelected(d); setSel({ kind: 'day' }); setView('doc') }
@@ -247,13 +269,13 @@ export function MemoTab() {
       {page ? (
         <div className="panel-head mp-pghead">
           <button className="mp-back" onClick={() => setView('list')}><Icon name="chevL" size={20} />{t('메모')}</button>
-          <PageMenu id={page.id} onPage={toPage} onGone={() => setView('list')} />
+          <PageMenu id={page.id} onPage={toPage} onGone={() => setView('list')} onSearch={() => setSearch('')} />
         </div>
       ) : (
         <div className="panel-head">
           <button className="mp-listbtn" onClick={() => setView('list')} aria-label={t('메모 목록')}><Icon name="panel" size={19} />{t('목록')}</button>
           <MemoDateNav />
-          <button className="icon-btn memo-find" onClick={() => setSearch('')} aria-label={t('메모 검색')}><Icon name="search" size={18} /></button>
+          <DayMenu date={selected} onSearch={() => setSearch('')} onClear={clearDay} />
         </div>
       )}
       {page && sel.kind === 'page' && (
@@ -262,9 +284,11 @@ export function MemoTab() {
           <PageTop id={page.id} fresh={sel.fresh} onPage={toPage} />
         </>
       )}
-      <Suspense fallback={<div className="memo-loading">{t('불러오는 중…')}</div>}>
-        <MemoEditor date={page ? todayStr() : selected} pageId={page?.id} mobile onStatus={onStatus} onOpenDate={toDay} onTag={(tag) => setSearch(tag)} />
-      </Suspense>
+      {!clearing && (
+        <Suspense fallback={<div className="memo-loading">{t('불러오는 중…')}</div>}>
+          <MemoEditor key={edN} date={page ? todayStr() : selected} pageId={page?.id} mobile onStatus={onStatus} onOpenDate={toDay} onTag={(tag) => setSearch(tag)} />
+        </Suspense>
+      )}
       {searchBox}
       <StatusLine s={status} at={at} />
     </section>

@@ -1244,4 +1244,6 @@ export const EN: Record<string, string | [string, string]> = {
   "메모를 불러올 수 없어요. 보낸 사람이 지웠을 수 있어요.": "Couldn't load this memo. The sender may have deleted it.",
   "추가하는 중…": "Adding…",
   "내 메모에 추가": "Add to my memos",
+  "{date} 메모": "Memo {date}",
+  "이 날은 아직 쓴 메모가 없어요": "No memo written on this day yet",
 }

@@ -2688,3 +2688,6 @@ body:has(.memo-sheet.open.side) .panel-handle { opacity: 0; pointer-events: none
 .mp-row.mp-import:hover { background: var(--line-soft); }
 .mp-tree.full .mp-row.mp-import { font-size: 0.95rem; padding-left: 0.75rem; }
 .mcard .fcard-txt small { white-space: normal; }
+/* 일일 메모 ⋯: 데스크톱에서는 내가 만든 메모처럼 [숨기기] 바로 왼쪽에 */
+.memo-head .mp-menu-wrap.day { margin-left: auto; }
+.memo-head .mp-menu-wrap.day + .memo-hide { margin-left: 0.3rem; }

@@ -354,6 +354,21 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
       } catch (e) { fail(e); await refresh() }
     }
 
+    /** 메모 묶음을 memo_shares 에 담고 메시지에 붙일 파일 정보를 만든다 (너무 길면 null) */
+    const shareList = async (list: MdPage[]): Promise<FileMeta | null> => {
+      if (!list.length) return null
+      const md = toMd(list, tr('제목 없음'))
+      if (md.length > SHARE_MAX) return null
+      // 보내지 못하고 남은 지난 내용은 이참에 정리 (마이그레이션 44 전이면 조용히 실패)
+      supabase.rpc('cleanup_memo_shares').then(() => {})
+      const sid = crypto.randomUUID()
+      const title = list[0].title.trim() || tr('제목 없음')
+      const { error } = await supabase.from('memo_shares').insert({ id: sid, owner_id: me_id, title: title.slice(0, 200), md })
+      if (error) { fail(error); return null }
+      const f: FileMeta = { id: sid, name: title + '.md', size: new Blob([md]).size, mime: 'text/markdown', memo: { count: list.length - 1, preview: mdPreview(list) } }
+      return f
+    }
+
     /** 그 메모와 하위 메모 (본문은 한 번에 불러온다) */
     const memoList = async (id: string): Promise<MdPage[]> => {
       const tree = treeOf(db.pages ?? [], id)
@@ -520,19 +535,12 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
         const list = await memoList(id)
         return list.length ? toMd(list, tr('제목 없음')) : ''
       },
-      packMemo: async (id) => {
-        const list = await memoList(id)
-        if (!list.length) return null
-        const md = toMd(list, tr('제목 없음'))
-        if (md.length > SHARE_MAX) return null
-        // 보내지 못하고 남은 지난 내용은 이참에 정리 (마이그레이션 44 전이면 조용히 실패)
-        supabase.rpc('cleanup_memo_shares').then(() => {})
-        const sid = crypto.randomUUID()
-        const title = list[0].title.trim() || tr('제목 없음')
-        const { error } = await supabase.from('memo_shares').insert({ id: sid, owner_id: me_id, title: title.slice(0, 200), md })
+      packMemo: async (id) => shareList(await memoList(id)),
+      packDay: async (date, title) => {
+        const { data, error } = await supabase.from('memos').select('body').eq('owner_id', me_id).eq('date', date).maybeSingle()
         if (error) { fail(error); return null }
-        const f: FileMeta = { id: sid, name: title + '.md', size: new Blob([md]).size, mime: 'text/markdown', memo: { count: list.length - 1, preview: mdPreview(list) } }
-        return f
+        const body = (data as { body?: string } | null)?.body ?? ''
+        return body.trim() ? shareList([{ title, body, depth: 0 }]) : null
       },
       memoShareText: async (id) => {
         const { data, error } = await supabase.from('memo_shares').select('md').eq('id', id).maybeSingle()
