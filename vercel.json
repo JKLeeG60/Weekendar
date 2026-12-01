@@ -1,4 +1,5 @@
 {
+  "regions": ["icn1"],
   "rewrites": [
     { "source": "/cal/:token", "destination": "/api/ics?token=:token" },
     { "source": "/join/:code", "destination": "/api/invite?code=:code" }

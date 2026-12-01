@@ -99,10 +99,17 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true)
   const uidRef = useRef<string | null>(null)
 
+  // 다시 불러오기 순서표: 늦게 끝난 옛 불러오기가 새 결과·방금 바꾼 화면을 덮지 않게
+  const seqRef = useRef(0)
+  const editRef = useRef(0)
+
   const refresh = useCallback(async () => {
     const uid = uidRef.current
     if (!uid) return
-    const [p, t, m, e, r, n, td, ms, cr, dr] = await Promise.all([
+    const seq = ++seqRef.current
+    const edit0 = editRef.current
+    // 서로 상관없는 것은 한꺼번에 묻는다 (차례로 물으면 왕복마다 기다려서 느림)
+    const [p, t, m, e, r, n, td, ms, cr, dr, mt, rm, at, cf, ab, gl, mr, pg, dp, pn, sc] = await Promise.all([
       supabase.from('profiles').select('*'),
       supabase.from('teams').select('*'),
       supabase.from('members').select('*'),
@@ -114,13 +121,30 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
       supabase.from('chat_reads').select('*').eq('user_id', uid),
       // 1:1 대화 읽은 위치 (migration_015 전이면 비어 있음)
       supabase.from('dm_reads').select('*').eq('user_id', uid),
+      // 내가 속한 팀 목록 (migration_032 전이면 비어 있음 → 지금 팀 하나로 본다)
+      supabase.rpc('my_teams'),
+      // 그룹 대화방: 내가 들어간 방의 사람들 (migration_020 전이면 비어 있음)
+      supabase.from('chat_room_members').select('room_id, user_id, joined_at, last_read_at, chat_rooms(team_id)'),
+      // 회의 참석자와 응답 (migration_034 전이면 비어 있음)
+      supabase.from('event_attendees').select('event_id, user_id, status'),
+      // 팀장 일정 변경 확인 기록 (migration_023 전이면 비어 있음)
+      supabase.from('event_confirms').select('event_id, user_id, changed_at'),
+      // 휴가·출장 신청 (migration_037 전이면 비어 있음)
+      supabase.from('absence_requests').select('*').order('date', { ascending: false }),
+      // 이번 주 목표 (migration_025 전이면 비어 있음)
+      supabase.from('week_goals').select('id, owner_id, week, title, done'),
+      // 회의실 (내가 속한 팀들 것. 화면에는 지금 보는 팀 것만. migration_043 전이면 비어 있음)
+      supabase.from('meeting_rooms').select('id, team_id, name, capacity, color, equipment, position'),
+      // 내가 만든 메모 목록 (제목·상위·순서만. migration_041 전이면 비어 있음)
+      supabase.from('memo_pages').select('id, owner_id, parent_id, position, title, pinned_at').eq('owner_id', uid),
+      // 고정한 일일 메모 (migration_045 전이면 비어 있음)
+      supabase.from('memos').select('date, pinned_at').eq('owner_id', uid).not('pinned_at', 'is', null),
+      // 대화 공지·내 예약 메시지 (migration_027 전이면 비어 있음)
+      supabase.from('chat_pins').select('scope, message_id, body, author_id, pinned_by, pinned_at'),
+      supabase.from('scheduled_messages').select('*').eq('author_id', uid).order('send_at'),
     ])
-    // 내가 속한 팀 목록 (migration_032 전이면 비어 있음 → 지금 팀 하나로 본다)
-    const mt = await supabase.rpc('my_teams')
     if (mt.error) console.warn('팀 목록을 불러오지 못했어요', mt.error.message)
     const myTeams: MyTeam[] = ((mt.data ?? []) as any[]).filter((x) => !x.personal).map((x) => ({ id: x.team_id, name: x.name, role: x.role as Role, isAdmin: !!x.is_admin, current: !!x.is_current }))
-    // 그룹 대화방: 내가 들어간 방의 사람들 (migration_020 전이면 비어 있음)
-    const rm = await supabase.from('chat_room_members').select('room_id, user_id, joined_at, last_read_at, chat_rooms(team_id)')
     if (rm.error) console.warn('대화방을 불러오지 못했어요', rm.error.message)
     const roomMap = new Map<string, ChatRoom>()
     for (const x of (rm.data ?? []) as any[]) {
@@ -128,8 +152,6 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
       r.members.push({ userId: x.user_id, joinedAt: Date.parse(x.joined_at), lastReadAt: Date.parse(x.last_read_at) })
       roomMap.set(x.room_id, r)
     }
-    // 회의 참석자와 응답 (migration_034 전이면 비어 있음)
-    const at = await supabase.from('event_attendees').select('event_id, user_id, status')
     if (at.error) console.warn('참석자를 불러오지 못했어요', at.error.message)
     const attendeesOf = new Map<string, Attendee[]>()
     for (const x of (at.data ?? []) as any[]) {
@@ -137,35 +159,18 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
       l.push({ userId: x.user_id, status: x.status as AttendStatus })
       attendeesOf.set(x.event_id, l)
     }
-    // 팀장 일정 변경 확인 기록 (migration_023 전이면 비어 있음)
-    const cf = await supabase.from('event_confirms').select('event_id, user_id, changed_at')
     if (cf.error) console.warn('확인 기록을 불러오지 못했어요', cf.error.message)
     const confirms: EventConfirm[] = ((cf.data ?? []) as any[]).map((x) => ({ eventId: x.event_id, userId: x.user_id, changedAt: Date.parse(x.changed_at) }))
-    // 휴가·출장 신청 (migration_037 전이면 비어 있음)
-    const ab = await supabase.from('absence_requests').select('*').order('date', { ascending: false })
     if (ab.error) console.warn('휴가·출장 신청을 불러오지 못했어요', ab.error.message)
     const absences: Absence[] = ((ab.data ?? []) as any[]).map(absenceFrom)
-    // 이번 주 목표 (migration_025 전이면 비어 있음)
-    const gl = await supabase.from('week_goals').select('id, owner_id, week, title, done')
     if (gl.error) console.warn('이번 주 목표를 불러오지 못했어요', gl.error.message)
     const goals: WeekGoal[] = ((gl.data ?? []) as any[]).map((x) => ({ id: x.id, ownerId: x.owner_id, week: x.week, text: x.title, done: !!x.done }))
-    // 회의실 (내가 속한 팀들 것. 화면에는 지금 보는 팀 것만. migration_043 전이면 비어 있음)
-    const mr = await supabase.from('meeting_rooms').select('id, team_id, name, capacity, color, equipment, position')
     if (mr.error) console.warn('회의실을 불러오지 못했어요', mr.error.message)
     const meetingRooms: MeetingRoom[] = ((mr.data ?? []) as any[]).map((x) => ({ id: x.id, teamId: x.team_id, name: x.name, capacity: x.capacity ?? undefined, color: x.color, equipment: x.equipment ?? '', position: x.position ?? 0 }))
-    // 내가 만든 메모 목록 (제목·상위·순서만. migration_041 전이면 비어 있음)
-    const pg = await supabase.from('memo_pages').select('id, owner_id, parent_id, position, title, pinned_at').eq('owner_id', uid)
     if (pg.error) console.warn('메모 목록을 불러오지 못했어요', pg.error.message)
     const pages: MemoPage[] = ((pg.data ?? []) as any[]).map((x) => ({ id: x.id, ownerId: x.owner_id, parentId: x.parent_id ?? null, position: Number(x.position) || 0, title: x.title ?? '', ...(x.pinned_at ? { pinnedAt: Date.parse(x.pinned_at) } : {}) }))
-    // 고정한 일일 메모 (migration_045 전이면 비어 있음)
-    const dp = await supabase.from('memos').select('date, pinned_at').eq('owner_id', uid).not('pinned_at', 'is', null)
     if (dp.error) console.warn('고정한 메모를 불러오지 못했어요', dp.error.message)
     const dayPins: Record<string, number> = Object.fromEntries(((dp.data ?? []) as any[]).map((x) => [x.date, Date.parse(x.pinned_at)]))
-    // 대화 공지·내 예약 메시지 (migration_027 전이면 비어 있음)
-    const [pn, sc] = await Promise.all([
-      supabase.from('chat_pins').select('scope, message_id, body, author_id, pinned_by, pinned_at'),
-      supabase.from('scheduled_messages').select('*').eq('author_id', uid).order('send_at'),
-    ])
     if (pn.error) console.warn('대화 공지를 불러오지 못했어요', pn.error.message)
     if (sc.error) console.warn('예약 메시지를 불러오지 못했어요', sc.error.message)
     const pins: ChatPin[] = ((pn.data ?? []) as any[]).map((x) => ({ scope: x.scope, messageId: x.message_id, body: x.body, authorId: x.author_id ?? undefined, pinnedBy: x.pinned_by, pinnedAt: Date.parse(x.pinned_at) }))
@@ -180,6 +185,10 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
     if (rx.error) console.warn('반응을 불러오지 못했어요', rx.error.message)
     const reactions: Record<string, Record<string, string>> = {}
     for (const x of (rx.data ?? []) as any[]) (reactions[x.message_id] ??= {})[x.user_id] = x.emoji
+    // 그사이 더 새로 불러오기 시작했으면 그 결과를 쓴다
+    if (seq !== seqRef.current) return
+    // 불러오는 동안 화면에서 바로 바꾼 것(핀 등)이 있으면 옛 결과로 덮지 않고 다시 불러온다
+    if (editRef.current !== edit0) { void refreshRef.current(); return }
     setDb({
       currentUserId: uid,
       users: (p.data ?? []).map((x: any) => ({ id: x.id, name: x.name || x.email || tr('이름 없음'), email: x.email ?? '', tutorialSeen: x.tutorial_seen ?? true, todoCarry: x.todo_carry ?? true, briefOn: x.brief_on ?? true, briefTime: x.brief_time ?? '08:30', briefDays: x.brief_days ?? 'weekdays', shortcuts: x.shortcuts ?? {}, termsVersion: x.terms_version ?? 0, weekCardSeen: x.week_card_seen ?? undefined })),
@@ -206,6 +215,8 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
       dmReads: Object.fromEntries((dr.data ?? []).map((x: any) => [`${x.user_id}>${x.peer_id}`, Date.parse(x.last_read_at)])),
     })
   }, [])
+  const refreshRef = useRef(refresh)
+  refreshRef.current = refresh
 
   // 로그인 상태 추적
   useEffect(() => {
@@ -225,12 +236,17 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
   }, [refresh])
 
   // 다른 사람의 변경 반영: 주기적 + 창으로 돌아올 때 새로고침
+  const subscribedOnce = useRef(false) // 실시간에 한 번이라도 연결된 적이 있는지
   useEffect(() => {
     const tick = () => { if (document.visibilityState === 'visible') refresh() }
     const id = setInterval(tick, 60000) // 실시간이 끊겼을 때를 대비한 보조 갱신
     document.addEventListener('visibilitychange', tick)
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick) }
   }, [refresh])
+
+  // 지금 팀 사람들 (실시간 구독 조건용. 사람이 바뀔 때만 다시 구독)
+  const curTeam = db.members.find((m) => m.userId === db.currentUserId)?.teamId
+  const teamUsers = [...new Set(db.members.filter((m) => m.teamId === curTeam).map((m) => m.userId).concat(db.currentUserId ?? []))].sort().join(',')
 
   // 팀 표·요청·알림·구성원·할 일 실시간: 바뀌면 바로 다시 불러온다 (여러 변경은 묶어서 한 번)
   useEffect(() => {
@@ -245,9 +261,12 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
     const ch = supabase.channel('data-' + me)
     const on = (table: string, filter?: string) =>
       ch.on('postgres_changes', { event: '*', schema: 'public', table, ...(filter ? { filter } : {}) }, kick)
-    on('events')
-    on('event_confirms')
-    on('event_attendees')
+    // 일정·참석·확인은 우리 팀 사람의 변경만 받는다 (다른 팀 변경까지 검사하지 않게. 실시간 조건은 100명까지)
+    const ppl = teamUsers.split(',').filter(Boolean)
+    const inTeam = ppl.length && ppl.length <= 100 ? `=in.(${ppl.join(',')})` : ''
+    on('events', inTeam && 'owner_id' + inTeam)
+    on('event_confirms', inTeam && 'user_id' + inTeam)
+    on('event_attendees', inTeam && 'user_id' + inTeam)
     on('notices', `user_id=eq.${me}`)
     on('todos', `owner_id=eq.${me}`)
     on('todos', `assigned_by=eq.${me}`)
@@ -262,10 +281,20 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
       on('absence_requests', `team_id=eq.${teamId}`)
       on('teams', `id=eq.${teamId}`)
     }
-    ch.subscribe()
+    // 처음 연결이 아니면(끊겼다 다시 연결 · 팀원이 바뀌어 다시 구독) 그사이 놓친 변경을 한 번 불러온다
+    let wasDown = subscribedOnce.current
+    ch.subscribe((st) => {
+      if (st === 'SUBSCRIBED') {
+        if (wasDown) kick()
+        subscribedOnce.current = true
+        wasDown = false
+      } else if (st === 'CHANNEL_ERROR' || st === 'TIMED_OUT' || st === 'CLOSED') {
+        wasDown = true
+      }
+    })
     return () => { window.clearTimeout(timer); supabase.removeChannel(ch) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [db.currentUserId, db.members.find((m) => m.userId === db.currentUserId)?.teamId, refresh])
+  }, [db.currentUserId, db.members.find((m) => m.userId === db.currentUserId)?.teamId, teamUsers, refresh])
 
   // 화면 언어를 계정에 저장: 휴대폰 푸쉬를 같은 언어로 보내기 위해 (migration_016 전이면 조용히 실패)
   const { lang } = useLang()
@@ -544,12 +573,17 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
           if (on) next[date] = at.getTime(); else delete next[date]
           return { ...p, dayPins: next }
         })
-        run(() => supabase.from('memos').update({ pinned_at: on ? at.toISOString() : null }).eq('owner_id', me_id).eq('date', date))
+        editRef.current++
+        // 화면은 이미 바뀌었으니 저장만 하고 전체를 다시 불러오지 않는다 (실패하면 알리고 원래대로)
+        supabase.from('memos').update({ pinned_at: on ? at.toISOString() : null }).eq('owner_id', me_id).eq('date', date)
+          .then(({ error }) => { editRef.current++; if (error) { fail(error); void refresh() } })
       },
       pinPage: (id, on) => {
         const at = new Date()
         setDb((p) => ({ ...p, pages: (p.pages ?? []).map((x) => (x.id === id ? { ...x, pinnedAt: on ? at.getTime() : undefined } : x)) }))
-        run(() => supabase.from('memo_pages').update({ pinned_at: on ? at.toISOString() : null }).eq('id', id))
+        editRef.current++
+        supabase.from('memo_pages').update({ pinned_at: on ? at.toISOString() : null }).eq('id', id)
+          .then(({ error }) => { editRef.current++; if (error) { fail(error); void refresh() } })
       },
       restorePages: async (list) => {
         const rows = list.map((x) => ({ id: x.id, owner_id: me_id, parent_id: x.parentId, position: x.position, title: x.title, body: x.body ?? '', pinned_at: x.pinnedAt ? new Date(x.pinnedAt).toISOString() : null }))
