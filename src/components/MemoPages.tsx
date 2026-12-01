@@ -236,8 +236,6 @@ export function MemoTree({ sel, day, onDay, onPage, variant, daysKey }: TreeProp
                 </button>
                 {isOpen(mg.ym) && mg.items.map((d) => (
                   <button key={d.date} data-lv={2} className={'mp-row day' + (sel.kind === 'day' && day === d.date ? ' on' : '')} style={{ paddingLeft: `calc(${pad0}rem + 2 * var(--mp-step))` }} onClick={() => onDay(d.date)}>
-                    <span className="mp-twisty" />
-                    <Icon name="clock" size={full ? 15 : 13} />
                     <span className="mp-txt">
                       <b>{fmtHead(d.date)}</b>
                       {full && <small>{memoPreview(d.body)}</small>}
