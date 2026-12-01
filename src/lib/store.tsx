@@ -40,6 +40,7 @@ import { t as tr } from './i18n'
 import { TERMS_VERSION } from './legal'
 import { changeOf } from './confirm'
 import { goesTo, respondDemo, syncMeeting } from './attend'
+import { fromMd, mdPreview, parentsOf, SHARE_MAX, toMd, treeOf } from './memoShare'
 import { absenceEvent, absenceNoticeText, approversOf, autoCovers, canApprove, countDays, DEFAULT_LEAVE, deducts, isHalf, leaveSummary, overlaps } from './absence'
 
 const KEY = 'weekendar-v1'
@@ -276,6 +277,16 @@ function seed(): DB {
     msg('u_m4', '네, 초안 오늘 오후에 올릴게요', 8, { roomId }),
   )
 
+  // 메모 보내기 예시: 박서준이 팀 대화로 회의록 메모를 보냄 (받은 사람은 "내 메모에 추가")
+  const memoMd = toMd([
+    { title: '12월 캠페인 회의록', depth: 0, body: '참석: 박서준, 김하늘, 최유리\n\n## 결정 사항\n\n- 인플루언서 3명 섭외 (12. 10.까지)\n- 예산 1차안 금요일 공유\n\n- [ ] 촬영 장소 후보 정리\n- [x] 광고 대행사 견적 요청' },
+    { title: '촬영 장소 후보', depth: 1, body: '- 성수동 스튜디오\n- 파주 스튜디오' },
+    { title: '예산 메모', depth: 1, body: '| 항목 | 금액 |\n| --- | --- |\n| 인플루언서 | 600만 원 |\n| 촬영 | 300만 원 |' },
+  ], '제목 없음')
+  const memoShares = { 'memo-seed': memoMd }
+  messages.push(msg('u_leader', '어제 회의록 메모로 보내요. 각자 메모에 추가해 두세요!', 7))
+  messages.push(msg('u_leader', '', 6, { file: { id: 'memo-seed', name: '12월 캠페인 회의록.md', size: new Blob([memoMd]).size, mime: 'text/markdown', memo: { count: 2, preview: '참석: 박서준, 김하늘, 최유리' } } }))
+
   // 휴가·출장 신청 예시: 이미 있는 휴가·반차·출장 일정은 승인된 신청으로, 최유리의 다음 주 연차는 승인 대기
   const absences: Absence[] = []
   const inTeam = (u: string) => members.some((m) => m.userId === u && m.teamId === teamId && m.role !== 'pending')
@@ -305,7 +316,7 @@ function seed(): DB {
   const roomOf = new Map(meetingRooms.map((r) => [r.name, r.id]))
   const teamUsers = new Set(members.filter((m) => m.teamId === teamId).map((m) => m.userId))
   const linked = events.map((e) => (roomOf.has(e.place) && teamUsers.has(e.ownerId) && !(e.endDate && e.endDate > e.date) ? { ...e, roomId: roomOf.get(e.place) } : e))
-  return { users, teams, members, events: linked, requests, todos, notices, messages, chatReads, messageReads: {}, reactions, rooms, absences, meetingRooms, currentUserId: null }
+  return { users, teams, members, events: linked, requests, todos, notices, messages, chatReads, messageReads: {}, reactions, rooms, absences, meetingRooms, memoShares, currentUserId: null }
 }
 
 function load(): DB {
@@ -461,6 +472,14 @@ export interface Store {
   arrangePages: (updates: { id: string; parentId: string | null; position: number }[]) => void
   loadPage: (id: string) => Promise<string>
   savePage: (id: string, body: string) => Promise<boolean>
+  /** 메모와 하위 메모를 .md 한 파일 글로 (내려받기·보내기용) */
+  memoMd: (id: string) => Promise<string>
+  /** 대화로 보낼 메모 준비: 내용을 보관하고 메시지에 붙일 파일 정보를 돌려준다 (너무 길면 null) */
+  packMemo: (id: string) => Promise<FileMeta | null>
+  /** 대화로 받은 메모의 .md 글 (볼 수 없거나 지워졌으면 null) */
+  memoShareText: (id: string) => Promise<string | null>
+  /** .md 글을 내 메모로 (하위 메모 구조 포함) → 맨 위 메모 id */
+  importMemo: (md: string, fileName: string) => Promise<string | null>
   /** 내가 볼 수 있는 대화(팀·1:1·대화방)에서 글자 찾기 (최근 것부터 최대 50개, 지운 것·안내 글 제외) */
   findMessages: (q: string) => Promise<Message[]>
   /** 검색 결과로 이동할 때: 오래돼서 아직 안 불러온 메시지면 그 뒤 대화까지 불러온다 */
@@ -1228,6 +1247,42 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         set((p) => ({ ...p, pages: (p.pages ?? []).map((x) => (x.id === id && x.ownerId === p.currentUserId ? { ...x, body: body.slice(0, 20000) } : x)) }))
         return true
       },
+      memoMd: async (id) => {
+        const mine = (db.pages ?? []).filter((x) => x.ownerId === db.currentUserId)
+        return toMd(treeOf(mine, id).map(({ page, depth }) => ({ title: page.title, body: page.body ?? '', depth })), tr('제목 없음'))
+      },
+      packMemo: async (id) => {
+        const mine = (db.pages ?? []).filter((x) => x.ownerId === db.currentUserId)
+        const list = treeOf(mine, id).map(({ page, depth }) => ({ title: page.title, body: page.body ?? '', depth }))
+        if (!list.length) return null
+        const md = toMd(list, tr('제목 없음'))
+        if (md.length > SHARE_MAX) return null
+        const sid = 'memo-' + uid()
+        set((p) => ({ ...p, memoShares: { ...(p.memoShares ?? {}), [sid]: md } }))
+        return { id: sid, name: (list[0].title.trim() || tr('제목 없음')) + '.md', size: new Blob([md]).size, mime: 'text/markdown', memo: { count: list.length - 1, preview: mdPreview(list) } }
+      },
+      memoShareText: async (id) => {
+        // 지운 메시지에 붙었던 메모는 읽을 수 없다
+        const alive = db.messages.some((m) => !m.deleted && m.file?.memo && m.file.id === id)
+        return alive ? db.memoShares?.[id] ?? null : null
+      },
+      importMemo: async (md, fileName) => {
+        const me = db.currentUserId
+        if (!me) return null
+        const list = fromMd(md, fileName)
+        const ids = list.map(() => uid())
+        const par = parentsOf(list)
+        set((p) => {
+          const roots = (p.pages ?? []).filter((x) => x.ownerId === me && x.parentId === null)
+          const top = roots.reduce((a, x) => Math.max(a, x.position), -1) + 1
+          const fresh: MemoPage[] = list.map((x, i) => ({
+            id: ids[i], ownerId: me, parentId: par[i] === null ? null : ids[par[i]!],
+            position: par[i] === null ? top : i, title: x.title, body: x.body,
+          }))
+          return { ...p, pages: [...(p.pages ?? []), ...fresh] }
+        })
+        return ids[0]
+      },
       saveMemo: async (date, body) => {
         set((p) => {
           const me = p.currentUserId
@@ -1270,6 +1325,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       deleteMessage: (id) =>
         set((p) => ({
           ...p,
+          // 메모를 보낸 메시지면 보관한 내용도 지운다
+          memoShares: Object.fromEntries(Object.entries(p.memoShares ?? {}).filter(([k]) => !p.messages.some((m) => m.id === id && m.authorId === p.currentUserId && m.file?.id === k))),
           messages: p.messages.map((m) =>
             m.id === id && m.authorId === p.currentUserId
               ? { ...m, body: '', ref: undefined, file: undefined, mentions: [], mentionAll: false, deleted: true }

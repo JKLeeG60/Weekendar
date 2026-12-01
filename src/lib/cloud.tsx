@@ -3,11 +3,12 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { unshare } from './drive'
 import { supabase } from './supabase'
 import { Ctx, type Store } from './store'
-import type { Absence, AttendStatus, Attendee, BusyEvent, ChangeRequest, ChatPin, ChatRoom, DB, EventConfirm, EventItem, Member, Message, MeetingRoom, MemoPage, MyTeam, RoomBooking, Notice, Role, ScheduledMessage, Todo, WeekGoal } from './types'
+import type { Absence, AttendStatus, FileMeta, Attendee, BusyEvent, ChangeRequest, ChatPin, ChatRoom, DB, EventConfirm, EventItem, Member, Message, MeetingRoom, MemoPage, MyTeam, RoomBooking, Notice, Role, ScheduledMessage, Todo, WeekGoal } from './types'
 import { chatCounts, chatScope, dmPeer, dmThreads, parseMentions, roomThreads } from './chat'
 import { localize, t as tr, useLang } from './i18n'
 import { TERMS_VERSION } from './legal'
 import { countDays } from './absence'
+import { fromMd, mdPreview, parentsOf, SHARE_MAX, toMd, treeOf, type MdPage } from './memoShare'
 
 const EMPTY: DB = { users: [], teams: [], members: [], events: [], requests: [], todos: [], goals: [], notices: [], messages: [], chatReads: {}, messageReads: {}, currentUserId: null }
 
@@ -353,6 +354,16 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
       } catch (e) { fail(e); await refresh() }
     }
 
+    /** 그 메모와 하위 메모 (본문은 한 번에 불러온다) */
+    const memoList = async (id: string): Promise<MdPage[]> => {
+      const tree = treeOf(db.pages ?? [], id)
+      if (!tree.length) return []
+      const { data, error } = await supabase.from('memo_pages').select('id, body').in('id', tree.map((x) => x.page.id))
+      if (error) { fail(error); return [] }
+      const body = new Map(((data ?? []) as { id: string; body: string }[]).map((r) => [r.id, r.body ?? '']))
+      return tree.map(({ page, depth }) => ({ title: page.title, body: body.get(page.id) ?? '', depth }))
+    }
+
     return {
       mode: 'cloud', loading, db, refresh, messages, chatUnread, chatMentions, dmThreads: threads, dmUnread, dmMessages, rooms, roomMessages, me, myMember, team, myTeams, solo, online, isAdmin, isLeader, tableMembers, userOf, unreadCount,
       pages: [...(db.pages ?? [])].sort((a, b) => a.position - b.position),
@@ -504,6 +515,45 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
       savePage: async (id, body) => {
         const { error } = await supabase.from('memo_pages').update({ body: body.slice(0, 20000), updated_at: new Date().toISOString() }).eq('id', id)
         return !error
+      },
+      memoMd: async (id) => {
+        const list = await memoList(id)
+        return list.length ? toMd(list, tr('제목 없음')) : ''
+      },
+      packMemo: async (id) => {
+        const list = await memoList(id)
+        if (!list.length) return null
+        const md = toMd(list, tr('제목 없음'))
+        if (md.length > SHARE_MAX) return null
+        // 보내지 못하고 남은 지난 내용은 이참에 정리 (마이그레이션 44 전이면 조용히 실패)
+        supabase.rpc('cleanup_memo_shares').then(() => {})
+        const sid = crypto.randomUUID()
+        const title = list[0].title.trim() || tr('제목 없음')
+        const { error } = await supabase.from('memo_shares').insert({ id: sid, owner_id: me_id, title: title.slice(0, 200), md })
+        if (error) { fail(error); return null }
+        const f: FileMeta = { id: sid, name: title + '.md', size: new Blob([md]).size, mime: 'text/markdown', memo: { count: list.length - 1, preview: mdPreview(list) } }
+        return f
+      },
+      memoShareText: async (id) => {
+        const { data, error } = await supabase.from('memo_shares').select('md').eq('id', id).maybeSingle()
+        if (error) { console.warn('메모를 불러오지 못했어요', error.message); return null }
+        return (data as { md?: string } | null)?.md ?? null
+      },
+      importMemo: async (md, fileName) => {
+        if (!me_id) return null
+        const list = fromMd(md, fileName)
+        const par = parentsOf(list)
+        const ids = list.map(() => crypto.randomUUID())
+        const roots = (db.pages ?? []).filter((x) => x.parentId === null)
+        const top = roots.reduce((a, x) => Math.max(a, x.position), -1) + 1
+        const rows = list.map((x, i) => ({
+          id: ids[i], owner_id: me_id, parent_id: par[i] === null ? null : ids[par[i]!],
+          position: par[i] === null ? top : i, title: x.title, body: x.body,
+        }))
+        const { error } = await supabase.from('memo_pages').insert(rows)
+        if (error) { fail(error); return null }
+        setDb((p) => ({ ...p, pages: [...(p.pages ?? []), ...rows.map((r) => ({ id: r.id, ownerId: me_id, parentId: r.parent_id, position: r.position, title: r.title }))] }))
+        return ids[0]
       },
       saveMemo: async (date, body) => {
         if (!me_id) return false
@@ -876,7 +926,7 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
       deleteMessage: async (id) => {
         // 보낸 파일이면 구글 드라이브 공유도 끊는다 (내 드라이브의 파일은 남김)
         const f = db.messages.find((x) => x.id === id && x.authorId === me_id)?.file
-        if (f) await unshare(f.id).catch((e) => console.warn('드라이브 공유를 끊지 못했어요', e))
+        if (f && !f.memo) await unshare(f.id).catch((e) => console.warn('드라이브 공유를 끊지 못했어요', e))
         const { error } = await supabase.rpc('delete_message', { p_id: id })
         if (error) { fail(error); return }
         setDb((p) => ({

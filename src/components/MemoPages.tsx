@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState, type PointerEvent as RPointerEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type PointerEvent as RPointerEvent } from 'react'
 import { useStore } from '../lib/store'
 import { fmtHead, todayStr } from '../lib/date'
 import { getLang, t } from '../lib/i18n'
 import { memoPreview } from '../lib/memo'
 import type { MemoPage } from '../lib/types'
 import { Icon } from './ui'
+import { useUI } from '../lib/ui'
+import { ForwardPicker } from './Chat'
+import { downloadMd, isNew, markNew, mdFileName } from '../lib/memoShare'
 
 /**
  * 메모 목록 (노션처럼)
@@ -67,8 +70,23 @@ interface TreeProps {
 }
 
 export function MemoTree({ sel, day, onDay, onPage, variant, daysKey }: TreeProps) {
-  const { pages, memoDays, addPage, arrangePages } = useStore()
+  const { pages, memoDays, addPage, arrangePages, importMemo } = useStore()
+  const { showToast } = useUI()
   const full = variant === 'full'
+
+  // ───── .md 파일 가져오기 ─────
+  const fileRef = useRef<HTMLInputElement>(null)
+  async function onFile(e: ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    if (file.size > 1024 * 1024) { showToast(t('1MB보다 큰 파일은 가져올 수 없어요')); return }
+    const id = await importMemo(await file.text(), file.name)
+    if (!id) return
+    markNew(id)
+    onPage(id)
+    showToast(t('‘{name}’ 메모를 내 메모에 추가했어요', { name: file.name.replace(/\.(md|markdown|txt)$/i, '') }))
+  }
 
   // ───── 일일 메모 (쓴 날만) ─────
   const [days, setDays] = useState<{ date: string; body: string }[] | null>(null)
@@ -277,11 +295,17 @@ export function MemoTree({ sel, day, onDay, onPage, variant, daysKey }: TreeProp
                 : <span className="mp-twisty" />}
               <Icon name="note" size={full ? 15 : 13} />
               <span className="mp-txt"><b>{pageTitle(p)}</b></span>
+              {isNew(p.id) && <em className="mp-new">{t('새로 추가')}</em>}
               {full && kids > 0 && <span className="mp-n">{kids}</span>}
               {full && <Icon name="chevR" size={15} />}
             </div>
           )
         })}
+        <button className="mp-row mp-import" onClick={() => fileRef.current?.click()}>
+          <Icon name="share" size={full ? 15 : 13} />
+          <span className="mp-txt">{t('.md 파일 가져오기')}</span>
+        </button>
+        <input ref={fileRef} type="file" accept=".md,.markdown,.txt,text/markdown,text/plain" hidden onChange={onFile} />
       </div>
 
       {drag && dragged && (
@@ -314,9 +338,28 @@ export function MemoCrumb({ id, onPage }: { id: string; onPage: (id: string) => 
 
 /** 메모 머리의 ⋯ 메뉴: 하위 메모 추가 · 지우기(한 번 더 눌러 확인) */
 export function PageMenu({ id, onPage, onGone }: { id: string; onPage: (id: string, fresh?: boolean) => void; onGone: () => void }) {
-  const { pages, addPage, deletePage } = useStore()
+  const { pages, addPage, deletePage, solo, me, tableMembers, userOf, memoMd, packMemo, sendMessage } = useStore()
+  const { showToast } = useUI()
   const [open, setOpen] = useState(false)
   const [sure, setSure] = useState(false)
+  const [send, setSend] = useState(false)
+  const page = pages.find((x) => x.id === id)
+  // 방금 고친 글이 저장될 틈을 조금 준다 (메뉴를 누르면 편집기가 저장을 시작함)
+  const settle = () => new Promise((r) => setTimeout(r, 350))
+  async function saveFile() {
+    setOpen(false)
+    await settle()
+    const md = await memoMd(id)
+    if (md) downloadMd(md, mdFileName(page?.title ?? '', t('제목 없음')))
+  }
+  async function sendTo(toId: string | null) {
+    setSend(false)
+    await settle()
+    const f = await packMemo(id)
+    if (!f) { showToast(t('메모가 너무 길어서 보낼 수 없어요')); return }
+    sendMessage('', undefined, toId ?? undefined, { file: f })
+    showToast(toId ? t('{name}님에게 메모를 보냈어요', { name: userOf(toId).name }) : t('팀 대화로 메모를 보냈어요'))
+  }
   const ref = useRef<HTMLDivElement>(null)
   useEffect(() => {
     if (!open) return
@@ -331,6 +374,8 @@ export function PageMenu({ id, onPage, onGone }: { id: string; onPage: (id: stri
       {open && (
         <div className="mp-menu" role="menu">
           <button role="menuitem" onClick={() => { setOpen(false); onPage(addPage(id), true) }}><Icon name="plus" size={15} />{t('하위 메모 추가')}</button>
+          {!solo && <button role="menuitem" onClick={() => { setOpen(false); setSend(true) }}><Icon name="forward" size={15} />{t('팀원에게 보내기')}</button>}
+          <button role="menuitem" onClick={saveFile}><Icon name="download" size={15} />{t('.md 파일로 저장')}</button>
           <button role="menuitem" className={'danger' + (sure ? ' sure' : '')} onClick={() => {
             if (!sure) { setSure(true); return }
             setOpen(false); deletePage(id); onGone()
@@ -339,6 +384,15 @@ export function PageMenu({ id, onPage, onGone }: { id: string; onPage: (id: stri
             {sure ? (n ? t('하위 메모 {n}개도 함께 지워요. 지울까요?', { n }) : t('한 번 더 누르면 지워요')) : t('메모 지우기')}
           </button>
         </div>
+      )}
+      {send && (
+        <ForwardPicker
+          title={t('메모 보내기')}
+          preview={'📄 ' + mdFileName(page?.title ?? '', t('제목 없음')) + (descOf(pages, id).size ? ' · ' + t('하위 메모 {n}개 포함', { n: descOf(pages, id).size }) : '')}
+          targets={tableMembers.filter((x) => x.userId !== me?.id && x.role !== 'pending').map((x) => ({ id: x.userId, name: userOf(x.userId).name, sub: x.role === 'leader' ? t('팀장') : x.title }))}
+          onSend={sendTo}
+          onClose={() => setSend(false)}
+        />
       )}
     </div>
   )

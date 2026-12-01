@@ -2670,3 +2670,21 @@ body:has(.memo-sheet.open.side) .panel-handle { opacity: 0; pointer-events: none
 .room-color { flex: none; width: 1.3rem; height: 1.3rem; border-radius: 0.4rem; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.08); }
 .room-row input { height: 2.4rem; border-radius: 0.6rem; border: 1px solid var(--line); background: var(--surface); padding: 0 0.7rem; font-size: 0.95rem; color: var(--text); }
 .room-row input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+
+/* ───── 메모 보내기 (.md): 대화 카드 · 메모 목록 ───── */
+.fcard.mcard { flex-direction: column; align-items: stretch; gap: 0; padding: 0; width: 17rem; }
+.mcard-main { padding: 0.75rem 0.8rem 0.5rem; }
+.mcard-ext { background: var(--accent-soft); color: var(--accent); }
+.mcard-ext::before { background: color-mix(in srgb, var(--accent) 22%, transparent); }
+.mcard-prev { margin: 0; padding: 0 0.85rem 0.65rem; font-size: 0.78rem; line-height: 1.5; color: var(--muted); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mcard-btns { display: flex; border-top: 0.5px solid var(--line); }
+.mcard-btns button { flex: 1; padding: 0.6rem 0; font-size: 0.85rem; color: var(--accent); }
+.mcard-btns button + button { border-left: 0.5px solid var(--line); }
+.mcard-btns button.pri { font-weight: 700; }
+.mcard-btns button:hover { background: var(--line-soft); }
+.mcard-btns button:disabled { color: var(--muted); }
+.mp-new { flex: none; font-style: normal; font-size: 0.66rem; font-weight: 800; color: #fff; background: var(--accent); border-radius: 99px; padding: 0.08rem 0.45rem; }
+.mp-row.mp-import { color: var(--accent); font-size: 0.82rem; gap: 0.4rem; padding-left: 0.45rem; margin-top: 0.15rem; cursor: pointer; }
+.mp-row.mp-import:hover { background: var(--line-soft); }
+.mp-tree.full .mp-row.mp-import { font-size: 0.95rem; padding-left: 0.75rem; }
+.mcard .fcard-txt small { white-space: normal; }

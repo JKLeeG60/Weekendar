@@ -329,6 +329,8 @@ export interface FileMeta {
   mime: string
   link?: string
   shared?: number
+  /** 메모를 보낸 것이면: 하위 메모 수와 첫 줄 미리보기 (id 는 memo_shares 의 id, 드라이브와 무관) */
+  memo?: { count: number; preview: string }
 }
 
 /** 그룹 대화방: 사람마다 들어온 시각(그 전 대화는 안 보임)과 마지막 읽은 시각 */
@@ -353,6 +355,8 @@ export interface DB {
   goals?: WeekGoal[]
   memos?: Memo[]
   pages?: MemoPage[]
+  /** 체험 모드: 대화로 보낸 메모 내용 (memo_shares 와 같은 역할) */
+  memoShares?: Record<string, string>
   meetingRooms?: MeetingRoom[]
   notices: Notice[]
   /** 대화 공지 (대화방마다 1개) */

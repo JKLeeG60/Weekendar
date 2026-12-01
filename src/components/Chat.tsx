@@ -10,6 +10,7 @@ import type { ChatPin, ChatRef, FileMeta, Message, ScheduledMessage } from '../l
 import { DriveRelink, MAX_FILE, connectDrive, downloadUrl, driveStatus, kindOf, shareWith, sizeLabel, uploadFile, viewUrl } from '../lib/drive'
 import { Avatar, Icon } from './ui'
 import { STICKER_PACKS, stickerLabel, stickerUrl } from '../lib/stickers'
+import { downloadMd, markNew } from '../lib/memoShare'
 
 /** 자주 쓰는 반응 이모지 */
 const QUICK = ['👍', '❤️', '😂', '😮', '😢', '🙏']
@@ -984,7 +985,7 @@ function Bubble(props: {
                   </button>
                 )}
                 {m.sticker && <img className="stk-img" src={stickerUrl(m.sticker)} alt={stickerLabel(m.sticker) || t('이모티콘')} draggable={false} />}
-                {m.file && <FileCard f={m.file} mine={mine} />}
+                {m.file && (m.file.memo ? <MemoFileCard f={m.file} /> : <FileCard f={m.file} mine={mine} />)}
                 {m.body && !m.file && splitMentions(m.body, names).map((p, i) => (p.mention ? <span key={i} className="mn">{p.text}</span> : <Fragment key={i}>{p.text}</Fragment>))}
                 {m.ref && <RefCard r={m.ref} onClick={() => props.onRef(m.ref!)} />}
               </>
@@ -1253,25 +1254,30 @@ function ReactionWho(props: {
 }
 
 /** 전달하기: 팀 대화 또는 1:1 상대 고르기 */
-function ForwardPicker(props: {
-  m: Message
+export function ForwardPicker(props: {
+  /** 전달할 메시지 (없으면 preview 를 보여 줌) */
+  m?: Message
+  preview?: string
+  /** 창 제목 (기본 "전달하기") */
+  title?: string
   targets: { id: string; name: string; sub: string }[]
   onSend: (toId: string | null) => void
   onClose: () => void
 }) {
   const { m, targets, onSend, onClose } = props
+  const title = props.title ?? t('전달하기')
   useEsc(onClose)
   const [pick, setPick] = useState<string | null | undefined>(undefined) // null = 팀 대화
   const pickName = pick === null ? t('팀 대화') : targets.find((x) => x.id === pick)?.name
   return createPortal(
     <>
       <div className="mm-scrim dim" onPointerDown={onClose} />
-      <div className="fwd-pick" role="dialog" aria-label={t('전달하기')}>
+      <div className="fwd-pick" role="dialog" aria-label={title}>
         <div className="emo-head">
-          <b>{t('전달하기')}</b>
+          <b>{title}</b>
           <button className="icon-btn" onClick={onClose} aria-label={t('닫기')}><Icon name="x" size={16} /></button>
         </div>
-        <div className="fwd-preview">{snippet(m)}</div>
+        <div className="fwd-preview">{m ? snippet(m) : props.preview}</div>
         <div className="fwd-list">
           <button className={'fwd-row' + (pick === null ? ' on' : '')} onClick={() => setPick(null)}>
             <span className="fwd-team"><Icon name="users" size={16} /></span>
@@ -1785,6 +1791,51 @@ function FileCard({ f, mine, pct, err }: { f: FileMeta; mine?: boolean; pct?: nu
         <button className="fcard-dl" onClick={() => open(downloadUrl(f.id))} aria-label={t('내려받기')} title={t('내려받기')}><Icon name="download" size={16} /></button>
       )}
       {pct !== undefined && !err && <i className="fcard-bar" style={{ width: Math.max(4, pct * 100) + '%' }} />}
+    </div>
+  )
+}
+
+/** 대화로 받은 메모(.md): 미리보기 + [내 메모에 추가] [내려받기] */
+function MemoFileCard({ f }: { f: FileMeta }) {
+  const { memoShareText, importMemo } = useStore()
+  const { showToast } = useUI()
+  const [busy, setBusy] = useState(false)
+  const n = f.memo?.count ?? 0
+  async function get(): Promise<string | null> {
+    const md = await memoShareText(f.id)
+    if (md === null) showToast(t('메모를 불러올 수 없어요. 보낸 사람이 지웠을 수 있어요.'))
+    return md
+  }
+  async function add() {
+    if (busy) return
+    setBusy(true)
+    try {
+      const md = await get()
+      if (md === null) return
+      const id = await importMemo(md, f.name)
+      if (!id) return
+      markNew(id)
+      showToast(t('‘{name}’ 메모를 내 메모에 추가했어요', { name: f.name.replace(/\.md$/i, '') }))
+    } finally { setBusy(false) }
+  }
+  async function save() {
+    const md = await get()
+    if (md !== null) downloadMd(md, f.name)
+  }
+  return (
+    <div className="fcard mcard">
+      <div className="fcard-main mcard-main">
+        <span className="fcard-ext mcard-ext">MD</span>
+        <span className="fcard-txt">
+          <b>{f.name}</b>
+          <small>{t('메모') + (n ? ' · ' + t('하위 메모 {n}개 포함', { n }) : '') + ' · ' + sizeLabel(f.size)}</small>
+        </span>
+      </div>
+      {f.memo?.preview && <p className="mcard-prev">{f.memo.preview}</p>}
+      <div className="mcard-btns">
+        <button className="pri" onClick={add} disabled={busy}>{busy ? t('추가하는 중…') : t('내 메모에 추가')}</button>
+        <button onClick={save}>{t('내려받기')}</button>
+      </div>
     </div>
   )
 }
