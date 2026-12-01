@@ -19,6 +19,7 @@ import type {
   EventItem,
   Member,
   Message,
+  MemoPage,
   MyTeam,
   ChatRef,
   ChatPin,
@@ -425,6 +426,20 @@ export interface Store {
   saveMemo: (date: string, body: string) => Promise<boolean>
   /** 내 메모 전체에서 글자 찾기 (최근 날짜부터 최대 50개) */
   findMemos: (q: string) => Promise<{ date: string; body: string }[]>
+  /** 메모를 쓴 날짜들 (최근 날짜부터 최대 500개, 첫 줄 미리보기용 글 포함) */
+  memoDays: () => Promise<{ date: string; body: string }[]>
+  // 내가 만든 메모 (노션처럼 하위 메모, 나만 보임)
+  /** 내 메모 목록 (제목·상위·순서만) */
+  pages: MemoPage[]
+  /** 새 메모 만들기 → 새 id. parentId 가 있으면 그 아래 맨 끝에 */
+  addPage: (parentId: string | null, title?: string) => string
+  renamePage: (id: string, title: string) => void
+  /** 지우기 (하위 메모도 함께) */
+  deletePage: (id: string) => void
+  /** 순서·상위 바꾸기 (끌어 놓기) */
+  arrangePages: (updates: { id: string; parentId: string | null; position: number }[]) => void
+  loadPage: (id: string) => Promise<string>
+  savePage: (id: string, body: string) => Promise<boolean>
   /** 내가 볼 수 있는 대화(팀·1:1·대화방)에서 글자 찾기 (최근 것부터 최대 50개, 지운 것·안내 글 제외) */
   findMessages: (q: string) => Promise<Message[]>
   /** 검색 결과로 이동할 때: 오래돼서 아직 안 불러온 메시지면 그 뒤 대화까지 불러온다 */
@@ -612,6 +627,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
     return {
       mode: 'demo', loading: false, loginGoogle: () => {},
+      pages: (db.pages ?? []).filter((x) => x.ownerId === db.currentUserId).map(({ body: _b, ...x }) => x).sort((a, b) => a.position - b.position),
       // 체험 모드는 이 기기 안에만 있어서 다시 불러올 게 없다 (표시만)
       refresh: async () => {},
       messages, chatUnread, chatMentions, dmThreads: threads, dmUnread, dmMessages, rooms, roomMessages,
@@ -1123,6 +1139,49 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (!me) return null
         const m = db.messages.find((x) => !x.deleted && !x.system && x.teamId === myMember?.teamId && chatScope(me, x) === scope && toStr(new Date(x.createdAt)) === day)
         return m?.id ?? null
+      },
+      memoDays: async () =>
+        (db.memos ?? [])
+          .filter((m) => m.ownerId === db.currentUserId && m.body.trim())
+          .sort((a, b) => b.date.localeCompare(a.date))
+          .slice(0, 500)
+          .map((m) => ({ date: m.date, body: m.body })),
+      addPage: (parentId, title = '') => {
+        const id = uid()
+        set((p) => {
+          const me = p.currentUserId
+          if (!me) return p
+          const sibs = (p.pages ?? []).filter((x) => x.ownerId === me && x.parentId === parentId)
+          const position = sibs.reduce((a, x) => Math.max(a, x.position), -1) + 1
+          return { ...p, pages: [...(p.pages ?? []), { id, ownerId: me, parentId, position, title: title.slice(0, 200), body: '' }] }
+        })
+        return id
+      },
+      renamePage: (id, title) =>
+        set((p) => ({ ...p, pages: (p.pages ?? []).map((x) => (x.id === id && x.ownerId === p.currentUserId ? { ...x, title: title.slice(0, 200) } : x)) })),
+      deletePage: (id) =>
+        set((p) => {
+          // 하위 메모까지 모두 찾아 함께 지운다
+          const all = p.pages ?? []
+          const gone = new Set([id])
+          for (let grew = true; grew; ) {
+            grew = false
+            for (const x of all) if (x.parentId && gone.has(x.parentId) && !gone.has(x.id)) { gone.add(x.id); grew = true }
+          }
+          return { ...p, pages: all.filter((x) => !gone.has(x.id)) }
+        }),
+      arrangePages: (updates) =>
+        set((p) => ({
+          ...p,
+          pages: (p.pages ?? []).map((x) => {
+            const u = updates.find((y) => y.id === x.id)
+            return u && x.ownerId === p.currentUserId ? { ...x, parentId: u.parentId, position: u.position } : x
+          }),
+        })),
+      loadPage: async (id) => (db.pages ?? []).find((x) => x.id === id && x.ownerId === db.currentUserId)?.body ?? '',
+      savePage: async (id, body) => {
+        set((p) => ({ ...p, pages: (p.pages ?? []).map((x) => (x.id === id && x.ownerId === p.currentUserId ? { ...x, body: body.slice(0, 20000) } : x)) }))
+        return true
       },
       saveMemo: async (date, body) => {
         set((p) => {

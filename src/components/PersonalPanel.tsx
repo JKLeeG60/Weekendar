@@ -489,7 +489,7 @@ function Timeline({ occs, date, onAdd, onAddRange, onOpen, onChange, onDropTodo,
   const holdTimer = useRef<number | null>(null)
   const [dropAt, setDropAt] = useState<number | null>(null)
   // 빈 곳 끌어서 새 일정: a = 처음 누른 시각, b = 지금 시각 (분)
-  const [mk, setMk] = useState<{ a: number; b: number; y0: number; active: boolean } | null>(null)
+  const [mk, setMk] = useState<{ a: number; b: number; y0: number; x0?: number; active: boolean } | null>(null)
   const mkRef = useRef(mk)
   mkRef.current = mk
   const mkTimer = useRef<number | null>(null)
@@ -598,7 +598,7 @@ function Timeline({ occs, date, onAdd, onAddRange, onOpen, onChange, onDropTodo,
   function mkDown(e: React.PointerEvent) {
     if (!onAddRange || e.button !== 0 || (e.target as HTMLElement).closest('.tl-event')) return
     const a = Math.min(23 * 60 + 30, Math.max(0, Math.floor(minAt(e.clientY) / SNAP) * SNAP))
-    const m = { a, b: a + SNAP, y0: e.clientY, active: false }
+    const m = { a, b: a + SNAP, y0: e.clientY, x0: e.clientX, active: false }
     ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
     if (e.pointerType === 'touch') {
       // 터치: 길게 누르면 30분 상자가 생기고, 그대로 끌어 길이를 정한다
@@ -615,7 +615,8 @@ function Timeline({ occs, date, onAdd, onAddRange, onOpen, onChange, onDropTodo,
     const dy = e.clientY - m.y0
     if (!m.active) {
       if (e.pointerType === 'touch') {
-        if (Math.abs(dy) > 8) { if (mkTimer.current) window.clearTimeout(mkTimer.current); setMk(null) } // 스크롤하려는 것
+        // 스크롤하거나 옆으로 밀어 날짜를 넘기려는 것 (꾹 누르기 전에 움직이면 취소)
+        if (Math.abs(dy) > 8 || Math.abs(e.clientX - (m.x0 ?? e.clientX)) > 8) { if (mkTimer.current) window.clearTimeout(mkTimer.current); setMk(null) }
         return
       }
       if (Math.abs(dy) < 6) return

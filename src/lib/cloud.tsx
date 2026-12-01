@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { supabase } from './supabase'
 import { Ctx, type Store } from './store'
-import type { Absence, AttendStatus, Attendee, BusyEvent, ChangeRequest, ChatPin, ChatRoom, DB, EventConfirm, EventItem, Member, Message, MyTeam, Notice, Role, ScheduledMessage, Todo, WeekGoal } from './types'
+import type { Absence, AttendStatus, Attendee, BusyEvent, ChangeRequest, ChatPin, ChatRoom, DB, EventConfirm, EventItem, Member, Message, MemoPage, MyTeam, Notice, Role, ScheduledMessage, Todo, WeekGoal } from './types'
 import { chatCounts, chatScope, dmPeer, dmThreads, parseMentions, roomThreads } from './chat'
 import { localize, t as tr, useLang } from './i18n'
 import { TERMS_VERSION } from './legal'
@@ -144,6 +144,10 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
     const gl = await supabase.from('week_goals').select('id, owner_id, week, title, done')
     if (gl.error) console.warn('이번 주 목표를 불러오지 못했어요', gl.error.message)
     const goals: WeekGoal[] = ((gl.data ?? []) as any[]).map((x) => ({ id: x.id, ownerId: x.owner_id, week: x.week, text: x.title, done: !!x.done }))
+    // 내가 만든 메모 목록 (제목·상위·순서만. migration_041 전이면 비어 있음)
+    const pg = await supabase.from('memo_pages').select('id, owner_id, parent_id, position, title').eq('owner_id', uid)
+    if (pg.error) console.warn('메모 목록을 불러오지 못했어요', pg.error.message)
+    const pages: MemoPage[] = ((pg.data ?? []) as any[]).map((x) => ({ id: x.id, ownerId: x.owner_id, parentId: x.parent_id ?? null, position: Number(x.position) || 0, title: x.title ?? '' }))
     // 대화 공지·내 예약 메시지 (migration_027 전이면 비어 있음)
     const [pn, sc] = await Promise.all([
       supabase.from('chat_pins').select('scope, message_id, body, author_id, pinned_by, pinned_at'),
@@ -175,6 +179,7 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
       notices: (n.data ?? []).map(noticeFrom),
       todos: (td.data ?? []).map(todoFrom),
       goals,
+      pages,
       pins,
       scheduled,
       messages: (ms.data ?? []).map(msgFrom).reverse(),
@@ -341,6 +346,7 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
 
     return {
       mode: 'cloud', loading, db, refresh, messages, chatUnread, chatMentions, dmThreads: threads, dmUnread, dmMessages, rooms, roomMessages, me, myMember, team, myTeams, solo, online, isAdmin, isLeader, tableMembers, userOf, unreadCount,
+      pages: [...(db.pages ?? [])].sort((a, b) => a.position - b.position),
 
       loginGoogle: () => {
         supabase.auth.signInWithOAuth({
@@ -432,6 +438,63 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
           setDb((p) => ({ ...p, messages: mergeMsgs(p.messages, add) }))
         }
         return m.id
+      },
+      memoDays: async () => {
+        if (!me_id) return []
+        const { data } = await supabase.from('memos').select('date, body').eq('owner_id', me_id).neq('body', '').order('date', { ascending: false }).limit(500)
+        return ((data ?? []) as { date: string; body: string }[]).map((m) => ({ date: m.date, body: m.body }))
+      },
+      addPage: (parentId, title = '') => {
+        // 바로 열 수 있도록 id 를 앱에서 만들어 넣는다
+        const id = crypto.randomUUID()
+        const sibs = (db.pages ?? []).filter((x) => x.parentId === parentId)
+        const position = sibs.reduce((a, x) => Math.max(a, x.position), -1) + 1
+        const body = title.slice(0, 200)
+        setDb((p) => ({ ...p, pages: [...(p.pages ?? []), { id, ownerId: me_id, parentId, position, title: body }] }))
+        run(() => supabase.from('memo_pages').insert({ id, owner_id: me_id, parent_id: parentId, position, title: body }))
+        return id
+      },
+      renamePage: (id, title) => {
+        const body = title.slice(0, 200)
+        setDb((p) => ({ ...p, pages: (p.pages ?? []).map((x) => (x.id === id ? { ...x, title: body } : x)) }))
+        run(() => supabase.from('memo_pages').update({ title: body, updated_at: new Date().toISOString() }).eq('id', id))
+      },
+      deletePage: (id) => {
+        // 하위 메모는 서버에서 함께 지워진다 (on delete cascade). 화면에서도 같이 뺀다
+        setDb((p) => {
+          const all = p.pages ?? []
+          const gone = new Set([id])
+          for (let grew = true; grew; ) {
+            grew = false
+            for (const x of all) if (x.parentId && gone.has(x.parentId) && !gone.has(x.id)) { gone.add(x.id); grew = true }
+          }
+          return { ...p, pages: all.filter((x) => !gone.has(x.id)) }
+        })
+        run(() => supabase.from('memo_pages').delete().eq('id', id))
+      },
+      arrangePages: (updates) => {
+        setDb((p) => ({
+          ...p,
+          pages: (p.pages ?? []).map((x) => {
+            const u = updates.find((y) => y.id === x.id)
+            return u ? { ...x, parentId: u.parentId, position: u.position } : x
+          }),
+        }))
+        run(async () => {
+          for (const u of updates) {
+            const r = await supabase.from('memo_pages').update({ parent_id: u.parentId, position: u.position }).eq('id', u.id)
+            if (r.error) return r
+          }
+          return { error: null }
+        })
+      },
+      loadPage: async (id) => {
+        const { data } = await supabase.from('memo_pages').select('body').eq('id', id).maybeSingle()
+        return (data as { body?: string } | null)?.body ?? ''
+      },
+      savePage: async (id, body) => {
+        const { error } = await supabase.from('memo_pages').update({ body: body.slice(0, 20000), updated_at: new Date().toISOString() }).eq('id', id)
+        return !error
       },
       saveMemo: async (date, body) => {
         if (!me_id) return false

@@ -47,10 +47,17 @@ interface Props {
   onOpenDate?: (date: string) => void
   /** #태그를 누르면 같은 태그 메모 찾기 */
   onTag?: (tag: string) => void
+  /** 내가 만든 메모를 열 때 (없으면 날짜 메모). date 는 [[ 날짜 메뉴의 기준일로만 쓴다 */
+  pageId?: string
 }
 
-export default function MemoEditor({ date, mobile, onStatus, onChange, onOpenDate, onTag }: Props) {
-  const { loadMemo, saveMemo, findMemos } = useStore()
+export default function MemoEditor({ date, mobile, onStatus, onChange, onOpenDate, onTag, pageId }: Props) {
+  const { loadMemo, saveMemo, findMemos, loadPage, savePage } = useStore()
+  // 불러오고 저장할 대상: 날짜 메모는 'YYYY-MM-DD', 내가 만든 메모는 'p:<id>'
+  const docKey = pageId ? 'p:' + pageId : date
+  const load = (k: string) => (k.startsWith('p:') ? loadPage(k.slice(2)) : loadMemo(k))
+  const save = (k: string, md: string) => (k.startsWith('p:') ? savePage(k.slice(2), md) : saveMemo(k, md))
+  const keyRef = useRef(docKey)
   const [focused, setFocused] = useState(false)
   const [source, setSource] = useState(false) // 원문(마크다운 글자) 보기
   const [src, setSrc] = useState('')
@@ -136,13 +143,13 @@ export default function MemoEditor({ date, mobile, onStatus, onChange, onOpenDat
   const current = () => (sourceRef.current ? srcRef.current : editor?.getMarkdown() ?? '')
 
   // 지금 글을 저장 (바뀐 게 있을 때만)
-  async function flush(forDate = dateRef.current) {
+  async function flush(forKey = keyRef.current) {
     window.clearTimeout(timer.current)
     if (!editor || !ready.current || (!sourceRef.current && editor.view.composing)) return
     const md = current()
     if (md === saved.current) return
     onStatus?.('saving')
-    const ok = await saveMemo(forDate, md)
+    const ok = await save(forKey, md)
     if (ok) { saved.current = md; onStatus?.('saved', new Date()); setBackTick((n) => n + 1) } else onStatus?.('error')
   }
   function schedule() {
@@ -150,17 +157,18 @@ export default function MemoEditor({ date, mobile, onStatus, onChange, onOpenDat
     timer.current = window.setTimeout(() => { if (sourceRef.current || !editor?.view.composing) void flush() }, 1000)
   }
 
-  // 날짜가 바뀌면: 이전 날짜 글을 먼저 저장하고 새 날짜 글을 불러온다
+  // 날짜(또는 메모)가 바뀌면: 이전 글을 먼저 저장하고 새 글을 불러온다
   useEffect(() => {
     if (!editor) return
     let alive = true
-    const prev = dateRef.current
+    const prev = keyRef.current
     ;(async () => {
-      if (prev !== date) await flush(prev)
+      if (prev !== docKey) await flush(prev)
+      keyRef.current = docKey
       dateRef.current = date
       ready.current = false
       onStatus?.('loading')
-      const md = await loadMemo(date)
+      const md = await load(docKey)
       if (!alive) return
       saved.current = md
       editor.commands.setContent(md, { contentType: 'markdown', emitUpdate: false })
@@ -170,7 +178,7 @@ export default function MemoEditor({ date, mobile, onStatus, onChange, onOpenDat
       onStatus?.('idle')
     })()
     return () => { alive = false }
-  }, [editor, date]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [editor, docKey]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 창을 닫을 때(편집기가 사라질 때) 남은 글 저장
   useEffect(() => () => { void flush() }, [editor]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -192,6 +200,7 @@ export default function MemoEditor({ date, mobile, onStatus, onChange, onOpenDat
   const [backs, setBacks] = useState<{ date: string; line: string }[]>([])
   useEffect(() => {
     let alive = true
+    if (pageId) { setBacks([]); return }
     findMemos(`[[${date}]]`).then((rows) => {
       if (!alive) return
       setBacks(rows.filter((r) => r.date !== date).map((r) => {
@@ -207,7 +216,7 @@ export default function MemoEditor({ date, mobile, onStatus, onChange, onOpenDat
       }))
     })
     return () => { alive = false }
-  }, [date, backTick, findMemos])
+  }, [date, pageId, backTick, findMemos])
 
   // 휴대폰: 키보드가 올라온 만큼 도구 줄을 위로 (화면에 보이는 영역 기준)
   const [kb, setKb] = useState(0)

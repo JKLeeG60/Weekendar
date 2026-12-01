@@ -2507,3 +2507,126 @@ button.ccal-d.busy { animation: ccal-busy 0.8s ease infinite alternate; }
 .chat-mini:hover { box-shadow: 0 12px 34px rgba(0,0,0,0.22), 0 0 0 0.5px var(--line); }
 .chat-mini-t { font-size: 0.88rem; font-weight: 650; }
 .chat-mini-n { min-width: 1.3rem; padding: 0.05rem 0.45rem; border-radius: 99px; background: var(--red); color: #fff; font-size: 0.72rem; text-align: center; }
+
+/* ───────── 메모 목록 (일일 메모 + 내가 만든 메모, 하위 메모 계층) ───────── */
+.memo-sheet { flex-direction: row; }
+.memo-main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+/* 데스크탑: 목록을 펼치면 메모 창이 왼쪽으로 넓어진다 (오른쪽 칸 밖으로 나오도록 잠시 잘림 해제) */
+.panel-col:has(.memo-sheet.open.side) { overflow: visible; }
+.memo-sheet.side { left: calc(0.9rem - 14rem); }
+.memo-side { flex: none; width: 14rem; display: flex; flex-direction: column; background: color-mix(in srgb, var(--bg) 55%, var(--surface)); border-right: 0.5px solid var(--line); }
+.memo-side-top { display: flex; align-items: center; gap: 0.1rem; padding: 0.8rem 0.5rem 0.4rem 0.85rem; }
+.memo-side-top b { font-size: 1.1rem; font-weight: 800; margin-right: auto; }
+.memo-side-top .icon-btn { color: var(--muted); }
+.memo-side-scroll { flex: 1; min-height: 0; overflow: auto; padding: 0 0.45rem 1rem; }
+.memo-sidebtn { flex: none; color: var(--muted); }
+.memo-main .memo-head { min-height: 3.3rem; }
+
+.mp-tree { --mp-step: 0.9rem; position: relative; }
+.mp-sec { display: flex; align-items: center; font-size: 0.74rem; font-weight: 700; color: var(--muted); padding: 0.7rem 0.45rem 0.25rem; }
+.mp-add { margin-left: auto; color: var(--accent); display: inline-flex; padding: 0.1rem; border-radius: 0.4rem; }
+.mp-add:hover { background: var(--accent-soft); }
+.mp-group { display: flex; flex-direction: column; }
+.mp-empty { color: var(--faint); font-size: 0.8rem; padding: 0.3rem 0.45rem; margin: 0; }
+.mp-row { position: relative; display: flex; align-items: center; gap: 0.3rem; min-height: 1.95rem; padding: 0 0.45rem 0 0.25rem; border-radius: 0.45rem; font-size: 0.9rem; color: var(--text); text-align: left; width: 100%; cursor: default; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.mp-row > svg { flex: none; color: var(--faint); }
+.mp-row:hover { background: color-mix(in srgb, var(--text) 5%, transparent); }
+.mp-row.on { background: var(--accent-soft); color: var(--accent); }
+.mp-row.on > svg { color: var(--accent); }
+.mp-row.day { padding-left: 0.45rem; }
+.mp-row.more { color: var(--muted); font-size: 0.82rem; padding-left: 0.45rem; }
+.mp-txt { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.mp-txt b { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-row.on .mp-txt b { font-weight: 650; }
+.mp-txt small { color: var(--muted); font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mp-today { flex: none; font-style: normal; font-size: 0.68rem; color: var(--faint); }
+.mp-n { flex: none; color: var(--faint); font-size: 0.8rem; }
+/* 계층: 한 단계마다 들여 쓰기 */
+.mp-twisty { flex: none; width: 0.9rem; height: 0.9rem; display: inline-flex; align-items: center; justify-content: center; color: var(--faint); border-radius: 0.25rem; }
+button.mp-twisty:hover { background: color-mix(in srgb, var(--text) 8%, transparent); }
+.mp-twisty svg { transition: transform 0.15s; }
+.mp-twisty.open svg { transform: rotate(90deg); }
+/* 끌어 옮기기 */
+.mp-tree.dragging, .mp-tree.dragging * { cursor: grabbing !important; }
+.mp-row.lifted { opacity: 0.35; }
+.mp-row.drop-inside { background: var(--accent-soft); box-shadow: inset 0 0 0 1.5px var(--accent); }
+.mp-row.drop-before::before, .mp-row.drop-after::after { content: ''; position: absolute; left: 0.4rem; right: 0.4rem; height: 2px; border-radius: 2px; background: var(--accent); }
+.mp-row.drop-before::before { top: -1px; }
+.mp-row.drop-after::after { bottom: -1px; }
+.mp-ghost { position: fixed; z-index: 200; pointer-events: none; transform: translate(10px, -50%) rotate(-1deg); display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.45rem 0.8rem; background: var(--surface); border-radius: 0.7rem; font-size: 0.9rem; box-shadow: 0 10px 28px rgba(0,0,0,0.2), 0 0 0 0.5px var(--line); }
+.mp-ghost svg { color: var(--faint); }
+.mp-hint { position: fixed; left: 1rem; bottom: calc(6.2rem + env(safe-area-inset-bottom)); z-index: 200; pointer-events: none; background: rgba(28,28,30,0.86); color: #fff; font-size: 0.85rem; font-weight: 600; border-radius: 99px; padding: 0.55rem 0.95rem; }
+
+/* 메모 머리: 경로 · ⋯ 메뉴 */
+.mp-crumb { flex: 1; min-width: 0; display: flex; align-items: center; font-size: 0.88rem; color: var(--muted); white-space: nowrap; overflow: hidden; }
+.mp-crumb > span { display: inline-flex; align-items: center; min-width: 0; }
+.mp-crumb button { color: var(--muted); padding: 0.15rem 0.3rem; border-radius: 0.35rem; overflow: hidden; text-overflow: ellipsis; }
+.mp-crumb button:hover { background: var(--line-soft); color: var(--text); }
+.mp-crumb b { color: var(--text); font-weight: 650; padding: 0.15rem 0.3rem; overflow: hidden; text-overflow: ellipsis; }
+.mp-crumb .sep { color: var(--faint); padding: 0 0.05rem; }
+.mp-menu-wrap { position: relative; flex: none; }
+.mp-more { color: var(--muted); }
+.mp-menu { position: absolute; right: 0; top: calc(100% + 0.3rem); z-index: 30; min-width: 12rem; max-width: 16rem; padding: 0.3rem; background: var(--surface); border-radius: 0.8rem; box-shadow: var(--shadow), 0 0 0 0.5px var(--line); display: flex; flex-direction: column; }
+.mp-menu button { display: flex; align-items: center; gap: 0.5rem; padding: 0.55rem 0.65rem; border-radius: 0.5rem; font-size: 0.9rem; text-align: left; }
+.mp-menu button:hover { background: var(--line-soft); }
+.mp-menu .danger { color: var(--red); }
+.mp-menu .danger.sure { background: color-mix(in srgb, var(--red) 10%, transparent); font-weight: 600; }
+/* 메모 제목 + 하위 메모 바로가기 */
+.mp-top { flex: none; padding: 0.2rem 1.25rem 0.35rem; }
+.mp-title { width: 100%; border: 0; outline: 0; background: transparent; font: inherit; font-size: 1.55rem; font-weight: 800; letter-spacing: -0.02em; color: var(--text); padding: 0.1rem 0; }
+.mp-title::placeholder { color: var(--faint); }
+.mp-kids { display: flex; flex-wrap: wrap; gap: 0.3rem; margin-top: 0.3rem; }
+.mp-kids button { display: inline-flex; align-items: center; gap: 0.25rem; font-size: 0.8rem; color: var(--muted); padding: 0.2rem 0.55rem; border-radius: 99px; background: var(--line-soft); }
+.mp-kids button:hover { color: var(--text); }
+.mp-kids button.add { color: var(--accent); background: transparent; }
+.mp-kids button.add:hover { background: var(--accent-soft); }
+
+/* 휴대폰: 목록 화면 (아이폰 메모 앱처럼 큰 제목 + 둥근 묶음) */
+.memo-tab.mp-listview { background: transparent; box-shadow: none; overflow: visible; }
+.mp-bigtitle { flex: none; padding: 0.4rem 0.3rem 0.2rem; }
+.mp-bigtitle h2 { margin: 0; font-size: 2rem; font-weight: 800; letter-spacing: -0.03em; }
+.mp-listview .panel-scroll { padding: 0 0 6rem; }
+.mp-searchbar { display: flex; align-items: center; gap: 0.4rem; width: 100%; height: 2.6rem; padding: 0 0.75rem; margin: 0.4rem 0 0.4rem; border-radius: 0.8rem; background: rgba(118,118,128,0.12); color: var(--faint); font-size: 1rem; }
+.mp-tree.full { --mp-step: 1.05rem; }
+.mp-tree.full .mp-sec { font-size: 0.85rem; padding: 1rem 0.3rem 0.4rem; }
+.mp-tree.full .mp-group { background: var(--surface); border-radius: 0.9rem; overflow: hidden; }
+.mp-tree.full .mp-row { min-height: 3.2rem; border-radius: 0; font-size: 1.05rem; gap: 0.45rem; padding-right: 0.8rem; }
+.mp-tree.full .mp-row + .mp-row { border-top: 0.5px solid var(--line); }
+.mp-tree.full .mp-row.day { padding-left: 1rem; }
+.mp-tree.full .mp-row.more { color: var(--accent); padding-left: 1rem; font-size: 0.98rem; min-height: 2.9rem; }
+.mp-tree.full .mp-row > svg:last-child { color: color-mix(in srgb, var(--faint) 70%, transparent); }
+.mp-tree.full .mp-today { color: var(--red); background: color-mix(in srgb, var(--red) 10%, transparent); border-radius: 0.35rem; padding: 0.1rem 0.4rem; font-weight: 700; font-size: 0.72rem; }
+.mp-tree.full .mp-row.on { background: transparent; color: inherit; }
+.mp-tree.full .mp-row:active { background: var(--line-soft); }
+.mp-tree.full .mp-empty { padding: 0.9rem 1rem; }
+.mp-listbtn { display: inline-flex; align-items: center; gap: 0.2rem; color: var(--accent); font-weight: 600; font-size: 0.98rem; padding: 0.3rem 0.2rem; }
+.mp-back { display: inline-flex; align-items: center; color: var(--accent); font-weight: 600; font-size: 1.05rem; padding: 0.3rem 0.1rem; margin-left: -0.4rem; }
+.memo-tab .mp-crumb { flex: none; padding: 0 1.3rem; font-size: 0.82rem; }
+
+/* 휴대폰: 내 일정·할 일·메모의 날짜 줄을 모두 위쪽 가운데, 같은 자리·크기로 */
+.m-app .panel-head:has(> .datenav), .m-app .todo-datebar, .m-app .mp-pghead { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; min-height: 3.2rem; padding: 0.85rem 1rem 0.4rem; }
+.m-app .panel-head:has(> .datenav) > *, .m-app .mp-pghead > * { grid-row: 1; }
+.m-app .panel-head:has(> .datenav) > .datenav, .m-app .todo-datebar > .datenav { grid-column: 2; margin: 0; }
+.m-app .panel-head:has(> .datenav) > :not(.datenav), .m-app .mp-pghead > :last-child { grid-column: 3; justify-self: end; }
+.m-app .panel-head:has(> .datenav) > .mp-listbtn, .m-app .mp-pghead > .mp-back { grid-column: 1; justify-self: start; }
+.m-app .datenav .datebtn { min-width: 0; }
+/* '오늘' 표시는 날짜 옆에 띄워서 가운데 정렬을 흔들지 않게 */
+.m-app .datenav .today-tag { width: 2.7rem; padding-left: 0; padding-right: 0; text-align: center; margin-left: 0.1rem; margin-right: -2.8rem; } /* 자리를 차지하지 않는 만큼 음수 여백 → 달력 위치는 그대로 */
+.m-app .todo-datebar { padding-bottom: 0.95rem; }
+/* 메모 목록을 펼친 동안엔 오른쪽 칸 접기 손잡이를 숨긴다 (메모 창 위에 겹치지 않게) */
+body:has(.memo-sheet.open.side) .panel-handle { opacity: 0; pointer-events: none; }
+.m-app .datenav .today-tag { white-space: nowrap; }
+.mp-tree.full .mp-row.on > svg { color: var(--faint); }
+.mp-tree.full .mp-row.on .mp-txt b { font-weight: 500; }
+/* 일일 메모: 연 › 월 묶음 */
+.mp-sub { display: contents; }
+.mp-row.grp { font-weight: 650; }
+.mp-row.grp .mp-txt b { font-weight: 650; }
+.mp-tree.full .mp-row + .mp-row { border-top: 0; }
+.mp-tree.full .mp-row { box-shadow: inset 0 0.5px 0 var(--line); }
+.mp-tree.full .mp-group > .mp-row:first-child, .mp-tree.full .mp-group > .mp-sub:first-child > .mp-row:first-child { box-shadow: none; }
+.mp-tree.full .mp-row.drop-inside { box-shadow: inset 0 0 0 1.5px var(--accent); }
+.mp-tree.full .mp-row.grp { min-height: 2.8rem; }
+/* 계층은 세로줄 없이 들여쓰기 공백으로만 구분 */
+.mp-tree { --mp-step: 1.1rem; }
+.mp-tree.full { --mp-step: 1.35rem; }
