@@ -141,6 +141,8 @@ export function DayDropStrip() {
 
 /* ─────────── 목록 한 줄: 왼쪽으로 밀면 휴지통, 길게 눌러 끌면 다른 날로 ─────────── */
 const TRASH_W = 72
+/** 한 번에 한 줄만 열리게: 어느 줄이 밀리기 시작하면 다른 줄은 닫는다 */
+const SWIPE_OPEN = 'wk-swipe-open'
 
 export function GestureRow({
   children, className, onDelete, onEdit, lead, drag, bodyProps, delLabel,
@@ -189,6 +191,28 @@ export function GestureRow({
 
   const stopTimer = () => { if (g.current?.timer) window.clearTimeout(g.current.timer); if (g.current) g.current.timer = null }
 
+  // 다른 줄이 밀리기 시작하면 닫고, 열린 동안 이 줄 바깥을 누르면 닫는다
+  const me = useRef({})
+  useEffect(() => {
+    const h = (e: Event) => { if ((e as CustomEvent).detail !== me.current) setX(0) }
+    window.addEventListener(SWIPE_OPEN, h)
+    return () => window.removeEventListener(SWIPE_OPEN, h)
+  }, [])
+  useEffect(() => {
+    if (!x) return
+    const h = (e: PointerEvent) => {
+      if (rowRef.current?.contains(e.target as Node)) return
+      setX(0)
+      // 다른 줄을 눌렀으면 닫기만 하고 그 줄은 열지 않는다 (탭 막대 등 다른 곳은 그대로 동작)
+      if (!(e.target as HTMLElement).closest?.('.swipe-row')) return
+      const stop = (ev: Event) => { ev.preventDefault(); ev.stopPropagation() }
+      window.addEventListener('click', stop, { capture: true, once: true })
+      window.setTimeout(() => window.removeEventListener('click', stop, { capture: true }), 400)
+    }
+    document.addEventListener('pointerdown', h, true)
+    return () => document.removeEventListener('pointerdown', h, true)
+  }, [x])
+
   return (
     <div
       ref={rowRef}
@@ -218,6 +242,7 @@ export function GestureRow({
           if (Math.abs(dx) > 8 && Math.abs(dx) > Math.abs(dy) && (leftW || rightW)) {
             s.mode = 'swipe'
             stopTimer()
+            window.dispatchEvent(new CustomEvent(SWIPE_OPEN, { detail: me.current }))
             ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
           } else if (Math.abs(dy) > 8) {
             s.mode = 'scroll'
