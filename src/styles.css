@@ -2630,3 +2630,4 @@ body:has(.memo-sheet.open.side) .panel-handle { opacity: 0; pointer-events: none
 /* 계층은 세로줄 없이 들여쓰기 공백으로만 구분 */
 .mp-tree { --mp-step: 1.1rem; }
 .mp-tree.full { --mp-step: 1.35rem; }
+.mp-bigtitle { display: flex; align-items: center; justify-content: space-between; }

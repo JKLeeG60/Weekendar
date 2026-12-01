@@ -229,7 +229,11 @@ export function MemoTab() {
   if (view === 'list') {
     return (
       <section className="panel-half memo-tab mp-listview">
-        <div className="mp-bigtitle"><h2>{t('메모')}</h2></div>
+        <div className="mp-bigtitle">
+          <h2>{t('메모')}</h2>
+          {/* 보던 날짜의 일일 메모로 돌아가기 (왼쪽 위 [목록]과 짝) */}
+          <button className="mp-listbtn" onClick={() => toDay(selected)}><Icon name="note" size={19} />{t('일일 메모')}</button>
+        </div>
         <div className="panel-scroll">
           <button className="mp-searchbar" onClick={() => setSearch('')}><Icon name="search" size={15} />{t('메모 검색')}</button>
           <MemoTree variant="full" sel={sel} day={selected} onDay={toDay} onPage={toPage} daysKey={savedN} />
