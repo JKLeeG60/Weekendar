@@ -250,7 +250,7 @@ export function MemoTab() {
 
   if (view === 'list') {
     return (
-      <section className="panel-half memo-tab mp-listview">
+      <section className="panel-half memo-tab mp-listview no-dayswipe">
         <div className="mp-bigtitle">
           <h2>{t('메모')}</h2>
           {/* 보던 날짜의 일일 메모로 돌아가기 (왼쪽 위 [목록]과 짝) */}
@@ -265,7 +265,7 @@ export function MemoTab() {
     )
   }
   return (
-    <section className="panel-half memo-tab">
+    <section className={'panel-half memo-tab' + (page ? ' no-dayswipe' : '')}>
       {page ? (
         <div className="panel-head mp-pghead">
           <button className="mp-back" onClick={() => setView('list')}><Icon name="chevL" size={20} />{t('메모')}</button>
