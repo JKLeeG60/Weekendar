@@ -8,14 +8,17 @@ import type { BusyEvent } from '../lib/types'
 import { Avatar, Icon } from './ui'
 
 /** 참석자 칸: 고른 사람 칩 + [+ 추가] 목록 + "모두 비는 시간 찾기" (업무 배정의 담당자 칸으로도 씀) */
-export function AttendeeField({ value, onChange, onFind, label, note, locked }: {
+export function AttendeeField({ value, onChange, onFind, label, note, locked, ownerId }: {
   value: string[]; onChange: (v: string[]) => void; onFind?: () => void
   /** 칸 이름 (기본 "참석자") · 오른쪽 작은 설명 · 고칠 수 없음 */
   label?: string; note?: string; locked?: boolean
+  /** 일정 주인 (목록에서 뺄 사람, 기본은 나). 팀장 일정 요청이면 팀장 */
+  ownerId?: string
 }) {
   const { me, tableMembers, userOf } = useStore()
   const [open, setOpen] = useState(false)
-  const others = tableMembers.filter((m) => m.userId !== me?.id && m.role !== 'pending')
+  const owner = ownerId ?? me?.id
+  const others = tableMembers.filter((m) => m.userId !== owner && m.role !== 'pending')
   const toggle = (id: string) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id])
   return (
     <div className="group">

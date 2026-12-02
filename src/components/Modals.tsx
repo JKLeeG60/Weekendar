@@ -413,9 +413,11 @@ function EventDetail({ occ }: { occ: Occurrence }) {
 
 /* ───────── 팀장 일정 변경 요청 ───────── */
 function RequestModal({ mode, date, occ }: { mode: 'add' | 'edit' | 'delete'; date: string; occ?: Occurrence }) {
-  const { createRequest, db, myMember, userOf } = useStore()
+  const { createRequest, db, myMember, userOf, me } = useStore()
   const { closeModal, showToast } = useUI()
   const base = occ ? db.events.find((e) => e.id === occ.baseId) : undefined
+  // 참석자 (추가 요청 · 하루 일정만). 요청하는 나는 기본으로 넣어 둔다
+  const [att, setAtt] = useState<string[]>(me ? [me.id] : [])
   const [title, setTitle] = useState(occ?.title ?? '')
   const [d, setD] = useState(occ?.date ?? date)
   const [start, setStart] = useState(occ?.start ?? '10:00')
@@ -430,16 +432,17 @@ function RequestModal({ mode, date, occ }: { mode: 'add' | 'edit' | 'delete'; da
   const bad = !del && (!title.trim() || (multi ? endDate <= d : end <= start))
   const heading = t(mode === 'add' ? '팀장 일정 요청' : mode === 'edit' ? '팀장 일정 변경 요청' : '팀장 일정 삭제 요청')
 
+  const withAtt = mode === 'add' && !multi
   function submit() {
     createRequest({
       type: mode,
       eventId: base?.id,
       payload: multi
         ? { title: title.trim(), date: d, endDate, start: '00:00', end: '23:59', place: place.trim(), category }
-        : { title: title.trim(), date: d, endDate: null, start, end, place: place.trim(), category },
+        : { title: title.trim(), date: d, endDate: null, start, end, place: place.trim(), category, ...(withAtt && att.length ? { attendees: att } : {}) },
     })
     closeModal()
-    showToast(t('팀장에게 요청을 보냈어요. 동의하면 일정에 반영됩니다.'))
+    showToast(t('팀장에게 요청을 보냈어요. 승인하면 일정에 반영됩니다.'))
   }
 
   return (
@@ -471,6 +474,10 @@ function RequestModal({ mode, date, occ }: { mode: 'add' | 'edit' | 'delete'; da
           <>
             <input className="title-input" autoFocus data-autofocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('일정 (예: 신규 캠페인 킥오프)')} />
             {!multi && <PickerField kind="date" value={d} onChange={setD} label={t('날짜')} variant="line" />}
+            {withAtt && leader && (
+              <AttendeeField value={att} onChange={setAtt} ownerId={leader.userId}
+                note={att.length ? t('팀장 포함 {n}명', { n: att.length + 1 }) : ''} />
+            )}
             <div className="group">
               <div className="gr">
                 <div className="gr-text">
@@ -514,7 +521,9 @@ function RequestModal({ mode, date, occ }: { mode: 'add' | 'edit' | 'delete'; da
             {!multi && ((isWeekend(d) && !weekendShown()) || holidayName(d)) && <p className="hint">{t('선택한 날짜는 주말·공휴일이라 팀 표에는 표시되지 않아요.')}</p>}
           </>
         )}
-        <p className="hint">{t('저장하면 팀장에게 알림이 전달되고, 팀장이 ‘동의’하면 팀장 일정에 반영되어 모든 팀원에게 보입니다.')}</p>
+        <p className="hint">{withAtt && att.length
+          ? t('팀장이 ‘승인’하면 팀장 일정에 반영되고, 참석자에게 초대 알림이 가요.')
+          : t('저장하면 팀장에게 알림이 전달되고, 팀장이 ‘승인’하면 팀장 일정에 반영되어 모든 팀원에게 보입니다.')}</p>
       </div>
     </Modal>
   )

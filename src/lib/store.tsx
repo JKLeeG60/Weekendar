@@ -997,22 +997,37 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const r = p.requests.find((x) => x.id === id)
           if (!r || r.status !== 'pending') return p
           let events = p.events
+          let added: EventItem | undefined
+          let edited: [EventItem | undefined, EventItem | undefined] = [undefined, undefined]
           if (accept) {
             if (r.type === 'add') {
-              events = [...events, {
-                id: uid(), ownerId: r.leaderId, category: 'meeting', shared: true, repeat: 'none', ...r.payload, endDate: r.payload.endDate ?? undefined,
-              }]
+              const { attendees: people, ...rest } = r.payload
+              const multi = !!rest.endDate && rest.endDate > rest.date
+              // 참석자: 팀장과 같은 팀의 활동 중인 사람만 (팀장 본인·여러 날 일정은 제외)
+              const ok = new Set(p.members.filter((m) => m.teamId === p.members.find((x) => x.userId === r.leaderId)?.teamId && m.role !== 'pending').map((m) => m.userId))
+              const att = multi ? undefined : cleanAttendees((people ?? []).filter((u) => ok.has(u)).map((u) => ({ userId: u, status: 'pending' as const })), r.leaderId, [])
+              added = {
+                id: uid(), ownerId: r.leaderId, category: 'meeting', shared: true, repeat: 'none', ...rest, endDate: rest.endDate ?? undefined, ...(att ? { attendees: att } : {}),
+              }
+              events = [...events, added]
             } else if (r.type === 'edit' && r.eventId) {
+              const { attendees: _a, ...pl } = r.payload
+              void _a
               events = events.map((e) => (e.id === r.eventId
-                ? { ...e, ...r.payload, date: e.repeat === 'none' ? r.payload.date : e.date, endDate: e.repeat === 'none' ? r.payload.endDate ?? undefined : e.endDate }
+                ? { ...e, ...pl, date: e.repeat === 'none' ? pl.date : e.date, endDate: e.repeat === 'none' ? pl.endDate ?? undefined : e.endDate }
                 : e))
+              edited = [p.events.find((e) => e.id === r.eventId), events.find((e) => e.id === r.eventId)]
             } else if (r.type === 'delete' && r.eventId) {
               events = events.filter((e) => e.id !== r.eventId)
             }
           }
           const verb = r.type === 'add' ? '추가' : r.type === 'edit' ? '수정' : '삭제'
           // 팀장 일정이 요청대로 바뀌었으면 팀원 확인을 받는다
-          const flagged = flagLeaderChanges(p, p.events, events)
+          const flagged0 = flagLeaderChanges(p, p.events, events)
+          // 승인으로 만들어진 회의의 참석자에게 초대 알림
+          // 팀장 일정이 바뀌면 참석자에게도 알림 (시간 변경 · 제목/장소 변경)
+          const flagged = added ? syncMeeting(flagged0, undefined, added)
+            : edited[0] && edited[1] ? syncMeeting(flagged0, edited[0], edited[1]) : flagged0
           return {
             ...flagged,
             requests: p.requests.map((x) =>
@@ -1025,8 +1040,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               {
                 kind: 'result', refId: id,
                 text: accept
-                  ? `팀장이 일정 ${verb} 요청에 동의했습니다. (${r.payload.title})`
-                  : `팀장이 일정 ${verb} 요청을 거절했습니다. (${r.payload.title})${reason ? ' 사유: ' + reason : ''}`,
+                  ? `팀장이 일정 ${verb} 요청을 승인했어요. (${r.payload.title})`
+                  : `팀장이 일정 ${verb} 요청을 반려했어요. (${r.payload.title})${reason ? ' 사유: ' + reason : ''}`,
               },
             ).slice(0, 200),
           }

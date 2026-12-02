@@ -73,6 +73,15 @@ export function syncMeeting(p: DB, before: EventItem | undefined, after: EventIt
       for (const a of (before!.attendees ?? []).filter((x) => after.attendees!.some((y) => y.userId === x.userId))) {
         fresh.push(note(a.userId, 'invite', `${name}님이 회의 시간을 바꿨어요: ${after.title} (${when(before!)} → ${when(after)})`, after.id))
       }
+    } else if (before && after.attendees?.length && (before.title !== after.title || (before.place ?? '') !== (after.place ?? ''))) {
+      // 제목·장소만 바뀌면: 응답은 그대로, 바뀐 점만 알린다 (불참한 사람 제외) — 서버 private.on_meeting_moved 와 같음
+      const what = [
+        before.title !== after.title ? `제목: ${before.title} → ${after.title}` : '',
+        (before.place ?? '') !== (after.place ?? '') ? `장소: ${before.place || '없음'} → ${after.place || '없음'}` : '',
+      ].filter(Boolean).join(' · ')
+      for (const a of (before.attendees ?? []).filter((x) => x.status !== 'declined' && after.attendees!.some((y) => y.userId === x.userId))) {
+        fresh.push(note(a.userId, 'invite', `${name}님이 회의 내용을 바꿨어요: ${after.title} (${what})`, after.id))
+      }
     }
   } else if (before) {
     for (const a of (before.attendees ?? []).filter((x) => x.status !== 'declined')) {

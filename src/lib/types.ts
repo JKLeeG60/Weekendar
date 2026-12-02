@@ -158,6 +158,8 @@ export interface RequestPayload {
   start: string
   end: string
   place: string
+  /** 참석자 (추가 요청만. 팀장이 승인하면 팀장 일정의 참석자가 되고 초대 알림) */
+  attendees?: string[]
 }
 
 export interface ChangeRequest {

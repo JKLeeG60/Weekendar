@@ -95,6 +95,8 @@ export function Notifications({ onClose }: { onClose: () => void }) {
 }
 
 function RequestCard({ r, who, onDecide }: { r: ChangeRequest; who: string; onDecide: (ok: boolean, reason?: string) => void }) {
+  const { userOf } = useStore()
+  const names = (u: string) => userOf(u).name
   const [rejecting, setRejecting] = useState(false)
   const [reason, setReason] = useState('')
   const p = r.payload
@@ -109,6 +111,7 @@ function RequestCard({ r, who, onDecide }: { r: ChangeRequest; who: string; onDe
         <div><dt>{t('일정')}</dt><dd>{p.title} <span className="cat-tag" data-cat={p.category ?? 'meeting'}>{t(CATEGORY_LABEL[p.category ?? 'meeting'])}</span></dd></div>
         <div><dt>{t('시간')}</dt><dd>{p.endDate && p.endDate > p.date ? `${spanLabel({ date: p.date, endDate: p.endDate })} · ${t('종일')}` : `${fmtHead(p.date)} ${p.start}–${p.end}`}</dd></div>
         <div><dt>{t('장소')}</dt><dd>{p.place || '–'}</dd></div>
+        {p.attendees && p.attendees.length > 0 && <div><dt>{t('참석')}</dt><dd>{p.attendees.map((u) => names(u)).join(', ')}</dd></div>}
       </dl>
       {rejecting ? (
         <div className="req-reject">
