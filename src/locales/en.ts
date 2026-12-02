@@ -1255,4 +1255,10 @@ export const EN: Record<string, string | [string, string]> = {
   "해제": "Unpin",
   "고정": "Pin",
   "목록 맨 위에 고정했어요": "Pinned to the top",
+  "체험 모드에서는 켤 수 없어요": "Not available in demo mode",
+  "홈 화면 앱에서 켤 수 있어요": "Turn on from the home screen app",
+  "이 브라우저는 지원하지 않아요": "This browser isn't supported",
+  "기기 설정에서 알림이 차단되어 있어요": "Notifications are blocked in device settings",
+  "이 기기로 알림을 받아요": "This device gets notifications",
+  "일정·@부름·동의 요청을 알려드려요": "Events, @mentions and approval requests",
 }

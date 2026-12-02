@@ -3,13 +3,13 @@ import { disconnectGcal, gcalStatus, type GcalStatus } from '../lib/gcal'
 import { GcalIcon } from './Modals'
 import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui'
-import { t, useLang, type LangPref } from '../lib/i18n'
+import { localize, t, useLang, type LangPref } from '../lib/i18n'
 import { Icon, Modal, Switch } from './ui'
 import { AUTO_OPTIONS } from './Absence'
 import { startInstall, useInstallable } from './People'
 import { makeBrief } from '../lib/brief'
 import { todayStr } from '../lib/date'
-import { sendBriefPush } from '../lib/push'
+import { disablePush, enablePush, isIOS, isStandalone, pushState, pushSupported, sendBriefPush, sendTestPush } from '../lib/push'
 
 /**
  * 설정: 흩어져 있던 설정을 아이폰 "설정" 앱처럼 묶음 목록으로 모은 창
@@ -77,7 +77,7 @@ export function SettingsModal() {
       )}
 
       <Group label={t('알림과 앱')}>
-        <Row icon="bell" color="#ff3b30" label={t('휴대폰 알림')} onClick={() => openLayer({ type: 'push' })} />
+        <PushRows />
         <BriefRows />
         {installable && (
           <Row icon="addBox" color="#34c759" label={t('홈 화면에 추가')} sub={t('앱처럼 쓰기')} onClick={() => startInstall(() => openLayer({ type: 'install' }), showToast)} />
@@ -134,6 +134,50 @@ function Row({ icon, color, label, sub, children, onClick }: {
     </>
   )
   return onClick ? <button className="set-row link" onClick={onClick}>{inner}</button> : <div className="set-row">{inner}</div>
+}
+
+/** 휴대폰 알림: 줄 오른쪽 스위치로 바로 켜고 끔. 켤 수 없는 상황(아이폰 Safari·차단·체험 모드)이면 안내 화면을 연다 */
+function PushRows() {
+  const { mode } = useStore()
+  const { openLayer, showToast } = useUI()
+  const [state, setState] = useState<'loading' | 'on' | 'off'>('loading')
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { pushState().then(setState) }, [])
+  const supported = pushSupported()
+  const why =
+    mode !== 'cloud' ? t('체험 모드에서는 켤 수 없어요')
+      : isIOS() && !isStandalone() ? t('홈 화면 앱에서 켤 수 있어요')
+      : !supported ? t('이 브라우저는 지원하지 않아요')
+      : Notification.permission === 'denied' ? t('기기 설정에서 알림이 차단되어 있어요')
+      : null
+  const on = state === 'on'
+  const toggle = async (v: boolean) => {
+    if (busy || state === 'loading') return
+    if (why) { openLayer({ type: 'push' }); return }
+    setBusy(true)
+    try {
+      if (!v) { await disablePush(); setState('off'); showToast(t('이 기기의 알림을 껐어요')) }
+      else {
+        const e = await enablePush()
+        if (e) showToast(localize(e))
+        else { setState('on'); showToast(t('이 기기로 알림을 보내드릴게요')) }
+      }
+    } catch { showToast(t('알림을 설정하지 못했어요. 잠시 후 다시 시도해주세요.')) }
+    setBusy(false)
+  }
+  const test = async () => {
+    const e = await sendTestPush()
+    showToast(e ? localize(e) : t('테스트 알림을 보냈어요. 잠시 후 도착해요'))
+  }
+  return (
+    <>
+      <Row icon="bell" color="#ff3b30" label={t('휴대폰 알림')}
+        sub={why ?? (on ? t('이 기기로 알림을 받아요') : t('일정·@부름·동의 요청을 알려드려요'))}>
+        <Switch on={on} onChange={toggle} label={t('휴대폰 알림')} />
+      </Row>
+      {on && <Row icon="send" color="#8e8e93" label={t('테스트 알림 보내기')} onClick={test} />}
+    </>
+  )
 }
 
 /** 구글 캘린더: 연결했을 때만 보이는 줄 (연결은 일정 창의 [연결] 버튼에서) */
