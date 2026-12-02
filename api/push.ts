@@ -381,7 +381,7 @@ async function onTest(authHeader: string) {
   const r = await fetch(`${SB}/auth/v1/user`, { headers: { apikey: ANON, Authorization: authHeader } })
   if (!r.ok) return -1
   const u = await r.json()
-  return sendTo([u.id], (lang) => ({ title: 'Weekendar', body: L(lang, '알림이 잘 도착했어요! 🎉', 'Notifications are working! 🎉'), tag: 'test', url: '/' }))
+  return sendTo([u.id], (lang) => ({ title: 'Weekendar', body: L(lang, '테스트 알림입니다. 알림이 활성화되었어요! 🔔', 'This is a test notification. Notifications are on! 🔔'), tag: 'test', url: '/' }))
 }
 
 export default async function handler(req: any, res: any) {
