@@ -2403,6 +2403,8 @@ button.ccal-d.busy { animation: ccal-busy 0.8s ease infinite alternate; }
 .mm2-count { min-width: 1.3rem; padding: 0.05rem 0.45rem; border-radius: 99px; background: var(--red); color: #fff; font-size: 0.74rem; text-align: center; }
 .mm2-print .menu-item { padding: 0.72rem 0.8rem; font-size: 0.97rem; }
 .mm2-print .menu-item svg { color: var(--accent); }
+/* 인쇄·공유 항목 끝의 구분선(PC 메뉴용)은 휴대폰에선 다음 칸 윗줄과 겹쳐 두 줄로 보여서 숨김 */
+.mm2-print > .menu-sep:last-child { display: none; }
 .mm2-demo { display: flex; flex-wrap: wrap; gap: 0.35rem; padding: 0.2rem 0.75rem 0.5rem; }
 .mm2-demo button { padding: 0.3rem 0.65rem; border-radius: 99px; font-size: 0.8rem; background: var(--surface-2); }
 .mm2-demo button.on { background: var(--accent); color: #fff; }
