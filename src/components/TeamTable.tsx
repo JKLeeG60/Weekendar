@@ -1,4 +1,4 @@
-import React, { useRef, useState } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui'
 import { isMultiDay, occurrencesOn, spanLabel } from '../lib/events'
@@ -260,18 +260,17 @@ export function TeamTable() {
                           if (en.req) {
                             const r = en.req
                             return (
-                              <div
+                              <ReqGhost
                                 key={r.id}
+                                r={r}
                                 className={'chip ghost' + (roomy ? ' roomy' : '')}
-                                data-cat={r.payload.category ?? 'meeting'}
                                 title={`${t('팀장 동의 대기 중')} · ${r.payload.start}–${r.payload.end} ${r.payload.title}`}
-                                onClick={(ev) => ev.stopPropagation()}
                               >
                                 <span className="chip-time">{r.payload.endDate && r.payload.endDate > r.payload.date ? t('종일') : r.payload.start}</span>
                                 <span className="chip-title">{r.payload.title}</span>
                                 <span className="wait-tag">{t('대기')}</span>
                                 {roomy && r.payload.place && <span className="chip-place">{r.payload.place}</span>}
-                              </div>
+                              </ReqGhost>
                             )
                           }
                           const o = en.ev!
@@ -364,5 +363,56 @@ export function TeamTable() {
         </tfoot>}
       </table>
     </div>
+  )
+}
+
+/** 팀장에게 온 일정 요청(점선 칸): 누르면 주간 목표처럼 아래가 열리고 왼쪽 요청자 · 오른쪽 승인 · 반려 (휴가 승인과 같은 말)
+ *  요청한 팀원 화면에서는 열리지 않는다 */
+export function ReqGhost({ r, className, title, as = 'div', children }: {
+  r: ChangeRequest; className: string; title?: string; as?: 'div' | 'li'; children: React.ReactNode
+}) {
+  const { me, userOf, decideRequest } = useStore()
+  const { showToast } = useUI()
+  const leader = r.leaderId === me?.id
+  const [open, setOpen] = useState(false)
+  const box = useRef<HTMLElement | null>(null)
+  // 칸 밖을 누르면 닫는다
+  useEffect(() => {
+    if (!open) return
+    const off = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('pointerdown', off)
+    return () => document.removeEventListener('pointerdown', off)
+  }, [open])
+  const go = (ok: boolean) => (e: React.MouseEvent) => {
+    e.stopPropagation()
+    setOpen(false)
+    decideRequest(r.id, ok)
+    showToast(ok ? t('요청을 승인했어요') : t('요청을 반려했어요'))
+  }
+  const Tag = as
+  return (
+    <Tag
+      ref={(el: HTMLElement | null) => { box.current = el }}
+      className={className + (leader ? ' req-tap' : '') + (open ? ' open' : '')}
+      data-cat={r.payload.category ?? 'meeting'}
+      title={open ? undefined : title}
+      onClick={(e: React.MouseEvent) => { e.stopPropagation(); if (leader) setOpen((v) => !v) }}
+      aria-expanded={leader ? open : undefined}
+    >
+      {children}
+      {leader && (
+        <div className="req-menu" aria-hidden={!open}>
+          <div>
+            <div className="req-row">
+              <span className="req-by">{t('{name} 요청', { name: userOf(r.requesterId).name })}</span>
+              <span className="req-acts">
+                <button tabIndex={open ? 0 : -1} className="req-no" onClick={go(false)}>{t('반려')}</button>
+                <button tabIndex={open ? 0 : -1} className="req-ok" onClick={go(true)}>{t('승인')}</button>
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+    </Tag>
   )
 }

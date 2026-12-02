@@ -18,6 +18,7 @@ import { Avatar, Icon } from './ui'
 import { AbsencePill } from './AbsencePill'
 import { dayOff, KIND_LABEL, leaveName, OFF_CATS, offHides, waitingOn } from '../lib/absence'
 import { SearchSheet } from './Search'
+import { ReqGhost } from './TeamTable'
 import { DayDropStrip, GestureRow, Toast, useEventActions } from './DayDrop'
 import { MobileMonth } from './MobileMonth'
 import { dayDragActive, useDayDrag } from '../lib/dayDrag'
@@ -336,7 +337,7 @@ function MobileTeam() {
                     <ul>
                       {entries.map((en) =>
                         en.req ? (
-                          <li key={en.req.id} className="m-item ghost" data-cat={en.req.payload.category ?? 'meeting'}>
+                          <ReqGhost as="li" key={en.req.id} r={en.req} className="m-item ghost">
                             {en.req.payload.endDate && en.req.payload.endDate > en.req.payload.date
                               ? <span className="m-time allday-time">{t('종일')}</span>
                               : <span className="m-time">{en.req.payload.start}<small>{en.req.payload.end}</small></span>}
@@ -345,7 +346,7 @@ function MobileTeam() {
                               {en.req.payload.place && <small>{en.req.payload.place}</small>}
                             </span>
                             <span className="wait-tag">{t('대기')}</span>
-                          </li>
+                          </ReqGhost>
                         ) : (
                           <li key={en.ev!.id + en.ev!.date}>
                             {/* 내 일정: 왼쪽으로 밀면 삭제, 길게 눌러 끌면 다른 날로 */}

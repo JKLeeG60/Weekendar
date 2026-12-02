@@ -112,16 +112,16 @@ function RequestCard({ r, who, onDecide }: { r: ChangeRequest; who: string; onDe
       </dl>
       {rejecting ? (
         <div className="req-reject">
-          <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('거절 사유 (선택)')} />
+          <input autoFocus value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('반려 사유 (선택)')} />
           <div className="row-end">
             <button className="btn small ghost" onClick={() => setRejecting(false)}>{t('취소')}</button>
-            <button className="btn small danger" onClick={() => onDecide(false, reason.trim() || undefined)}>{t('거절 확정')}</button>
+            <button className="btn small danger" onClick={() => onDecide(false, reason.trim() || undefined)}>{t('반려 확정')}</button>
           </div>
         </div>
       ) : (
         <div className="row-end">
-          <button className="btn small ghost" onClick={() => setRejecting(true)}>{t('거절')}</button>
-          <button className="btn small primary" onClick={() => onDecide(true)}>{t('동의')}</button>
+          <button className="btn small ghost" onClick={() => setRejecting(true)}>{t('반려')}</button>
+          <button className="btn small primary" onClick={() => onDecide(true)}>{t('승인')}</button>
         </div>
       )}
     </div>

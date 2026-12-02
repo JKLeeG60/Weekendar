@@ -1262,4 +1262,7 @@ export const EN: Record<string, string | [string, string]> = {
   "이 기기로 알림을 받아요": "This device gets notifications",
   "일정·@부름·동의 요청을 알려드려요": "Events, @mentions and approval requests",
   "알림을 켰어요. 확인용 알림을 보냈어요": "Notifications on. We sent a test notification",
+  "요청을 승인했어요": "Request approved",
+  "요청을 반려했어요": "Request rejected",
+  "{name} 요청": "Requested by {name}",
 }
