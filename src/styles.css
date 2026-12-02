@@ -2860,3 +2860,6 @@ body:has(.memo-sheet.open.side) .panel-handle { opacity: 0; pointer-events: none
 .m-week-head.center .m-week-l { justify-self: start; display: flex; }
 .m-week-head.center .m-week-r { justify-self: end; display: flex; }
 .m-week-head.center strong { text-align: center; white-space: nowrap; }
+/* 휴대폰 주간표 오른쪽: 왼쪽 주차 알약과 같은 글씨 크기 */
+.m-week-head.center .m-today { display: inline-flex; align-items: center; gap: 0.15rem; font-size: 0.74rem; font-weight: 650; line-height: inherit; padding: 0.14rem 0.1rem 0.14rem 0.55rem; border-radius: 99px; }
+.m-week-head.center .m-today.is { color: #ff9500; padding: 0.14rem 0.55rem; box-shadow: inset 0 0 0 1.2px #ff9500; }

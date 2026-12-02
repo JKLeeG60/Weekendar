@@ -1311,4 +1311,5 @@ export const EN: Record<string, string | [string, string]> = {
   "PDF로 저장했어요": "PDF saved",
   "PDF를 만들지 못했어요. 잠시 뒤 다시 해 보세요.": "Couldn't create the PDF. Please try again.",
   "누구 달력 볼지 고르기": "Choose whose calendar",
+  "오늘로 이동": "Go to today",
 }

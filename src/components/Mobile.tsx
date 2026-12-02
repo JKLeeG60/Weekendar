@@ -232,7 +232,12 @@ function MobileTeam() {
         <div className="m-week-head center">
           <span className="m-week-l"><span className="week-pill">{weekPill(isoWeek(mon))}</span></span>
           <strong>{label}</strong>
-          <span className="m-week-r"><button className="m-today" onClick={() => setSelected(todayStr())}>{t('오늘')}</button></span>
+          <span className="m-week-r">
+            {/* 오늘을 보고 있으면 주황 테두리 '오늘' 표시, 다른 날이면 '오늘 →' (누르면 오늘로) */}
+            {selected === todayStr()
+              ? <span className="m-today is">{t('오늘')}</span>
+              : <button className="m-today" onClick={() => setSelected(todayStr())} aria-label={t('오늘로 이동')}>{t('오늘')}<svg width="11" height="11" viewBox="0 0 24 24" aria-hidden><path d="M5 12h13M13 6l6 6-6 6" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round" /></svg></button>}
+          </span>
         </div>
         {cardDays.length === 0 ? (
           <div className="empty">{t('이번 주는 표시할 평일이 없어요.')}</div>
