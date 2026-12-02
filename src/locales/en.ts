@@ -1269,4 +1269,6 @@ export const EN: Record<string, string | [string, string]> = {
   "팀장이 ‘승인’하면 팀장 일정에 반영되고, 참석자에게 초대 알림이 가요.": "Once the leader approves, it goes on the leader’s schedule and attendees get an invite.",
   "저장하면 팀장에게 알림이 전달되고, 팀장이 ‘승인’하면 팀장 일정에 반영되어 모든 팀원에게 보입니다.": "The leader is notified. Once approved, it goes on the leader’s schedule for everyone to see.",
   "팀장에게 요청을 보냈어요. 승인하면 일정에 반영됩니다.": "Request sent. It’ll appear once the leader approves.",
+  "접어 둔 알림 펼치기": "Show folded alerts",
+  "일정 변경": "Schedule change",
 }

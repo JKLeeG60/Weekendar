@@ -2730,3 +2730,14 @@ body:has(.memo-sheet.open.side) .panel-handle { opacity: 0; pointer-events: none
 .chip.ghost { padding-top: calc(0.28rem - 1.5px); padding-bottom: calc(0.28rem - 1.5px); }
 .chip.ghost.roomy { padding-top: calc(0.32rem - 1.5px); padding-bottom: calc(0.32rem - 1.5px); }
 .m-item.ghost { padding-top: calc(0.55rem - 1.5px); padding-bottom: calc(0.55rem - 1.5px); }
+
+/* 답할 버튼이 있는 알림 팝업: × 닫기 · 밀어서 화면 끝에 접기 */
+.ntoast.swipe { position: relative; touch-action: none; padding-right: 2.2rem; cursor: grab; }
+.ntoast.swipe:active { cursor: grabbing; }
+.ntoast-x { position: absolute; top: 0.55rem; right: 0.55rem; width: 1.4rem; height: 1.4rem; border-radius: 50%; display: grid; place-items: center; background: var(--surface-2); color: var(--muted); }
+.ntoast-x:hover { color: var(--text); }
+.ntoast-dock { position: fixed; right: 0; bottom: 7rem; z-index: 90; display: flex; align-items: center; gap: 0.45rem; height: 2.6rem; padding: 0 0.8rem 0 0.45rem; border-radius: 1.3rem 0 0 1.3rem; background: color-mix(in srgb, var(--surface) 92%, transparent); backdrop-filter: blur(18px) saturate(1.6); -webkit-backdrop-filter: blur(18px) saturate(1.6); box-shadow: 0 6px 20px rgba(0,0,0,0.14), 0 0 0 1.5px rgba(255,149,0,0.55); font-size: 0.82rem; font-weight: 700; color: var(--text); animation: ntoastdock 0.25s cubic-bezier(.2,.9,.3,1.2); }
+.ntoast-dock .ntoast-ico { width: 1.7rem; height: 1.7rem; border-radius: 0.5rem; background: #ff9500; }
+.ntoast-dock-n { min-width: 1.15rem; height: 1.15rem; padding: 0 0.3rem; border-radius: 0.6rem; background: var(--red); color: #fff; font-size: 0.7rem; display: grid; place-items: center; }
+@keyframes ntoastdock { from { transform: translateX(100%); } }
+[data-mobile='true'] .ntoast-dock { bottom: calc(10rem + env(safe-area-inset-bottom, 0px)); }

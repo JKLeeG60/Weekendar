@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui'
@@ -25,6 +25,61 @@ interface Item {
   text: string
   tag?: string
   icon?: 'clock' | 'cal' | 'check' | 'assign' | 'suitcase'
+  /** 밀어서 화면 끝에 작게 접어 둔 상태 (시간이 지나도 사라지지 않음) */
+  min?: boolean
+}
+
+/** 답할 버튼이 있는 팝업: 오른쪽 위 × 로 닫기, 오른쪽·아래로 밀면 화면 끝에 접어 두기 */
+function SwipeToast({ onClose, onMin, children }: { onClose: () => void; onMin: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const start = useRef<{ x: number; y: number; id: number } | null>(null)
+  const move = (dx: number, dy: number, anim = false) => {
+    const el = ref.current
+    if (!el) return
+    el.style.transition = anim ? 'transform 0.22s ease, opacity 0.22s ease' : 'none'
+    el.style.transform = dx || dy ? `translate(${dx}px, ${dy}px)` : ''
+    el.style.opacity = dx || dy ? String(Math.max(0.35, 1 - Math.max(dx, dy) / 260)) : ''
+  }
+  return (
+    <div
+      ref={ref}
+      className="ntoast confirm swipe"
+      onPointerDown={(e) => {
+        if ((e.target as HTMLElement).closest('button')) return // 버튼 누를 때는 밀기 아님
+        start.current = { x: e.clientX, y: e.clientY, id: e.pointerId }
+        ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
+      }}
+      onPointerMove={(e) => {
+        const s = start.current
+        if (!s || s.id !== e.pointerId) return
+        const dx = Math.max(0, e.clientX - s.x)
+        const dy = Math.max(0, e.clientY - s.y)
+        // 더 많이 민 방향으로만 움직인다
+        if (dx >= dy) move(dx, 0)
+        else move(0, dy)
+      }}
+      onPointerUp={(e) => {
+        const s = start.current
+        start.current = null
+        if (!s) return
+        const dx = e.clientX - s.x
+        const dy = e.clientY - s.y
+        if (dx > 70 || dy > 50) {
+          move(dx >= dy ? 400 : 0, dx >= dy ? 0 : 200, true)
+          setTimeout(onMin, 200)
+        } else move(0, 0, true)
+      }}
+      onPointerCancel={() => {
+        start.current = null
+        move(0, 0, true)
+      }}
+    >
+      {children}
+      <button type="button" className="ntoast-x" onClick={onClose} aria-label={t('닫기')}>
+        <Icon name="x" size={12} />
+      </button>
+    </div>
+  )
 }
 
 const noticeTitle = (k: string) => t(k === 'request' ? '일정 요청' : k === 'join' ? '팀 참여 요청' : k === 'confirm' ? '팀장이 일정을 변경했어요'
@@ -65,7 +120,8 @@ export function NoticeToasts() {
   const push = (fresh: Item[]) => {
     if (fresh.length === 0) return
     setItems((prev) => [...prev, ...fresh].slice(-3))
-    fresh.forEach((n) => setTimeout(() => setItems((prev) => prev.filter((x) => x.id !== n.id)), n.kind === 'confirm' || n.kind === 'invite' || n.kind === 'absence' ? CONFIRM_MS : SHOW_MS))
+    // 접어 둔 알림은 시간이 지나도 남겨 둔다
+    fresh.forEach((n) => setTimeout(() => setItems((prev) => prev.filter((x) => x.id !== n.id || x.min)), n.kind === 'confirm' || n.kind === 'invite' || n.kind === 'absence' ? CONFIRM_MS : SHOW_MS))
   }
 
   // 미리 알림 등 다른 곳에서 보낸 팝업
@@ -139,10 +195,19 @@ export function NoticeToasts() {
   }, [chatOpen])
 
   if (items.length === 0) return null
+  const close = (id: string) => setItems((p) => p.filter((x) => x.id !== id))
+  const minimize = (id: string) => setItems((p) => p.map((x) => (x.id === id ? { ...x, min: true } : x)))
+  const shown = items.filter((x) => !x.min)
+  const folded = items.filter((x) => x.min)
+  // 접어 둔 알림이 모두 같은 종류면 그 이름, 섞여 있으면 "알림"
+  const dockTitle = folded.every((x) => x.kind === folded[0]?.kind)
+    ? (folded[0]?.kind === 'invite' ? t('회의 초대') : folded[0]?.kind === 'absence' ? t('휴가·출장') : t('일정 변경'))
+    : t('알림')
   const stack = (
-    <div className={'ntoast-stack' + (chatOpen ? ' beside-chat' : '')} role="status" aria-live="polite">
-      {items.map((n) => n.kind === 'invite' ? (
-        <div key={n.id} className="ntoast confirm">
+    <>
+    {shown.length > 0 && <div className={'ntoast-stack' + (chatOpen ? ' beside-chat' : '')} role="status" aria-live="polite">
+      {shown.map((n) => n.kind === 'invite' ? (
+        <SwipeToast key={n.id} onClose={() => close(n.id)} onMin={() => minimize(n.id)}>
           <span className="ntoast-ico"><Icon name="users" size={18} /></span>
           <span className="ntoast-body">
             <strong>{n.title}</strong>
@@ -152,9 +217,9 @@ export function NoticeToasts() {
               <button className="ntoast-later no" onClick={() => { void respondInvite(n.eventId!, 'declined'); setItems((p) => p.filter((x) => x.id !== n.id)) }}>{t('불참')}</button>
             </span>
           </span>
-        </div>
+        </SwipeToast>
       ) : n.kind === 'absence' ? (
-        <div key={n.id} className="ntoast confirm">
+        <SwipeToast key={n.id} onClose={() => close(n.id)} onMin={() => minimize(n.id)}>
           <span className="ntoast-ico"><Icon name="suitcase" size={18} /></span>
           <span className="ntoast-body">
             <strong>{n.title}</strong>
@@ -164,9 +229,9 @@ export function NoticeToasts() {
               <button className="ntoast-later no" onClick={() => { void decideAbsence(n.absenceId!, false); setItems((p) => p.filter((x) => x.id !== n.id)) }}>{t('반려')}</button>
             </span>
           </span>
-        </div>
+        </SwipeToast>
       ) : n.kind === 'confirm' ? (
-        <div key={n.id} className="ntoast confirm">
+        <SwipeToast key={n.id} onClose={() => close(n.id)} onMin={() => minimize(n.id)}>
           <span className="ntoast-ico"><Icon name="cal" size={18} /></span>
           <span className="ntoast-body">
             <strong>{n.title}</strong>
@@ -176,7 +241,7 @@ export function NoticeToasts() {
               <button className="ntoast-later" onClick={() => setItems((p) => p.filter((x) => x.id !== n.id))}>{t('나중에')}</button>
             </span>
           </span>
-        </div>
+        </SwipeToast>
       ) : (
         <button
           key={n.id}
@@ -194,7 +259,16 @@ export function NoticeToasts() {
           <span className="ntoast-time">{n.tag ?? t('지금')}</span>
         </button>
       ))}
-    </div>
+    </div>}
+    {folded.length > 0 && (
+      // 접어 둔 알림: 화면 오른쪽 끝의 작은 표. 누르면 다시 펼친다
+      <button type="button" className="ntoast-dock" onClick={() => setItems((p) => p.map((x) => ({ ...x, min: false })))} aria-label={t('접어 둔 알림 펼치기')}>
+        <span className="ntoast-ico"><Icon name={folded[0].kind === 'invite' ? 'users' : folded[0].kind === 'absence' ? 'suitcase' : 'cal'} size={14} /></span>
+        {dockTitle}
+        <span className="ntoast-dock-n">{folded.length}</span>
+      </button>
+    )}
+    </>
   )
   return host ? createPortal(stack, host) : stack
 }
