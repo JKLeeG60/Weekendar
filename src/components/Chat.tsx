@@ -350,7 +350,7 @@ function ChatBody({ peer, room }: { peer?: string; room?: string }) {
     people: db.members.filter((x) => x.teamId === team?.id && x.role !== 'pending'),
     chatReads: db.chatReads,
     dmReads: db.dmReads,
-    room: roomInfo,
+    room: room ? db.rooms?.find((r) => r.id === room) : undefined, // 읽은 시각이 든 원본 방 정보
   }
   // 이 대화방의 공지 / 이 대화방으로 예약해 둔 메시지
   const scope = me ? chatScope(me.id, { toId: peer, roomId: room }) : 'team'
