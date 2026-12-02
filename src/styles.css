@@ -1885,6 +1885,8 @@ button.ccal-d.busy { animation: ccal-busy 0.8s ease infinite alternate; }
 .share-pick { display: flex; flex-direction: column; }
 .share-item { justify-content: flex-start !important; gap: 0.6rem; }
 .share-ic { width: 2rem; height: 2rem; border-radius: 0.55rem; display: grid; place-items: center; flex: none; background: color-mix(in srgb, var(--accent) 12%, transparent); color: var(--accent); }
+/* 메뉴 줄의 공통 규칙(.menu-item > span)이 가로 정렬로 덮어써서 아이콘이 왼쪽에 붙던 것: 네모 가운데로 */
+.menu-item > .share-ic { display: grid; place-items: center; gap: 0; }
 .share-txt { text-align: left; }
 .share-item:disabled { opacity: 0.6; }
 .share-back { color: var(--muted); }
