@@ -225,10 +225,15 @@ function download(file: File) {
  */
 export async function sharePage(page: string, kind: 'image' | 'pdf' | 'save', name: string, title: string): Promise<'shared' | 'saved' | 'canceled'> {
   const file = await toFile(page, kind === 'pdf' ? 'pdf' : 'png', name)
+  return shareFile(file, title, kind !== 'save')
+}
+
+/** 만든 파일 보내기: 휴대폰은 공유 창, 안 되면(일부 데스크탑) 내려받기. share=false 면 휴대폰만 공유 창 */
+export async function shareFile(file: File, title: string, share = true): Promise<'shared' | 'saved' | 'canceled'> {
   const nav = navigator as Navigator & { canShare?: (d: ShareData) => boolean }
   const touch = matchMedia('(pointer: coarse)').matches
   // 이미지 저장: 데스크탑은 바로 내려받기, 휴대폰은 공유 창의 "이미지 저장"으로
-  const wantShare = kind !== 'save' || touch
+  const wantShare = share || touch
   if (wantShare && nav.share && nav.canShare?.({ files: [file] })) {
     try {
       await nav.share({ files: [file], title })

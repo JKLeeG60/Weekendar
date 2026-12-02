@@ -1306,4 +1306,8 @@ export const EN: Record<string, string | [string, string]> = {
   "공감한 사람": "Reactions",
   "내 공감 취소": "Remove my reaction",
   "{emoji} 공감 {n}명": "{emoji} {n}",
+  "PDF로 내보내기": "Export as PDF",
+  "PDF를 만드는 중이에요…": "Creating PDF…",
+  "PDF로 저장했어요": "PDF saved",
+  "PDF를 만들지 못했어요. 잠시 뒤 다시 해 보세요.": "Couldn't create the PDF. Please try again.",
 }

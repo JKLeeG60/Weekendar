@@ -8,7 +8,8 @@ import { Icon } from './ui'
 import { useUI } from '../lib/ui'
 import { ForwardPicker } from './Chat'
 import { GestureRow } from './DayDrop'
-import { downloadMd, isNew, markNew, mdFileName, toMd } from '../lib/memoShare'
+import { downloadMd, fromMd, isNew, markNew, mdFileName, toMd } from '../lib/memoShare'
+import type { PdfPart } from '../lib/memoPdf'
 
 /**
  * 메모 목록 (노션처럼)
@@ -413,6 +414,19 @@ function MemoSwipe({ children, pinned, onPin, onDelete }: { children: ReactNode;
 }
 
 /** 일일 메모 ⋯ 메뉴: 메모 검색 · 팀원에게 보내기 · .md 파일로 저장 · 메모 지우기 (내가 만든 메모와 같고, 하위 메모만 없음) */
+/** PDF 만들기 → 휴대폰은 공유 창, PC는 내려받기 (무거운 도구는 누를 때만 불러온다) */
+async function exportPdf(parts: PdfPart[], title: string, showToast: (s: string) => void) {
+  showToast(t('PDF를 만드는 중이에요…'))
+  try {
+    const [{ memoPdf }, { shareFile }] = await Promise.all([import('../lib/memoPdf'), import('../lib/print')])
+    const file = await memoPdf(parts, title, title, t('제목 없음'))
+    const r = await shareFile(file, title)
+    if (r === 'saved') showToast(t('PDF로 저장했어요'))
+  } catch {
+    showToast(t('PDF를 만들지 못했어요. 잠시 뒤 다시 해 보세요.'))
+  }
+}
+
 export function DayMenu({ date, onSearch, onClear }: { date: string; onSearch: () => void; onClear: () => void }) {
   const { solo, me, tableMembers, userOf, loadMemo, packDay, sendMessage, dayPins, pinDay } = useStore()
   const { showToast } = useUI()
@@ -435,6 +449,13 @@ export function DayMenu({ date, onSearch, onClear }: { date: string; onSearch: (
     const body = await loadMemo(date)
     if (!body.trim()) { showToast(t('이 날은 아직 쓴 메모가 없어요')); return }
     downloadMd(toMd([{ title, body, depth: 0 }], title), mdFileName(title, title))
+  }
+  async function savePdf() {
+    setOpen(false)
+    await settle()
+    const body = await loadMemo(date)
+    if (!body.trim()) { showToast(t('이 날은 아직 쓴 메모가 없어요')); return }
+    await exportPdf([{ title, body, depth: 0 }], title, showToast)
   }
   async function sendTo(toId: string | null) {
     setSend(false)
@@ -465,6 +486,7 @@ export function DayMenu({ date, onSearch, onClear }: { date: string; onSearch: (
           <button role="menuitem" onClick={() => { setOpen(false); onSearch() }}><Icon name="search" size={15} />{t('메모 검색')}</button>
           <button role="menuitem" onClick={pin}><Icon name={dayPins[date] ? 'untack' : 'tack'} size={15} />{dayPins[date] ? t('고정 해제') : t('맨 위에 고정')}</button>
           {!solo && <button role="menuitem" onClick={() => { setOpen(false); setSend(true) }}><Icon name="forward" size={15} />{t('팀원에게 보내기')}</button>}
+          <button role="menuitem" onClick={savePdf}><Icon name="share" size={15} />{t('PDF로 내보내기')}</button>
           <button role="menuitem" onClick={saveFile}><Icon name="download" size={15} />{t('.md 파일로 저장')}</button>
           <button role="menuitem" className={'danger' + (sure ? ' sure' : '')} onClick={clear}>
             <Icon name="trash" size={15} />
@@ -500,6 +522,14 @@ export function PageMenu({ id, onPage, onGone, onSearch }: { id: string; onPage:
     const md = await memoMd(id)
     if (md) downloadMd(md, mdFileName(page?.title ?? '', t('제목 없음')))
   }
+  async function savePdf() {
+    setOpen(false)
+    await settle()
+    const md = await memoMd(id)
+    if (!md) return
+    const title = page?.title.trim() || t('제목 없음')
+    await exportPdf(fromMd(md, title), title, showToast)
+  }
   async function sendTo(toId: string | null) {
     setSend(false)
     await settle()
@@ -527,6 +557,7 @@ export function PageMenu({ id, onPage, onGone, onSearch }: { id: string; onPage:
             <Icon name={page?.pinnedAt ? 'untack' : 'tack'} size={15} />{page?.pinnedAt ? t('고정 해제') : t('맨 위에 고정')}
           </button>
           {!solo && <button role="menuitem" onClick={() => { setOpen(false); setSend(true) }}><Icon name="forward" size={15} />{t('팀원에게 보내기')}</button>}
+          <button role="menuitem" onClick={savePdf}><Icon name="share" size={15} />{t('PDF로 내보내기')}</button>
           <button role="menuitem" onClick={saveFile}><Icon name="download" size={15} />{t('.md 파일로 저장')}</button>
           <button role="menuitem" className={'danger' + (sure ? ' sure' : '')} onClick={() => {
             if (!sure) { setSure(true); return }
