@@ -1261,4 +1261,5 @@ export const EN: Record<string, string | [string, string]> = {
   "기기 설정에서 알림이 차단되어 있어요": "Notifications are blocked in device settings",
   "이 기기로 알림을 받아요": "This device gets notifications",
   "일정·@부름·동의 요청을 알려드려요": "Events, @mentions and approval requests",
+  "알림을 켰어요. 확인용 알림을 보냈어요": "Notifications on. We sent a test notification",
 }

@@ -136,7 +136,7 @@ function Row({ icon, color, label, sub, children, onClick }: {
   return onClick ? <button className="set-row link" onClick={onClick}>{inner}</button> : <div className="set-row">{inner}</div>
 }
 
-/** 휴대폰 알림: 줄 오른쪽 스위치로 바로 켜고 끔. 켤 수 없는 상황(아이폰 Safari·차단·체험 모드)이면 안내 화면을 연다 */
+/** 휴대폰 알림: 줄 오른쪽 스위치로 바로 켜고 끔 (켜면 확인용 알림 한 번). 켤 수 없는 상황(아이폰 Safari·차단·체험 모드)이면 안내 화면을 연다 */
 function PushRows() {
   const { mode } = useStore()
   const { openLayer, showToast } = useUI()
@@ -160,23 +160,21 @@ function PushRows() {
       else {
         const e = await enablePush()
         if (e) showToast(localize(e))
-        else { setState('on'); showToast(t('이 기기로 알림을 보내드릴게요')) }
+        else {
+          setState('on')
+          // 켜자마자 확인용 알림을 한 번 보낸다 (따로 "테스트" 줄을 두지 않음)
+          const te = await sendTestPush()
+          showToast(te ? t('이 기기로 알림을 보내드릴게요') : t('알림을 켰어요. 확인용 알림을 보냈어요'))
+        }
       }
     } catch { showToast(t('알림을 설정하지 못했어요. 잠시 후 다시 시도해주세요.')) }
     setBusy(false)
   }
-  const test = async () => {
-    const e = await sendTestPush()
-    showToast(e ? localize(e) : t('테스트 알림을 보냈어요. 잠시 후 도착해요'))
-  }
   return (
-    <>
-      <Row icon="bell" color="#ff3b30" label={t('휴대폰 알림')}
-        sub={why ?? (on ? t('이 기기로 알림을 받아요') : t('일정·@부름·동의 요청을 알려드려요'))}>
-        <Switch on={on} onChange={toggle} label={t('휴대폰 알림')} />
-      </Row>
-      {on && <Row icon="send" color="#8e8e93" label={t('테스트 알림 보내기')} onClick={test} />}
-    </>
+    <Row icon="bell" color="#ff3b30" label={t('휴대폰 알림')}
+      sub={why ?? (on ? t('이 기기로 알림을 받아요') : t('일정·@부름·동의 요청을 알려드려요'))}>
+      <Switch on={on} onChange={toggle} label={t('휴대폰 알림')} />
+    </Row>
   )
 }
 
