@@ -25,11 +25,13 @@ const CSS = `
 .wp-page { width: 297mm; height: 210mm; padding: 11mm 12mm 9mm; box-sizing: border-box; display: flex; flex-direction: column; background: #fff; color: #1d1d1f;
   font-family: 'Pretendard Variable', Pretendard, -apple-system, 'Apple SD Gothic Neo', sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 .wp-page * { box-sizing: border-box; }
-.wp-head { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 4.5mm; }
+/* 제목·날짜는 페이지 가운데, 출력 정보는 오른쪽 (왼쪽 빈 칸과 오른쪽 칸 폭을 같게 해서 가운데를 맞춘다) */
+.wp-head { display: grid; grid-template-columns: 1fr auto 1fr; align-items: end; margin-bottom: 4.5mm; }
+.wp-title { text-align: center; }
 .wp-h1 { margin: 0; font-size: 19pt; font-weight: 800; letter-spacing: -0.03em; }
 .wp-h1 small { font-size: 11pt; color: #6e6e73; font-weight: 650; margin-left: 2mm; letter-spacing: 0; }
 .wp-sub { margin-top: 1.2mm; font-size: 10.5pt; color: #6e6e73; font-weight: 600; }
-.wp-meta { text-align: right; font-size: 8pt; color: #8e8e93; line-height: 1.5; }
+.wp-meta { justify-self: end; text-align: right; font-size: 8pt; color: #8e8e93; line-height: 1.5; }
 .wp-foot { display: flex; align-items: center; justify-content: space-between; margin-top: 3mm; font-size: 7.5pt; color: #8e8e93; }
 .wp-lg { display: flex; gap: 3.5mm; }
 .wp-lg span { display: flex; align-items: center; gap: 1mm; }
@@ -39,8 +41,8 @@ const CSS = `
 /* 주간 팀 표 */
 .wp-body { flex: 1; min-height: 0; }
 .wp-tbl { width: 100%; border-collapse: separate; border-spacing: 0; table-layout: fixed; border: 0.3mm solid #d2d2d7; border-radius: 2.5mm; overflow: hidden; }
-.wp-tbl thead th { background: #f5f5f7; font-size: 9pt; font-weight: 700; padding: 2mm; border-bottom: 0.3mm solid #d2d2d7; border-left: 0.3mm solid #e5e5ea; text-align: left; }
-.wp-tbl thead th:first-child { border-left: 0; color: #8e8e93; font-weight: 600; width: 27mm; }
+.wp-tbl thead th { background: #f5f5f7; font-size: 9pt; font-weight: 700; padding: 2mm; border-bottom: 0.3mm solid #d2d2d7; border-left: 0.3mm solid #e5e5ea; text-align: center; }
+.wp-tbl thead th:first-child { border-left: 0; color: #8e8e93; font-weight: 600; width: 27mm; text-align: left; }
 .wp-tbl thead th small { display: block; font-size: 6.5pt; font-weight: 600; }
 .wp-hol { color: #ff3b30; }
 .wp-tbl tbody th { text-align: left; vertical-align: top; padding: 2mm; background: #fbfbfd; border-top: 0.3mm solid #e5e5ea; }
@@ -56,7 +58,7 @@ const CSS = `
 .wp-p { font-size: 7pt; color: #6e6e73; margin-top: 0.2mm; }
 /* 월간 달력 */
 .wp-cal { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(7, 1fr); border: 0.3mm solid #d2d2d7; border-radius: 2.5mm; overflow: hidden; }
-.wp-dh { background: #f5f5f7; font-size: 8.5pt; font-weight: 700; padding: 1.6mm 2mm; border-bottom: 0.3mm solid #d2d2d7; }
+.wp-dh { background: #f5f5f7; font-size: 8.5pt; font-weight: 700; padding: 1.6mm 2mm; border-bottom: 0.3mm solid #d2d2d7; text-align: center; }
 .wp-dh + .wp-dh { border-left: 0.3mm solid #e5e5ea; }
 .wp-sun { color: #ff3b30; } .wp-sat { color: #007aff; }
 .wp-cl { border-top: 0.3mm solid #e5e5ea; border-left: 0.3mm solid #e5e5ea; padding: 1.2mm 1.4mm; overflow: hidden; min-height: 0; }
@@ -100,7 +102,7 @@ function legend(cats: Set<Category>) {
 }
 
 function head(title: string, sub: string, p: PrintCommon) {
-  return `<div class="wp-head"><div><h1 class="wp-h1">${title}</h1><div class="wp-sub">${esc(sub)}</div></div>
+  return `<div class="wp-head"><div></div><div class="wp-title"><h1 class="wp-h1">${title}</h1><div class="wp-sub">${esc(sub)}</div></div>
 <div class="wp-meta">${esc(t('출력 {at}', { at: p.printedAt }))}<br>${esc(t('출력한 사람 {name}', { name: p.printedBy }))}</div></div>`
 }
 const foot = (cats: Set<Category>) => `<div class="wp-foot"><div class="wp-lg">${legend(cats)}</div><div class="wp-brand">${LOGO}Weekendar</div></div>`
