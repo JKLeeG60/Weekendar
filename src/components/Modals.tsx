@@ -308,6 +308,7 @@ function EventDetail({ occ }: { occ: Occurrence }) {
   const people = (db.events.find((e) => e.id === occ.baseId) ?? occ).attendees ?? []
   const answer = (s: 'accepted' | 'declined') => {
     void respondInvite(occ.baseId, s)
+    closeModal() // 답하면 창을 닫는다
     showToast(s === 'accepted' ? t('참석으로 답했어요.') : t('불참으로 답했어요. {name}님에게 알렸어요.', { name: userOf(occ.ownerId).name }))
   }
   // 지금 보고 있는 팀에서의 역할 (여러 팀에 속할 수 있음)
