@@ -2839,3 +2839,18 @@ body:has(.memo-sheet.open.side) .panel-handle { opacity: 0; pointer-events: none
 .mpdf-foot { position: absolute; left: 64px; right: 64px; bottom: 30px; text-align: center; font-size: 11px; color: #a1a1a6; }
 .mpdf-flow ol { padding-left: 2rem; }
 .mpdf-flow ul { padding-left: 1.6rem; }
+
+/* 휴대폰 월간표: 알약을 누르면 아래로 펼쳐지는 사람 목록 (알약과 같은 폭·글씨) */
+.mcal-pick { position: relative; flex: none; }
+.mcal-pick .mcal-who { cursor: pointer; }
+.mcal-pick .mcal-who > svg { flex: none; margin-left: -0.1rem; opacity: 0.8; transition: transform 0.2s; }
+.mcal-pick .mcal-who[aria-expanded='true'] > svg { transform: rotate(180deg); }
+.mcal-who-t { overflow: hidden; text-overflow: ellipsis; }
+.mcal-drop { position: absolute; right: 0; top: calc(100% + 0.3rem); z-index: 30; max-height: 9.4rem; overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
+  padding: 0.2rem 0; background: color-mix(in srgb, var(--surface) 96%, transparent); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); border-radius: 0.9rem; box-shadow: 0 8px 24px rgba(0,0,0,0.12), 0 0 0 1px var(--line-soft);
+  transform-origin: top; animation: mcal-drop 0.22s cubic-bezier(.2,.8,.2,1); }
+@keyframes mcal-drop { from { clip-path: inset(0 0 100% 0 round 0.9rem); opacity: 0.6; } to { clip-path: inset(0 0 0 0 round 0.9rem); opacity: 1; } }
+.mcal-opt { display: flex; align-items: center; gap: 0.35rem; width: 100%; padding: 0.22rem 0.65rem 0.22rem 0.25rem; margin: 0.12rem 0; border-radius: 99px; font-size: 0.78rem; font-weight: 700; color: var(--text); white-space: nowrap; text-align: left; }
+.mcal-opt.on { color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, transparent); }
+.mcal-opt:active { background: var(--surface-2); }
+.mcal-opt .avatar, .mcal-opt .mcal-who-ic { flex: none; }

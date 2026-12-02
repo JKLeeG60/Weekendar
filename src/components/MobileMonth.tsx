@@ -22,7 +22,11 @@ const monthName = (m: number) => (getLang() === 'en' ? MONTH_EN[m] : `${m + 1}�
  * - 큰 제목 오른쪽 알약이 지금 누구 달력인지 보여 준다
  * - 날짜를 누르면 아래에서 그날 일정이 올라온다
  */
-export function MobileMonth({ who, dir, toWeek }: { who: string; dir: 1 | -1 | 0; toWeek: (d: string) => void }) {
+export function MobileMonth({ who, dir, toWeek, people, onWho }: {
+  who: string; dir: 1 | -1 | 0; toWeek: (d: string) => void
+  /** 고를 수 있는 사람 순서 (팀 전체 · 나 · 팀원) · 고르면 그 사람 달력으로 */
+  people: string[]; onWho: (id: string) => void
+}) {
   const { db, me, tableMembers, userOf, solo } = useStore()
   const { selected, openModal } = useUI()
   const today = todayStr()
@@ -30,6 +34,18 @@ export function MobileMonth({ who, dir, toWeek }: { who: string; dir: 1 | -1 | 0
   const months = useMemo(() => Array.from({ length: RANGE * 2 + 1 }, (_, i) => shift(anchor, i - RANGE)), [anchor])
   const [title, setTitle] = useState<YM>(anchor)
   const [pick, setPick] = useState<string | null>(null)
+  // 오른쪽 위 알약을 누르면 아래로 펼쳐지는 사람 목록
+  const [drop, setDrop] = useState(false)
+  const pillRef = useRef<HTMLButtonElement>(null)
+  const [pillW, setPillW] = useState(0)
+  useLayoutEffect(() => { if (drop && pillRef.current) setPillW(pillRef.current.offsetWidth) }, [drop, who])
+  useEffect(() => {
+    if (!drop) return
+    const off = (e: PointerEvent) => { if (!(e.target as HTMLElement).closest('.mcal-pick')) setDrop(false) }
+    document.addEventListener('pointerdown', off)
+    return () => document.removeEventListener('pointerdown', off)
+  }, [drop])
+  useEffect(() => { setDrop(false) }, [who])
   const scroller = useRef<HTMLDivElement>(null)
 
   const mine = who === me?.id
@@ -94,10 +110,24 @@ export function MobileMonth({ who, dir, toWeek }: { who: string; dir: 1 | -1 | 0
         <h2>{monthName(title.m)}<small>{title.y}</small></h2>
         {!isNow && <button className="mcal-today" onClick={goToday}>{t('오늘')}</button>}
         {!solo && (
-          <span key={who} className={'mcal-who' + (who === 'all' ? ' all' : mine ? ' me' : '')} data-dir={dir} aria-live="polite">
-            {who === 'all' ? <span className="mcal-who-ic"><Icon name="users" size={12} /></span> : <Avatar uid={who} name={userOf(who).name} size={20} />}
-            {whoLabel}
-          </span>
+          <div className="mcal-pick">
+            <button ref={pillRef} key={who} className={'mcal-who' + (who === 'all' ? ' all' : mine ? ' me' : '')} data-dir={dir} aria-live="polite"
+              aria-haspopup="listbox" aria-expanded={drop} onClick={() => setDrop((v) => !v)}>
+              {who === 'all' ? <span className="mcal-who-ic"><Icon name="users" size={12} /></span> : <Avatar uid={who} name={userOf(who).name} size={20} />}
+              <span className="mcal-who-t">{whoLabel}</span>
+              <Icon name="chevD" size={11} />
+            </button>
+            {drop && (
+              <div className="mcal-drop" role="listbox" aria-label={t('누구 달력 볼지 고르기')} style={pillW ? { width: pillW } : undefined}>
+                {people.map((id) => (
+                  <button key={id} role="option" aria-selected={id === who} className={'mcal-opt' + (id === who ? ' on' : '')} onClick={() => { setDrop(false); if (id !== who) onWho(id) }}>
+                    {id === 'all' ? <span className="mcal-who-ic"><Icon name="users" size={12} /></span> : <Avatar uid={id} name={userOf(id).name} size={20} />}
+                    <span className="mcal-who-t">{id === 'all' ? t('팀 전체') : id === me?.id ? t('내 일정') : userOf(id).name}</span>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
         )}
       </div>
       <div className="mcal-wd">{heads.map((d, i) => <span key={i} className={i === 0 ? 'sun' : i === 6 ? 'sat' : ''}>{d}</span>)}</div>

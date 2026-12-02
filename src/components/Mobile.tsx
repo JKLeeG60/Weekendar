@@ -111,7 +111,7 @@ export function MobileMain() {
         </div>
         {tab === 'team' && (
           <div key={flip} className={'m-team-wrap' + (flip ? (teamMode === 'month' ? ' to-month' : ' to-week') : '')}>
-            {teamMode === 'month' ? <MobileMonth who={who.id} dir={who.dir} toWeek={toWeek} /> : <MobileTeam />}
+            {teamMode === 'month' ? <MobileMonth who={who.id} dir={who.dir} toWeek={toWeek} people={order} onWho={(id) => setWho({ id, dir: (order.indexOf(id) > order.indexOf(who.id) ? 1 : -1) })} /> : <MobileTeam />}
           </div>
         )}
         {tab === 'me' && <DayAgenda />}
