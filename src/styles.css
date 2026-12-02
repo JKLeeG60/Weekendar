@@ -2725,3 +2725,8 @@ body:has(.memo-sheet.open.side) .panel-handle { opacity: 0; pointer-events: none
 .m-item .req-acts button { font-size: 0.8rem; padding: 0.34rem 0.8rem; }
 /* 점선 칸: 제목이 줄어들어 "대기"가 첫 줄에 남게 (두 줄로 밀리지 않게) */
 .chip.ghost .chip-title { flex: 1 1 0; }
+/* 점선 칸 높이를 일반 일정과 같게: 숨은 승인·반려 줄이 줄 간격을 차지하지 않게, 점선 두께(1.5px)만큼 안쪽 여백을 줄임 */
+.req-tap { row-gap: 0; }
+.chip.ghost { padding-top: calc(0.28rem - 1.5px); padding-bottom: calc(0.28rem - 1.5px); }
+.chip.ghost.roomy { padding-top: calc(0.32rem - 1.5px); padding-bottom: calc(0.32rem - 1.5px); }
+.m-item.ghost { padding-top: calc(0.55rem - 1.5px); padding-bottom: calc(0.55rem - 1.5px); }
