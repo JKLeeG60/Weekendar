@@ -1299,4 +1299,7 @@ export const EN: Record<string, string | [string, string]> = {
   "사람": "People",
   "사람, 일정, 할 일, 메모, 채팅 검색": "Search people, events, to-dos, memos, chat",
   "소속 팀": "Team",
+  "{a}명 읽음 · {b}명 안 읽음": "{a} read · {b} unread",
+  "안 읽음": "Unread",
+  "누르면 읽은 사람, 길게 누르거나 오른쪽 클릭하면 메뉴": "Tap to see who read it, long-press or right-click for menu",
 }

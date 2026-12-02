@@ -367,10 +367,11 @@ function ChatBody({ peer, room }: { peer?: string; room?: string }) {
   const sendHold = useRef<number | undefined>(undefined)
   const sendHeld = useRef(false)
   const { openModal, isMobile, showToast } = useUI()
-  const [receipt, setReceipt] = useState<{ m: Message; rect: DOMRect } | null>(null)
+  // 내 말풍선을 한 번 누르면 그 아래에 읽은 사람 목록을 펼친다 (메시지 id)
+  const [readsOf, setReadsOf] = useState<string | null>(null)
   // 답장할 메시지, 메시지 메뉴, 이모지 줄·전체 고르기, 반응한 사람, 전달하기
   const [replyTo, setReplyTo] = useState<Message | null>(null)
-  const [menu, setMenu] = useState<{ m: Message; x: number; y: number; rect: DOMRect } | null>(null)
+  const [menu, setMenu] = useState<{ m: Message; rect: DOMRect } | null>(null)
   const [tray, setTray] = useState<string | null>(null)
   // 반응 선택창: 바깥을 누르거나 Esc 를 누르면 닫는다
   useEffect(() => {
@@ -657,7 +658,15 @@ function ChatBody({ peer, room }: { peer?: string; room?: string }) {
                 onQuote={() => m.replyTo && jump(m.replyTo)}
                 onDelete={() => deleteMessage(m.id)}
                 onRef={(r) => setSelected(r.date)}
-                onMenu={(x, y, rect) => { setTray(null); setMenu({ m, x, y, rect }) }}
+                onMenu={(rect) => { setTray(null); setMenu({ m, rect }) }}
+                onTap={m.authorId === me?.id ? () => setReadsOf((v) => (v === m.id ? null : m.id)) : undefined}
+                reads={readsOf === m.id ? (
+                  <ReadReceipts
+                    m={m}
+                    load={getReadReceipts}
+                    people={tableMembers.filter((x) => x.userId !== m.authorId && (room ? !!roomInfo?.memberIds.includes(x.userId) : !peer || x.userId === peer)).map((x) => ({ id: x.userId, name: userOf(x.userId).name, leader: x.role === 'leader' }))}
+                  />
+                ) : null}
                 onWho={(x, y) => openModal({ type: 'member', userId: m.authorId, ...(isMobile ? {} : { x, y }) })}
               />
             </Fragment>
@@ -684,29 +693,15 @@ function ChatBody({ peer, room }: { peer?: string; room?: string }) {
 
       {driveAsk && <DriveAsk email={me?.email} onClose={() => setDriveAsk(false)} />}
 
-      {receipt && (
-        <ReadReceipts
-          m={receipt.m}
-          rect={receipt.rect}
-          load={getReadReceipts}
-          people={tableMembers.filter((x) => x.userId !== receipt.m.authorId && (room ? !!roomInfo?.memberIds.includes(x.userId) : !peer || x.userId === peer)).map((x) => ({ id: x.userId, name: userOf(x.userId).name, leader: x.role === 'leader' }))}
-          onClose={() => setReceipt(null)}
-        />
-      )}
-
       {menu && (
         <MsgMenu
           m={menu.m}
-          at={menu}
-          mobile={isMobile}
+          rect={menu.rect}
           mine={menu.m.authorId === me?.id}
-          myEmoji={me ? reactions[menu.m.id]?.[me.id] : undefined}
-          onReact={(e) => pickReaction(menu.m.id, e)}
-          onMore={() => { setPicker(menu.m.id); setMenu(null) }}
+          onEmoji={() => { setTray(menu.m.id); setMenu(null) }}
           onReply={() => startReply(menu.m)}
           onForward={() => { setForward(menu.m); setMenu(null) }}
           onCopy={() => copy(menu.m)}
-          onReads={() => { setReceipt({ m: menu.m, rect: menu.rect }); setMenu(null) }}
           onDelete={() => { deleteMessage(menu.m.id); setMenu(null); if (replyTo?.id === menu.m.id) setReplyTo(null) }}
           pinned={pin?.messageId === menu.m.id}
           onPin={() => {
@@ -908,8 +903,12 @@ function Bubble(props: {
   onChip: (emoji: string, rect: DOMRect) => void
   onQuote: () => void
   onDelete: () => void; onRef: (r: ChatRef) => void
-  /** 메시지 메뉴 열기 (누른 위치, 말풍선 위치) */
-  onMenu: (x: number, y: number, rect: DOMRect) => void
+  /** 꾹 누르기·오른쪽 클릭: 말풍선 아래 작은 아이콘 줄 (말풍선 위치) */
+  onMenu: (rect: DOMRect) => void
+  /** 한 번 누르기 (내 말풍선만: 읽은 사람 펼치기·접기) */
+  onTap?: () => void
+  /** 말풍선 아래에 펼쳐 둔 읽은 사람 목록 */
+  reads?: React.ReactNode
   /** 보낸 사람 이름·사진을 누르면 (누른 위치) */
   onWho: (x: number, y: number) => void
 }) {
@@ -927,16 +926,20 @@ function Bubble(props: {
     start.current = null
     setPressed(false)
   }
-  const open = (x?: number, y?: number) => {
+  // 꾹 눌러 메뉴를 연 직후 손을 떼며 생기는 클릭은 '한 번 누르기'로 치지 않는다
+  const held = useRef(false)
+  const open = () => {
     cancel()
+    held.current = true
     const r = bubRef.current?.getBoundingClientRect()
-    if (r) props.onMenu(x ?? r.left + 12, y ?? r.bottom + 6, r)
+    if (r) props.onMenu(r)
   }
   // 길게 누르기(휴대폰) · 오른쪽 클릭(PC) → 메시지 메뉴
   const hold = live
     ? {
         onPointerDown: (e: React.PointerEvent) => {
           if (e.button !== 0) return
+          held.current = false
           start.current = { x: e.clientX, y: e.clientY }
           setPressed(true)
           timer.current = window.setTimeout(() => open(), 500)
@@ -949,7 +952,13 @@ function Bubble(props: {
         onPointerCancel: cancel,
         onContextMenu: (e: React.MouseEvent) => {
           e.preventDefault()
-          open(e.clientX, e.clientY)
+          open()
+        },
+        onClick: (e: React.MouseEvent) => {
+          if (held.current) { held.current = false; return }
+          // 파일·인용·일정 카드 같은 안쪽 버튼·링크는 그대로 둔다
+          if ((e.target as HTMLElement).closest('button, a')) return
+          props.onTap?.()
         },
       }
     : {}
@@ -981,8 +990,8 @@ function Bubble(props: {
         <div className="bub-line">
           <div
             ref={bubRef}
-            className={'bub' + (m.deleted ? ' deleted' : '') + (m.sticker && !m.deleted ? ' stk' : '') + (m.file && !m.deleted ? ' file' : '') + (live ? ' holdable' : '') + (pressed ? ' pressed' : '')}
-            title={live ? t('길게 누르거나 오른쪽 클릭하면 메뉴가 열려요') : undefined}
+            className={'bub' + (m.deleted ? ' deleted' : '') + (m.sticker && !m.deleted ? ' stk' : '') + (m.file && !m.deleted ? ' file' : '') + (live ? ' holdable' : '') + (pressed ? ' pressed' : '') + (props.reads ? ' open' : '')}
+            title={live ? (props.onTap ? t('누르면 읽은 사람, 길게 누르거나 오른쪽 클릭하면 메뉴') : t('길게 누르거나 오른쪽 클릭하면 메뉴가 열려요')) : undefined}
             {...hold}
           >
             {m.deleted ? t('삭제된 메시지예요') : (
@@ -1001,21 +1010,6 @@ function Bubble(props: {
               </>
             )}
           </div>
-          {live && (
-            <span className="bub-tools">
-              <button className={'rx-btn' + (props.trayOpen ? ' on' : '')} onClick={props.onTray} aria-label={t('이모지 반응')} aria-expanded={props.trayOpen} title={t('이모지 반응')}>
-                <Icon name="smile" size={14} />
-              </button>
-              <button
-                className="rx-btn more-btn"
-                onClick={(e) => { const r = bubRef.current?.getBoundingClientRect(); if (r) props.onMenu(e.clientX, e.clientY, r) }}
-                aria-label={t('메시지 메뉴')}
-                title={t('메시지 메뉴')}
-              >
-                <Icon name="more" size={14} />
-              </button>
-            </span>
-          )}
           <span className="bub-meta">
             {mine && !m.deleted && (
               confirm ? (
@@ -1028,6 +1022,7 @@ function Bubble(props: {
             <time>{timeLabel(m.createdAt)}</time>
           </span>
         </div>
+        {props.reads}
         {groups.length > 0 && (
           <div className="rx-row">
             {groups.map((g) => (
@@ -1071,30 +1066,37 @@ function usePlace(at: { x: number; y: number }, dep?: unknown) {
   return { ref, style: pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden' as const } }
 }
 
-/** 메시지 메뉴: PC는 누른 곳에 작은 메뉴, 휴대폰은 아래에서 올라오는 시트 */
+/** 메시지 메뉴: 꾹 누르거나 오른쪽 클릭한 말풍선 바로 아래에 작은 아이콘 줄 */
 function MsgMenu(props: {
   m: Message
-  at: { x: number; y: number }
-  mobile: boolean
+  rect: DOMRect
   mine: boolean
-  myEmoji?: string
-  onReact: (e: string) => void
-  onMore: () => void
+  onEmoji: () => void
   onReply: () => void
   onForward: () => void
   onCopy: () => void
-  onReads: () => void
   onDelete: () => void
   /** 이 메시지가 지금 공지인지 / 공지로 올리기·내리기 */
   pinned?: boolean
   onPin?: () => void
   onClose: () => void
 }) {
-  const { m, mobile, mine, onClose } = props
+  const { m, rect, mine, onClose } = props
   const [sure, setSure] = useState(false)
   useEsc(onClose)
-  const place = usePlace(props.at, sure)
-  // 길게 눌러 연 뒤 손가락을 떼는 순간, 그 자리 메뉴가 눌리지 않게:
+  const ref = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
+  // 내 말풍선은 오른쪽 끝, 받은 말풍선은 왼쪽 끝에 맞춘다. 아래에 자리가 없으면 말풍선 위로
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const w = el.offsetWidth, h = el.offsetHeight, pad = 8
+    const left = Math.min(Math.max(pad, mine ? rect.right - w : rect.left), window.innerWidth - w - pad)
+    let top = rect.bottom + 6
+    if (top + h > window.innerHeight - pad) top = Math.max(pad, rect.top - h - 6)
+    setPos({ left, top })
+  }, [rect, mine, sure])
+  // 길게 눌러 연 뒤 손가락을 떼는 순간, 그 자리 아이콘이 눌리지 않게:
   // 메뉴 안에서 새로 누른 경우(또는 키보드)만 누른 것으로 친다
   const pressed = useRef(false)
   const guard = {
@@ -1103,49 +1105,24 @@ function MsgMenu(props: {
       if (!pressed.current && e.detail !== 0) { e.preventDefault(); e.stopPropagation() }
     },
   }
-  const items = (
-    <>
-      <button onClick={props.onReply}><Icon name="reply" size={16} />{t('답장')}</button>
-      {!m.file && <button onClick={props.onForward}><Icon name="forward" size={16} />{t('전달')}</button>}
-      {m.body && !m.file && <button onClick={props.onCopy}><Icon name="copy" size={16} />{t('복사')}</button>}
-      {props.onPin && m.body && !m.file && (
-        <button onClick={props.onPin}><Icon name="megaphone" size={16} />{props.pinned ? t('공지 내리기') : t('공지로 등록')}</button>
-      )}
-      {mine && <button onClick={props.onReads}><Icon name="eye" size={16} />{t('읽은 사람')}</button>}
-      {mine && (
-        <button className="red" onClick={() => (sure ? props.onDelete() : setSure(true))}>
-          <Icon name="trash" size={16} />{sure ? t('삭제할까요?') : t('삭제')}
-        </button>
-      )}
-    </>
-  )
-  const quick = (
-    <div className="mm-emo">
-      {QUICK.map((e) => (
-        <button key={e} className={e === props.myEmoji ? 'me' : ''} onClick={() => props.onReact(e)}>{e}</button>
-      ))}
-      <button className="rx-more" onClick={props.onMore} aria-label={t('다른 이모지 고르기')}>＋</button>
-    </div>
+  const btn = (icon: string, label: string, run: () => void, cls = '') => (
+    <button className={cls} onClick={run} aria-label={label} title={label}><Icon name={icon} size={15} /></button>
   )
   return createPortal(
-    mobile ? (
-      <>
-        <div className="mm-scrim dim" onPointerDown={onClose} />
-        <div className="mm-sheet" role="dialog" aria-label={t('메시지 메뉴')} {...guard}>
-          {quick}
-          <div className="mm-group">{items}</div>
-          <button className="mm-cancel" onClick={onClose}>{t('취소')}</button>
-        </div>
-      </>
-    ) : (
-      <>
-        <div className="mm-scrim" onPointerDown={onClose} onContextMenu={(e) => { e.preventDefault(); onClose() }} />
-        <div ref={place.ref} className="mm-menu" role="menu" aria-label={t('메시지 메뉴')} style={place.style} {...guard}>
-          {quick}
-          {items}
-        </div>
-      </>
-    ),
+    <>
+      <div className="mm-scrim" onPointerDown={onClose} onContextMenu={(e) => { e.preventDefault(); onClose() }} />
+      <div ref={ref} className="mm-icons" role="menu" aria-label={t('메시지 메뉴')} style={pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden' }} {...guard}>
+        {btn('reply', t('답장'), props.onReply)}
+        {!m.file && btn('forward', t('전달'), props.onForward)}
+        {m.body && !m.file && btn('copy', t('복사'), props.onCopy)}
+        {props.onPin && m.body && !m.file && btn('megaphone', props.pinned ? t('공지 내리기') : t('공지로 등록'), props.onPin, props.pinned ? 'on' : '')}
+        {btn('smile', t('이모지 반응'), props.onEmoji)}
+        {mine && <span className="mm-icons-sep" />}
+        {mine && (sure
+          ? <button className="red sure" onClick={props.onDelete}>{t('삭제할까요?')}</button>
+          : btn('trash', t('삭제'), () => setSure(true), 'red'))}
+      </div>
+    </>,
     document.body,
   )
 }
@@ -1312,18 +1289,14 @@ export function ForwardPicker(props: {
   )
 }
 
-/** 내 메시지를 길게 눌렀을 때: 팀원별 읽은 시각 */
+/** 내 말풍선을 한 번 눌렀을 때: 말풍선 아래에 펼치는 팀원별 읽은 시각 */
 function ReadReceipts(props: {
   m: Message
-  rect: DOMRect
   people: { id: string; name: string; leader: boolean }[]
   load: (id: string) => Promise<Record<string, number>>
-  onClose: () => void
 }) {
-  const { m, rect, people, load, onClose } = props
+  const { m, people, load } = props
   const [reads, setReads] = useState<Record<string, number> | null>(null)
-  const boxRef = useRef<HTMLDivElement>(null)
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
 
   useEffect(() => {
     let alive = true
@@ -1331,55 +1304,31 @@ function ReadReceipts(props: {
     return () => { alive = false }
   }, [m.id, load])
 
-  useEffect(() => {
-    const h = (e: globalThis.KeyboardEvent) => { if (e.key === 'Escape') { e.stopPropagation(); onClose() } }
-    window.addEventListener('keydown', h, true)
-    return () => window.removeEventListener('keydown', h, true)
-  }, [onClose])
-
-  // 말풍선 바로 위(공간이 없으면 아래)에, 화면 밖으로 나가지 않게
-  useLayoutEffect(() => {
-    const el = boxRef.current
-    if (!el) return
-    const w = el.offsetWidth, h = el.offsetHeight, pad = 10
-    const left = Math.min(Math.max(pad, rect.right - w), window.innerWidth - w - pad)
-    let top = rect.top - h - 8
-    if (top < pad) top = Math.min(rect.bottom + 8, window.innerHeight - h - pad)
-    setPos({ left, top })
-  }, [rect, reads])
-
   const read = people.filter((p) => reads?.[p.id]).sort((a, b) => reads![a.id] - reads![b.id])
   const unread = people.filter((p) => !reads?.[p.id])
 
   return (
-    <>
-      <div className="rr-scrim" onPointerDown={onClose} />
-      <div ref={boxRef} className="rr" role="dialog" aria-label={t('읽은 사람')} style={pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden' }}>
-        <h4>{t('읽음')} <b>{reads ? read.length : '–'}/{people.length}</b></h4>
-        {reads === null ? (
-          <p className="rr-loading">{t('불러오는 중…')}</p>
-        ) : (
-          <>
-            {read.map((p) => (
-              <div key={p.id} className="rr-row">
-                <Avatar uid={p.id} name={p.name} size={26} />
-                <span>{p.name}{p.leader ? ' · ' + t('팀장') : ''}</span>
-                <small>{timeLabel(reads[p.id])}</small>
-              </div>
-            ))}
-            {read.length > 0 && unread.length > 0 && <div className="rr-sep" />}
-            {unread.map((p) => (
-              <div key={p.id} className="rr-row no">
-                <Avatar uid={p.id} name={p.name} size={26} />
-                <span>{p.name}{p.leader ? ' · ' + t('팀장') : ''}</span>
-                <small>{t('아직 안 읽음')}</small>
-              </div>
-            ))}
-          </>
-        )}
-        <div className="rr-lock">{t('읽은 시각은 보낸 사람에게만 보여요')}</div>
-      </div>
-    </>
+    <div className="rr inline" role="region" aria-label={t('읽은 사람')}>
+      <h4>{reads ? t('{a}명 읽음 · {b}명 안 읽음', { a: read.length, b: unread.length }) : t('불러오는 중…')}</h4>
+      {reads && (
+        <>
+          {read.map((p) => (
+            <div key={p.id} className="rr-row">
+              <Avatar uid={p.id} name={p.name} size={22} />
+              <span>{p.name}{p.leader ? ' · ' + t('팀장') : ''}</span>
+              <small>{timeLabel(reads[p.id])}</small>
+            </div>
+          ))}
+          {unread.length > 0 && <div className="rr-sub">{t('안 읽음')}</div>}
+          {unread.map((p) => (
+            <div key={p.id} className="rr-row no">
+              <Avatar uid={p.id} name={p.name} size={22} />
+              <span>{p.name}{p.leader ? ' · ' + t('팀장') : ''}</span>
+            </div>
+          ))}
+        </>
+      )}
+    </div>
   )
 }
 
