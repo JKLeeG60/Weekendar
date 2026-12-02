@@ -17,6 +17,17 @@ import { downloadMd, markNew } from '../lib/memoShare'
 const QUICK = ['☑️', '❤️', '👍', '😂', '😮', '😢']
 const QUICK_CHECK = '☑️'
 
+/** 공감 하나 그리기: 기본 공감(☑️)은 휴대폰마다 모양이 달라서 앱에서 그린 파란 동그라미 체크로 */
+function RxEmoji({ e, size = 16 }: { e: string; size?: number }) {
+  if (e !== QUICK_CHECK) return <>{e}</>
+  return (
+    <svg className="rx-check" width={size} height={size} viewBox="0 0 16 16" role="img" aria-label="✓">
+      <circle cx="8" cy="8" r="8" fill="#007aff" />
+      <path d="M4.4 8.3l2.4 2.4 4.8-5.1" fill="none" stroke="#fff" strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" />
+    </svg>
+  )
+}
+
 /** 답장·전달 미리보기용 한 줄 요약 */
 const snippet = (m: Message | undefined) =>
   !m ? t('원본 메시지를 찾을 수 없어요')
@@ -1057,7 +1068,7 @@ function Bubble(props: {
                 onClick={(e) => props.onChip(g.emoji, e.currentTarget.getBoundingClientRect())}
                 aria-label={t('{emoji} 공감 {n}명', { emoji: g.emoji, n: g.ids.length })}
               >
-                <span className="rx-e">{g.emoji}</span>{g.ids.length}
+                <span className="rx-e"><RxEmoji e={g.emoji} size={15} /></span>{g.ids.length}
               </button>
             ))}
           </div>
@@ -1065,7 +1076,7 @@ function Bubble(props: {
         {props.trayOpen && (
           <div className="rx-tray" role="menu" aria-label={t('이모지 반응')}>
             {QUICK.map((e) => (
-              <button key={e} role="menuitem" className={e === myEmoji ? 'me' : ''} onClick={() => props.onReact(e)}>{e}</button>
+              <button key={e} role="menuitem" className={e === myEmoji ? 'me' : ''} onClick={() => props.onReact(e)}><RxEmoji e={e} size={20} /></button>
             ))}
             <button className="rx-more" onClick={props.onMore} aria-label={t('다른 이모지 고르기')} title={t('다른 이모지 고르기')}>＋</button>
           </div>
@@ -1130,7 +1141,7 @@ function MsgMenu(props: {
       <div className="mm-scrim" onPointerDown={onClose} onContextMenu={(e) => { e.preventDefault(); onClose() }} />
       <div ref={barRef} className="mm-react" role="menu" aria-label={t('공감')} style={pos ? { left: pos.bl, top: pos.bt } : { visibility: 'hidden' }} {...guard}>
         {QUICK.map((e) => (
-          <button key={e} className={e === props.myEmoji ? 'me' : ''} onClick={() => props.onReact(e)} aria-label={e}>{e}</button>
+          <button key={e} className={e === props.myEmoji ? 'me' : ''} onClick={() => props.onReact(e)} aria-label={e === QUICK_CHECK ? t('확인') : e}><RxEmoji e={e} size={24} /></button>
         ))}
         <button className="rx-more" onClick={props.onMore} aria-label={t('다른 이모지 고르기')}>＋</button>
       </div>
@@ -1264,7 +1275,7 @@ function ReactionWho(props: {
           <button role="tab" aria-selected={tab === 'all'} className={tab === 'all' ? 'on' : ''} onClick={() => setTab('all')}>{t('전체')} {all.length}</button>
           {[...groups.entries()].map(([e, ids]) => (
             <button key={e} role="tab" aria-selected={tab === e} className={tab === e ? 'on' : ''} onClick={() => setTab(e)}>
-              <span className="rx-e">{e}</span>{ids.length}
+              <span className="rx-e"><RxEmoji e={e} size={16} /></span>{ids.length}
             </button>
           ))}
         </div>
@@ -1273,7 +1284,7 @@ function ReactionWho(props: {
             <div key={id} className="rx-who-row">
               <Avatar uid={id} name={nameOf(id)} size={32} />
               <span className="rx-who-name">{nameOf(id)}<small>{id === meId ? t('나') : subOf(id)}</small></span>
-              <span className="rx-e">{rx[id]}</span>
+              <span className="rx-e"><RxEmoji e={rx[id]} size={22} /></span>
             </div>
           ))}
         </div>

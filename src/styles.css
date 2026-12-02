@@ -2827,3 +2827,6 @@ body:has(.memo-sheet.open.side) .panel-handle { opacity: 0; pointer-events: none
 .rx-who-name small { color: var(--muted); font-size: 0.76rem; margin-left: 0.35rem; }
 .rx-who-row > .rx-e { margin-left: auto; font-size: 1.2rem; }
 .rx-who .rx-who-btn { margin-top: 0.7rem; padding: 0.75rem; border-radius: 0.8rem; font-size: 0.9rem; }
+/* 기본 공감 ☑️ = 파란 동그라미 체크 */
+.rx-check { display: block; flex: none; }
+.rx-e:has(.rx-check) { display: inline-grid; place-items: center; }
