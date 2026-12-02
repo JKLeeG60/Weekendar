@@ -76,6 +76,7 @@ const mergeMsgs = (list: Message[], add: Message[]) => {
 const memberFrom = (r: any): Member => ({
   userId: r.user_id, teamId: r.team_id, role: r.role as Role, isAdmin: r.is_admin, title: r.title, sort: r.sort,
   ...(r.leave_total != null ? { leaveTotal: Number(r.leave_total) } : {}),
+  ...(r.joined_at ? { joinedAt: Date.parse(r.joined_at) } : {}),
 })
 const absenceFrom = (x: any): Absence => ({
   id: x.id, teamId: x.team_id, userId: x.user_id, kind: x.kind, date: x.date, ...(x.end_date ? { endDate: x.end_date } : {}),
@@ -118,9 +119,9 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
       supabase.from('notices').select('*').order('created_at', { ascending: false }).limit(100),
       supabase.from('todos').select('*'),
       supabase.from('messages').select('*').order('created_at', { ascending: false }).limit(200),
-      supabase.from('chat_reads').select('*').eq('user_id', uid),
+      supabase.from('chat_reads').select('*'),
       // 1:1 대화 읽은 위치 (migration_015 전이면 비어 있음)
-      supabase.from('dm_reads').select('*').eq('user_id', uid),
+      supabase.from('dm_reads').select('*').or(`user_id.eq.${uid},peer_id.eq.${uid}`),
       // 내가 속한 팀 목록 (migration_032 전이면 비어 있음 → 지금 팀 하나로 본다)
       supabase.rpc('my_teams'),
       // 그룹 대화방: 내가 들어간 방의 사람들 (migration_020 전이면 비어 있음)
@@ -326,9 +327,22 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
           return { ...p, reactions: { ...p.reactions, [row.message_id]: cur } }
         })
       })
+      // 팀원이 팀 대화를 읽음 → 읽은 위치만 반영 (migration_049 전이면 오지 않음)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'chat_reads', filter: `team_id=eq.${myTeamId}` }, (payload: any) => {
+        const row = payload.new
+        if (!row?.user_id || !row?.last_read_at) return
+        setDb((p) => ({ ...p, chatReads: { ...p.chatReads, [row.user_id]: Math.max(p.chatReads[row.user_id] ?? 0, Date.parse(row.last_read_at)) } }))
+      })
+      // 상대가 1:1 대화를 읽음
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'dm_reads', filter: `peer_id=eq.${db.currentUserId}` }, (payload: any) => {
+        const row = payload.new
+        if (!row?.user_id || !row?.peer_id || !row?.last_read_at) return
+        const key = `${row.user_id}>${row.peer_id}`
+        setDb((p) => ({ ...p, dmReads: { ...p.dmReads, [key]: Math.max(p.dmReads?.[key] ?? 0, Date.parse(row.last_read_at)) } }))
+      })
       .subscribe()
     return () => { supabase.removeChannel(ch) }
-  }, [myTeamId])
+  }, [myTeamId, db.currentUserId])
 
   // 접속 상태: 같은 팀 화면을 켜 둔 사람 (DB에 저장하지 않고 실시간 연결로만 주고받는다)
   const [online, setOnline] = useState<string[]>([])

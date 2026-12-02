@@ -58,6 +58,33 @@ export function chatCounts(messages: Message[], me: string | null | undefined, l
   return { unread: unread.length, mentions: unread.filter((m) => mentionsMe(m, me)).length }
 }
 
+/**
+ * 이 메시지를 아직 안 읽은 사람 수 (말풍선 옆 노란 숫자).
+ * 사람마다 "마지막으로 읽은 시각"이 메시지 시각보다 앞서 있으면 안 읽은 것으로 센다.
+ * 보낸 사람 본인, 들어오기 전에 보낸 메시지의 사람, 지운 메시지·안내 문장은 세지 않는다.
+ */
+export function unreadBy(
+  m: Message,
+  o: {
+    people: { userId: string; joinedAt?: number }[] // 팀 구성원 (대기 중인 사람 제외)
+    chatReads: Record<string, number> // 팀 대화: 사람 id → 마지막 읽은 시각
+    dmReads?: Record<string, number> // 1:1: "읽은사람>상대" → 마지막 읽은 시각
+    room?: ChatRoom // 그룹 대화방이면 그 방
+  },
+): number {
+  if (m.deleted || m.system) return 0
+  // 그룹 대화방: 방 사람들의 읽은 위치
+  if (m.roomId) {
+    return (o.room?.members ?? []).filter((x) => x.userId !== m.authorId && x.joinedAt <= m.createdAt && x.lastReadAt < m.createdAt).length
+  }
+  // 1:1: 상대 한 명만 본다
+  if (m.toId) {
+    return (o.dmReads?.[`${m.toId}>${m.authorId}`] ?? 0) < m.createdAt ? 1 : 0
+  }
+  // 팀 대화: 보낸 사람을 뺀 팀 사람들
+  return o.people.filter((x) => x.userId !== m.authorId && (x.joinedAt ?? 0) <= m.createdAt && (o.chatReads[x.userId] ?? 0) < m.createdAt).length
+}
+
 export function timeLabel(ms: number) {
   const d = new Date(ms)
   return fmtTime(`${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`)

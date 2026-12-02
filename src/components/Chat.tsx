@@ -4,7 +4,7 @@ import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui'
 import { occurrencesOn } from '../lib/events'
 import { addDays, dowHeads, fmtHead, fmtLong, fmtMonthDay, monthGrid, monthTitle, todayStr, weekDays } from '../lib/date'
-import { ALL, ALL_EN, chatScope, mentionsMe, retentionLabel, splitMentions, timeLabel } from '../lib/chat'
+import { ALL, ALL_EN, chatScope, mentionsMe, retentionLabel, splitMentions, timeLabel, unreadBy } from '../lib/chat'
 import { getLang, localize, t } from '../lib/i18n'
 import type { ChatPin, ChatRef, FileMeta, Message, ScheduledMessage } from '../lib/types'
 import { DriveRelink, MAX_FILE, connectDrive, downloadUrl, driveStatus, kindOf, shareWith, sizeLabel, uploadFile, viewUrl } from '../lib/drive'
@@ -345,6 +345,13 @@ function ChatBody({ peer, room }: { peer?: string; room?: string }) {
   const messages = room ? roomMessages(room) : peer ? dmMessages(peer) : teamMessages
   const markRead = room ? () => markRoomRead(room) : peer ? () => markDmRead(peer) : markChatRead
   const priv = !!(peer || room) // 1:1·그룹은 @호출 없음
+  // 말풍선 옆 노란 숫자(안 읽은 사람 수)를 계산할 재료
+  const readCtx = {
+    people: db.members.filter((x) => x.teamId === team?.id && x.role !== 'pending'),
+    chatReads: db.chatReads,
+    dmReads: db.dmReads,
+    room: roomInfo,
+  }
   // 이 대화방의 공지 / 이 대화방으로 예약해 둔 메시지
   const scope = me ? chatScope(me.id, { toId: peer, roomId: room }) : 'team'
   const pin = pins[scope]
@@ -635,6 +642,7 @@ function ChatBody({ peer, room }: { peer?: string; room?: string }) {
                 mine={m.authorId === me?.id}
                 hit={mentionsMe(m, me?.id)}
                 grouped={!!grouped}
+                unread={unreadBy(m, readCtx)}
                 names={names}
                 author={userOf(m.authorId).name}
                 isLeader={tableMembers.find((x) => x.userId === m.authorId)?.role === 'leader'}
@@ -886,6 +894,8 @@ function RefCard({ r, onClick }: { r: ChatRef; onClick?: () => void }) {
 
 function Bubble(props: {
   m: Message; mine: boolean; hit: boolean; grouped: boolean; names: string[]; author: string; isLeader: boolean
+  /** 아직 이 메시지를 안 읽은 사람 수 (0이면 숫자를 숨긴다) */
+  unread: number
   /** 답장한 원본 (보낸 사람, 한 줄 요약) */
   quote: { author: string; text: string } | null
   /** 이 메시지의 반응: 사람 id → 이모지 */
@@ -1014,6 +1024,7 @@ function Bubble(props: {
                 <button className="bub-del" onClick={() => { setConfirm(true); setTimeout(() => setConfirm(false), 3000) }} aria-label={t('메시지 삭제')}>{t('삭제')}</button>
               )
             )}
+            {props.unread > 0 && <b className="bub-unread" title={t('아직 안 읽은 사람 {n}명', { n: props.unread })}>{props.unread}</b>}
             <time>{timeLabel(m.createdAt)}</time>
           </span>
         </div>

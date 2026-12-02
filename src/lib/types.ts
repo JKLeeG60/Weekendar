@@ -55,6 +55,8 @@ export interface Member {
   sort: number // 팀원 표시 순서
   /** 올해 총 연차 (없으면 15일) */
   leaveTotal?: number
+  /** 팀에 들어온 시각(ms). 들어오기 전 메시지는 '안 읽은 수'에 세지 않는다 */
+  joinedAt?: number
 }
 
 export type Category =

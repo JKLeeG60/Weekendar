@@ -445,6 +445,7 @@ export const EN: Record<string, string | [string, string]> = {
 
   // ── 팀 대화 ──
   '나를 호출한 메시지 포함 안 읽은 대화 {n}개': ['{n} unread message, including a mention of you', '{n} unread messages, including mentions of you'],
+  '아직 안 읽은 사람 {n}명': ['{n} person hasn\'t read this yet', '{n} people haven\'t read this yet'],
   '안 읽은 대화 {n}개': ['{n} unread message', '{n} unread messages'],
   '팀 대화': 'Team chat',
   '팀 모두에게': 'Everyone on the team',
