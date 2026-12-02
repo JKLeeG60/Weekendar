@@ -33,13 +33,14 @@ export function MobileMenu({ onClose }: { onClose: () => void }) {
     <>
       <div className="mm2-scrim" onClick={onClose} />
       <div className="mm2-sheet" role="dialog" aria-label={t('메뉴')}>
-        <div className="mm2-me">
-          <Avatar name={me?.name ?? '?'} size={44} />
+        <button className="mm2-me" onClick={() => go(() => openModal({ type: 'myprofile' }))} aria-label={t('내 프로필')}>
+          <Avatar uid={me?.id} name={me?.name ?? '?'} size={44} />
           <div>
             <b>{me?.name}</b>
             <small>{solo ? me?.email : [team?.name, role].filter(Boolean).join(' · ')}</small>
           </div>
-        </div>
+          <Icon name="chevR" size={16} />
+        </button>
 
         {/* 두 팀 이상이면 팀 바꾸기 */}
         {myTeams.length > 1 && (

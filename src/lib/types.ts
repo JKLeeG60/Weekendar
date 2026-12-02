@@ -18,6 +18,12 @@ export interface User {
   termsVersion?: number
   /** "이번 주 시작" 카드를 마지막으로 보여준 주의 월요일 (같은 주에는 다시 띄우지 않음) */
   weekCardSeen?: string
+  /** 내 프로필: 사무실 전화 · 휴대전화 · 사무실 위치 (같은 팀원에게만 보임, 비어 있으면 빈칸) */
+  officePhone?: string
+  mobilePhone?: string
+  officeLocation?: string
+  /** 프로필 사진 주소 (없으면 이름 첫 글자) */
+  photoUrl?: string
 }
 
 export interface Team {

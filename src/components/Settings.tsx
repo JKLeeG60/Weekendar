@@ -4,7 +4,7 @@ import { GcalIcon } from './Modals'
 import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui'
 import { localize, t, useLang, type LangPref } from '../lib/i18n'
-import { Icon, Modal, Switch } from './ui'
+import { Avatar, Icon, Modal, Switch } from './ui'
 import { AUTO_OPTIONS } from './Absence'
 import { startInstall, useInstallable } from './People'
 import { makeBrief } from '../lib/brief'
@@ -29,6 +29,16 @@ export function SettingsModal() {
 
   return (
     <Modal title={t('설정')} onClose={closeModal} width={540} className="settings">
+      {me && (
+        <Group>
+          <button className="set-row link set-me" onClick={() => openLayer({ type: 'myprofile' })}>
+            <Avatar uid={me.id} name={me.name} size={44} />
+            <span className="set-text">{me.name}<small>{[team && !solo ? team.name : '', myMember?.role === 'leader' ? t('팀장') : myMember?.title || ''].filter(Boolean).join(' · ') || me.email}</small></span>
+            <Icon name="chevR" size={16} />
+          </button>
+        </Group>
+      )}
+
       <Group label={t('화면')}>
         <Row icon="contrast" color="#5e5ce6" label={t('화면 모드')}>
           <div className="theme-seg" role="radiogroup" aria-label={t('화면 모드')}>
@@ -112,10 +122,10 @@ export function SettingsModal() {
   )
 }
 
-function Group({ label, children }: { label: string; children: ReactNode }) {
+function Group({ label, children }: { label?: string; children: ReactNode }) {
   return (
     <section>
-      <h4 className="set-label">{label}</h4>
+      {label && <h4 className="set-label">{label}</h4>}
       <div className="set-group">{children}</div>
     </section>
   )

@@ -191,7 +191,7 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
     if (editRef.current !== edit0) { void refreshRef.current(); return }
     setDb({
       currentUserId: uid,
-      users: (p.data ?? []).map((x: any) => ({ id: x.id, name: x.name || x.email || tr('이름 없음'), email: x.email ?? '', tutorialSeen: x.tutorial_seen ?? true, todoCarry: x.todo_carry ?? true, briefOn: x.brief_on ?? true, briefTime: x.brief_time ?? '08:30', briefDays: x.brief_days ?? 'weekdays', shortcuts: x.shortcuts ?? {}, termsVersion: x.terms_version ?? 0, weekCardSeen: x.week_card_seen ?? undefined })),
+      users: (p.data ?? []).map((x: any) => ({ id: x.id, name: x.name || x.email || tr('이름 없음'), email: x.email ?? '', tutorialSeen: x.tutorial_seen ?? true, todoCarry: x.todo_carry ?? true, briefOn: x.brief_on ?? true, briefTime: x.brief_time ?? '08:30', briefDays: x.brief_days ?? 'weekdays', shortcuts: x.shortcuts ?? {}, termsVersion: x.terms_version ?? 0, weekCardSeen: x.week_card_seen ?? undefined, officePhone: x.office_phone ?? '', mobilePhone: x.mobile_phone ?? '', officeLocation: x.office_location ?? '', photoUrl: x.photo_url ?? undefined })),
       teams: (t.data ?? []).map((x: any) => ({ id: x.id, name: x.name, inviteCode: x.invite_code, chatRetentionDays: x.chat_retention_days ?? null, personal: !!x.personal, autoApprove: x.auto_approve ?? 'none', showWeekend: !!x.show_weekend })),
       members: (m.data ?? []).map(memberFrom),
       events: (e.data ?? []).map((x: any) => { const ev = evFrom(x); const a = attendeesOf.get(ev.id); return a ? { ...ev, attendees: a } : ev }),
@@ -696,6 +696,41 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
         put(next)
         const { error } = await supabase.from('profiles').update({ ...(on !== undefined ? { brief_on: on } : {}), ...(time ? { brief_time: time } : {}), ...(days ? { brief_days: days } : {}) }).eq('id', me.id)
         if (error) { put(before); fail(error) }
+      },
+      updateProfile: async (patch) => {
+        if (!me) return
+        const v = { ...patch }
+        if (v.name !== undefined) v.name = v.name.trim().slice(0, 50) || me.name // 이름은 비울 수 없다
+        if (v.officePhone !== undefined) v.officePhone = v.officePhone.trim().slice(0, 30)
+        if (v.mobilePhone !== undefined) v.mobilePhone = v.mobilePhone.trim().slice(0, 30)
+        if (v.officeLocation !== undefined) v.officeLocation = v.officeLocation.trim().slice(0, 60)
+        const before = { name: me.name, officePhone: me.officePhone, mobilePhone: me.mobilePhone, officeLocation: me.officeLocation }
+        setDb((p) => ({ ...p, users: p.users.map((u) => (u.id === me.id ? { ...u, ...v } : u)) }))
+        const row: Record<string, string> = {}
+        if (v.name !== undefined) row.name = v.name
+        if (v.officePhone !== undefined) row.office_phone = v.officePhone
+        if (v.mobilePhone !== undefined) row.mobile_phone = v.mobilePhone
+        if (v.officeLocation !== undefined) row.office_location = v.officeLocation
+        const { error } = await supabase.from('profiles').update(row).eq('id', me.id)
+        if (error) { setDb((p) => ({ ...p, users: p.users.map((u) => (u.id === me.id ? { ...u, ...before } : u)) })); fail(error) }
+      },
+      setPhoto: async (img) => {
+        if (!me) return null
+        const old = me.photoUrl
+        const mark = '/avatars/'
+        let url: string | null = null
+        if (img) {
+          const path = `${me.id}/${Date.now()}.jpg`
+          const up = await supabase.storage.from('avatars').upload(path, img, { contentType: 'image/jpeg', cacheControl: '31536000' })
+          if (up.error) return tr('사진을 올리지 못했어요. 잠시 뒤 다시 해 보세요.')
+          url = supabase.storage.from('avatars').getPublicUrl(path).data.publicUrl
+        }
+        const { error } = await supabase.from('profiles').update({ photo_url: url }).eq('id', me.id)
+        if (error) return tr('사진을 저장하지 못했어요. 잠시 뒤 다시 해 보세요.')
+        setDb((p) => ({ ...p, users: p.users.map((u) => (u.id === me.id ? { ...u, photoUrl: url ?? undefined } : u)) }))
+        // 이전 사진 파일은 지운다 (실패해도 무시)
+        if (old && old.includes(mark)) void supabase.storage.from('avatars').remove([old.split(mark)[1].split('?')[0]])
+        return null
       },
       setTodoCarry: async (on) => {
         if (!me) return

@@ -25,6 +25,9 @@ export type ModalState =
   /** date: 처음 보여줄 날짜 (없으면 지금 고른 날) */
   | { type: 'month'; userId: string; date?: string }
   | { type: 'mail'; userId: string }
+  /** 프로필 보기 (팝업) · 내 프로필 고치기 */
+  | { type: 'profile'; userId: string }
+  | { type: 'myprofile' }
   | { type: 'install' }
   | { type: 'tutorial' }
   | { type: 'monthTip' }

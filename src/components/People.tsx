@@ -25,13 +25,16 @@ export function MemberMenu({ userId, x, y }: { userId: string; x?: number; y?: n
   return (
     <Modal title={u.name} onClose={closeModal} width={280} at={at} className="member-menu">
       <div className="mm-who">
-        <Avatar name={u.name} size={36} />
+        <Avatar uid={userId} name={u.name} size={36} />
         <div>
           <b>{role}{mine ? (role ? ' · ' : '') + t('나') : ''}</b>
           <small>{u.email}</small>
         </div>
       </div>
       <div className="mm-list">
+        <button className="mm-item" onClick={() => openModal({ type: 'profile', userId })}>
+          <Icon name="user" size={18} /> {mine ? t('내 프로필') : t('프로필 보기')}
+        </button>
         {canAssign && (
           <button className="mm-item accent" onClick={() => openModal({ type: 'assign', userIds: [userId] })}>
             <Icon name="assign" size={18} /> {t('업무 배정')}
@@ -179,7 +182,7 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
         onClick={() => { setUserId(p.userId); setMoreOpen(false) }}
         title={p.userId === me?.id ? `${name} (${t('나')})` : name}
       >
-        <Avatar name={name} size={30} />
+        <Avatar uid={p.userId} name={name} size={30} />
         {/* 사진 아래 작은 표시: 나 / 팀장 / 직급 */}
         <span className="mo-tag">{p.userId === me?.id ? t('나') : p.role === 'leader' ? t('팀장') : p.title || ''}</span>
       </button>
@@ -211,7 +214,7 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
                   const name = userOf(p.userId).name
                   return (
                     <button key={p.userId} role="menuitem" className="mo-pop-item" onClick={() => { setUserId(p.userId); setMoreOpen(false) }}>
-                      <Avatar name={name} size={26} />
+                      <Avatar uid={p.userId} name={name} size={26} />
                       <span>{name}</span>
                       <small>{p.role === 'leader' ? t('팀장') : p.title || ''}</small>
                     </button>

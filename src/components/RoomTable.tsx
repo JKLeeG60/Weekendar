@@ -107,7 +107,7 @@ export function RoomTable() {
                             >
                               <span className="chip-time">{b.start}–{b.end}</span>
                               <span className="chip-title">{b.title ?? t('예약됨')}</span>
-                              <span className="room-by"><Avatar name={who.name} size={15} />{who.name}</span>
+                              <span className="room-by"><Avatar uid={who.id} name={who.name} size={15} />{who.name}</span>
                             </button>
                           )
                         })}

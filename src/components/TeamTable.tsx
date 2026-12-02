@@ -183,7 +183,7 @@ export function TeamTable() {
                     title={mine ? undefined : t('{name}님 메뉴', { name: u.name })}
                     style={mine ? { cursor: 'default' } : undefined}
                   >
-                    <Avatar name={u.name} size={32} online={!solo && online.includes(m.userId)} />
+                    <Avatar uid={m.userId} name={u.name} size={32} online={!solo && online.includes(m.userId)} />
                     <div>
                       <div className="who-name">
                         {u.name}

@@ -217,7 +217,7 @@ export function ChatPanel({ onClose }: { onClose?: () => void }) {
             <button className="icon-btn dm-back" onClick={() => setDmPeer(null)} aria-label={t('개인 대화 목록')}>
               <Icon name="chevL" size={18} />
             </button>
-            <Avatar name={userOf(peer).name} size={28} />
+            <Avatar uid={peer} name={userOf(peer).name} size={28} />
             <div className="dm-who">
               <strong>{userOf(peer).name}</strong>
               <small>{peerMember?.role === 'leader' ? t('팀장') + ' · ' : peerMember?.title ? peerMember.title + ' · ' : ''}{t('1:1 대화')}</small>
@@ -310,7 +310,7 @@ function DmList({ onPick }: { onPick: (id: string) => void }) {
         const th = row.th
         return (
         <button key={th.peerId} className="dm-row" onClick={() => onPick(th.peerId)}>
-          <Avatar name={userOf(th.peerId).name} size={38} />
+          <Avatar uid={th.peerId} name={userOf(th.peerId).name} size={38} />
           <span className="dm-txt">
             <b>{userOf(th.peerId).name} <small>{sub(th.peerId)}</small></b>
             <span>{lastText(th.last)}</span>
@@ -325,7 +325,7 @@ function DmList({ onPick }: { onPick: (id: string) => void }) {
       {others.length > 0 && <div className="dm-label">{rows.length ? t('새 대화 시작') : t('대화할 팀원을 고르세요')}</div>}
       {others.map((m) => (
         <button key={m.userId} className="dm-row new" onClick={() => onPick(m.userId)}>
-          <Avatar name={userOf(m.userId).name} size={38} />
+          <Avatar uid={m.userId} name={userOf(m.userId).name} size={38} />
           <span className="dm-txt">
             <b>{userOf(m.userId).name} <small>{sub(m.userId)}</small></b>
           </span>
@@ -747,7 +747,7 @@ function ChatBody({ peer, room }: { peer?: string; room?: string }) {
                 className={i === pickIdx ? 'on' : ''}
                 onMouseDown={(e) => { e.preventDefault(); pick(o.name) }}
               >
-                {o.id === 'all' ? <span className="pick-all">@</span> : <Avatar name={o.name} size={24} />}
+                {o.id === 'all' ? <span className="pick-all">@</span> : <Avatar uid={o.id} name={o.name} size={24} />}
                 <span>{o.id === 'all' ? '@' + allName : o.name}</span>
                 <small>{o.sub}</small>
               </button>
@@ -1351,7 +1351,7 @@ function ReadReceipts(props: {
           <>
             {read.map((p) => (
               <div key={p.id} className="rr-row">
-                <Avatar name={p.name} size={26} />
+                <Avatar uid={p.id} name={p.name} size={26} />
                 <span>{p.name}{p.leader ? ' · ' + t('팀장') : ''}</span>
                 <small>{timeLabel(reads[p.id])}</small>
               </div>
@@ -1359,7 +1359,7 @@ function ReadReceipts(props: {
             {read.length > 0 && unread.length > 0 && <div className="rr-sep" />}
             {unread.map((p) => (
               <div key={p.id} className="rr-row no">
-                <Avatar name={p.name} size={26} />
+                <Avatar uid={p.id} name={p.name} size={26} />
                 <span>{p.name}{p.leader ? ' · ' + t('팀장') : ''}</span>
                 <small>{t('아직 안 읽음')}</small>
               </div>
@@ -1382,7 +1382,7 @@ function GroupAvatar({ ids, size }: { ids: string[]; size: number }) {
     <span className="group-av" style={{ width: size, height: size }} aria-hidden="true">
       {show.map((id, i) => (
         <span key={id} style={{ left: spots[i][0], top: spots[i][1] }}>
-          <Avatar name={userOf(id).name} size={show.length === 1 ? size : s} />
+          <Avatar uid={id} name={userOf(id).name} size={show.length === 1 ? size : s} />
         </span>
       ))}
     </span>
@@ -1422,7 +1422,7 @@ function InviteSheet({ locked, group, onClose, onDone }: { locked: string[]; gro
         <div className="inv-chips">
           {chosen.map((id) => (
             <button key={id} className="inv-chip" onClick={() => !locked.includes(id) && toggle(id)} disabled={locked.includes(id)} aria-label={userOf(id).name}>
-              <Avatar name={userOf(id).name} size={38} />
+              <Avatar uid={id} name={userOf(id).name} size={38} />
               <span>{userOf(id).name}</span>
               {!locked.includes(id) && <i><Icon name="x" size={10} /></i>}
             </button>
@@ -1434,7 +1434,7 @@ function InviteSheet({ locked, group, onClose, onDone }: { locked: string[]; gro
             const on = lock || picked.includes(m.userId)
             return (
               <button key={m.userId} className="inv-row" onClick={() => !lock && toggle(m.userId)} disabled={lock} role="checkbox" aria-checked={on}>
-                <Avatar name={userOf(m.userId).name} size={34} />
+                <Avatar uid={m.userId} name={userOf(m.userId).name} size={34} />
                 <span className="inv-name">{userOf(m.userId).name} <small>{sub(m.userId)}</small></span>
                 <span className={'inv-ck' + (lock ? ' lock' : on ? ' on' : '')}>{on && <Icon name="check" size={14} />}</span>
               </button>

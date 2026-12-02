@@ -130,8 +130,8 @@ function seed(): DB {
   const teamId = 't_marketing'
 
   const users: User[] = [
-    { id: 'u_leader', name: '박서준', email: 'seojun.park@example.com' },
-    { id: 'u_admin', name: '김하늘', email: 'haneul.kim@example.com' },
+    { id: 'u_leader', name: '박서준', email: 'seojun.park@example.com', officePhone: '02-1234-5600', mobilePhone: '010-5555-0101', officeLocation: '본관 5층 팀장실' },
+    { id: 'u_admin', name: '김하늘', email: 'haneul.kim@example.com', officePhone: '02-1234-5678', mobilePhone: '010-1234-5678', officeLocation: '본관 5층 502호' },
     { id: 'u_m2', name: '이민재', email: 'minjae.lee@example.com' },
     { id: 'u_m3', name: '최유리', email: 'yuri.choi@example.com' },
     { id: 'u_m4', name: '정다은', email: 'daeun.jung@example.com' },
@@ -362,6 +362,10 @@ export interface Store {
   setBriefing: (patch: { on?: boolean; time?: string; days?: BriefDays }) => void
   /** 설정: 내 단축키 저장 (바꾼 것만, 빈 값이면 모두 기본값) */
   setShortcuts: (map: Record<string, string>) => void
+  /** 내 프로필 고치기: 이름 · 사무실 전화 · 휴대전화 · 사무실 위치 */
+  updateProfile: (patch: Partial<Pick<User, 'name' | 'officePhone' | 'mobilePhone' | 'officeLocation'>>) => void | Promise<void>
+  /** 프로필 사진 바꾸기 (작게 줄인 JPEG) · null 이면 지우기. 실패하면 안내 문구 */
+  setPhoto: (img: Blob | null) => string | null | Promise<string | null>
   /** 약관 동의 기록 (실서비스: 처음 로그인한 뒤 한 번) */
   agreeTerms: () => void | Promise<void>
   /** Weekendar 탈퇴: 팀에 속하지 않은 내 계정과 데이터를 지운다. 실패하면 안내 문구 */
@@ -696,6 +700,25 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         set((p) => ({ ...p, users: p.users.map((u) => (u.id === p.currentUserId ? { ...u, ...(on !== undefined ? { briefOn: on } : {}), ...(time ? { briefTime: time } : {}), ...(days ? { briefDays: days } : {}) } : u)) })),
       setTodoCarry: (on) =>
         set((p) => ({ ...p, users: p.users.map((u) => (u.id === p.currentUserId ? { ...u, todoCarry: on } : u)) })),
+      updateProfile: (patch) =>
+        set((p) => ({
+          ...p,
+          users: p.users.map((u) => {
+            if (u.id !== p.currentUserId) return u
+            const v = { ...patch }
+            if (v.name !== undefined) v.name = v.name.trim().slice(0, 50) || u.name // 이름은 비울 수 없다
+            if (v.officePhone !== undefined) v.officePhone = v.officePhone.trim().slice(0, 30)
+            if (v.mobilePhone !== undefined) v.mobilePhone = v.mobilePhone.trim().slice(0, 30)
+            if (v.officeLocation !== undefined) v.officeLocation = v.officeLocation.trim().slice(0, 60)
+            return { ...u, ...v }
+          }),
+        })),
+      // 체험 모드: 사진은 브라우저 저장소에 글자(data 주소)로 보관한다
+      setPhoto: async (img) => {
+        const url = img ? await new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(r.error); r.readAsDataURL(img) }) : undefined
+        set((p) => ({ ...p, users: p.users.map((u) => (u.id === p.currentUserId ? { ...u, photoUrl: url } : u)) }))
+        return null
+      },
       agreeTerms: () =>
         set((p) => ({ ...p, users: p.users.map((u) => (u.id === p.currentUserId ? { ...u, termsVersion: TERMS_VERSION } : u)) })),
       // 탈퇴(체험): 팀에 속해 있으면 막고, 아니면 내 기록을 지우고 로그아웃

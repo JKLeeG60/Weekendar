@@ -105,7 +105,7 @@ export function Header({ mobileTitle, eyebrow, teamMenu }: { mobileTitle?: strin
         </div>
         <div className="rel">
           <button className="avatar-btn" onClick={() => setPop(pop === 'menu' ? null : 'menu')} aria-label={t('계정 메뉴')}>
-            <Avatar name={me?.name ?? '?'} size={32} />
+            <Avatar uid={me?.id} name={me?.name ?? '?'} size={32} />
             {toApprove > 0 && <span className="dot-badge">{toApprove}</span>}
           </button>
           {pop === 'menu' && (

@@ -30,7 +30,7 @@ export function AttendeeField({ value, onChange, onFind, label, note, locked, ow
         <div className="att-chips">
           {value.map((id) => (
             <span key={id} className="att-chip">
-              <Avatar name={userOf(id).name} size={22} />
+              <Avatar uid={id} name={userOf(id).name} size={22} />
               {userOf(id).name}
               {!locked && <button type="button" className="att-x" onClick={() => toggle(id)} aria-label={t('{name} 빼기', { name: userOf(id).name })}>×</button>}
             </span>
@@ -44,7 +44,7 @@ export function AttendeeField({ value, onChange, onFind, label, note, locked, ow
               const on = value.includes(m.userId)
               return (
                 <button key={m.userId} type="button" role="option" aria-selected={on} className={'att-opt' + (on ? ' on' : '')} onClick={() => toggle(m.userId)}>
-                  <Avatar name={userOf(m.userId).name} size={26} />
+                  <Avatar uid={m.userId} name={userOf(m.userId).name} size={26} />
                   <span className="att-name">{userOf(m.userId).name}</span>
                   <span className="att-check">{on && <Icon name="check" size={16} />}</span>
                 </button>
@@ -139,7 +139,7 @@ export function FreeFinder({ who, dur, skipId, pick, onPick }: {
       <div className="ff-top">
         <div className="ff-who">
           {[me?.id ?? '', ...who.filter((x) => x !== me?.id)].map((id) => (
-            <span key={id} className="att-chip"><Avatar name={userOf(id).name} size={22} />{id === me?.id ? t('나') : userOf(id).name}</span>
+            <span key={id} className="att-chip"><Avatar uid={id} name={userOf(id).name} size={22} />{id === me?.id ? t('나') : userOf(id).name}</span>
           ))}
         </div>
         <div className="ff-week">

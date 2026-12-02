@@ -285,7 +285,7 @@ export function Todos() {
               const st = dueState(g, today)
               return (
                 <button key={g.id} className={'asg-row ' + st.kind} onClick={() => openModal({ type: 'assign', todoId: g.id })}>
-                  <Avatar name={userOf(g.ownerId).name} size={26} />
+                  <Avatar uid={g.ownerId} name={userOf(g.ownerId).name} size={26} />
                   <span className="asg-body"><b>{g.text}</b><small>{userOf(g.ownerId).name}{g.dueDate ? ' · ' + fmtHead(g.dueDate) + (g.dueTime ? ' ' + g.dueTime : '') : ''}</small></span>
                   <span className="asg-st">{st.kind === 'done' ? t('완료') : st.kind === 'late' ? t('{n}일 지남', { n: st.days }) : st.kind === 'today' ? t('오늘 마감') : t('진행 중')}</span>
                 </button>

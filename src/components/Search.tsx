@@ -8,14 +8,16 @@ import type { EventItem, Message, Occurrence } from '../lib/types'
 import { Avatar, Icon } from './ui'
 import { flashTarget, highlightText } from '../lib/findMark'
 
-type Kind = 'event' | 'todo' | 'memo' | 'chat'
+type Kind = 'person' | 'event' | 'todo' | 'memo' | 'chat'
 type Row =
+  | { kind: 'person'; key: string; date: string; userId: string; name: string; sub: string; hit: string }
   | { kind: 'event'; key: string; date: string; occ: Occurrence; owner: string }
   | { kind: 'todo'; key: string; date: string; text: string; done: boolean }
   | { kind: 'memo'; key: string; date: string; snip: string }
   | { kind: 'chat'; key: string; date: string; m: Message; who: string; where: string }
 
 const SECTIONS: { kind: Kind; label: string }[] = [
+  { kind: 'person', label: '사람' },
   { kind: 'event', label: '일정' },
   { kind: 'todo', label: '할 일' },
   { kind: 'memo', label: '메모' },
@@ -76,7 +78,7 @@ function Mark({ text, q }: { text: string; q: string }) {
 /** 위쪽 돋보기(⌘F, /)로 여는 검색 창 (휴대폰은 전체 화면): 일정·할 일·메모·채팅을 한 번에 찾는다 */
 export function SearchSheet() {
   const { db, me, tableMembers, userOf, rooms, findMemos, findMessages, revealMessage } = useStore()
-  const { setSearchOpen, setSelected, setMonthView, panelOpen, togglePanel, setChatOpen, setChatTab, setDmPeer, setChatJump, isMobile } = useUI()
+  const { openModal, setSearchOpen, setSelected, setMonthView, panelOpen, togglePanel, setChatOpen, setChatTab, setDmPeer, setChatJump, isMobile } = useUI()
   const [q, setQ] = useState('')
   const [tab, setTab] = useState<Kind | 'all'>('all')
   const [more, setMore] = useState<Kind | null>(null)
@@ -108,11 +110,27 @@ export function SearchSheet() {
   }, [s, findMemos, findMessages])
 
   const rows = useMemo(() => {
-    const out: Record<Kind, Row[]> = { event: [], todo: [], memo: [], chat: [] }
+    const out: Record<Kind, Row[]> = { person: [], event: [], todo: [], memo: [], chat: [] }
     if (!s || !me) return out
     const k = s.toLowerCase()
     const today = todayStr()
     const team = new Set(tableMembers.map((x) => x.userId))
+    // 사람: 같은 팀 사람의 이름 · 직급 · 전화번호 · 사무실 위치 (가입 대기 중인 사람은 뺀다)
+    const digits = k.replace(/\D/g, '')
+    out.person = tableMembers
+      .filter((m) => m.role !== 'pending')
+      .map((m) => {
+        const u = userOf(m.userId)
+        const role = m.role === 'leader' ? t('팀장') : m.title
+        const fields = [u.name, role, u.officePhone ?? '', u.mobilePhone ?? '', u.officeLocation ?? '']
+        const hit = fields.findIndex((v, i) => !!v && (v.toLowerCase().includes(k) || (i >= 2 && i <= 3 && digits.length >= 3 && v.replace(/\D/g, '').includes(digits))))
+        // 이름 외에 찾아진 칸은 아래 줄에 함께 보여 준다 (전화번호 · 위치)
+        const extra = hit > 0 ? [fields[hit]] : []
+        return { m, u, hit, role, extra }
+      })
+      .filter((x) => x.hit >= 0)
+      .sort((a, b) => (a.hit === 0 ? 0 : 1) - (b.hit === 0 ? 0 : 1))
+      .map((x): Row => ({ kind: 'person', key: 'p' + x.m.userId, date: '', userId: x.m.userId, name: x.u.name, sub: [x.role, ...x.extra].filter(Boolean).join(' · '), hit: x.extra[0] ?? '' }))
     // 일정: 내 일정 전부 + 팀원이 팀에 공유한 일정
     out.event = db.events
       .filter((e) => (e.ownerId === me.id || (e.shared && team.has(e.ownerId))) && (e.title.toLowerCase().includes(k) || e.place.toLowerCase().includes(k)))
@@ -159,6 +177,7 @@ export function SearchSheet() {
 
   /** 결과를 누르면 그 자리로 가서 깜빡여 보여 준다 */
   function go(r: Row) {
+    if (r.kind === 'person') { openModal({ type: 'profile', userId: r.userId }); return }
     close()
     setMonthView(null)
     if (r.kind === 'event') {
@@ -216,7 +235,7 @@ export function SearchSheet() {
             ref={inputRef}
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder={t('일정, 할 일, 메모, 채팅 검색')}
+            placeholder={t('사람, 일정, 할 일, 메모, 채팅 검색')}
             aria-label={t('검색어')}
             spellCheck={false}
           />
@@ -250,17 +269,20 @@ export function SearchSheet() {
                 <div className="sr-card">
                   {sec.list.map((r) => (
                     <button key={r.key} className={'sr-mrow' + (r.kind === 'todo' && r.done ? ' dn' : '')} onClick={() => go(r)}>
+                      {r.kind === 'person' && <Avatar uid={r.userId} name={r.name} size={28} />}
                       {r.kind === 'event' && <span className="sr-dot" data-cat={r.occ.category} />}
                       {r.kind === 'todo' && <span className={'sr-chk' + (r.done ? ' done' : '')} />}
-                      {r.kind === 'chat' && <Avatar name={userOf(r.m.authorId).name} size={28} />}
+                      {r.kind === 'chat' && <Avatar uid={r.m.authorId} name={userOf(r.m.authorId).name} size={28} />}
                       <span className="sr-mt">
                         <span className="sr-t">
+                          {r.kind === 'person' && <Mark text={r.name} q={s} />}
                           {r.kind === 'event' && <Mark text={r.occ.title} q={s} />}
                           {r.kind === 'todo' && <Mark text={r.text} q={s} />}
                           {r.kind === 'memo' && <Mark text={r.snip} q={s} />}
                           {r.kind === 'chat' && <>“<Mark text={r.m.body} q={s} />”</>}
                         </span>
                         <small>
+                          {r.kind === 'person' && r.sub}
                           {r.kind === 'event' && [shortDate(r.date), r.owner, r.occ.place, r.occ.repeat !== 'none' ? t('반복') : ''].filter(Boolean).join(' · ')}
                           {(r.kind === 'todo' || r.kind === 'memo') && shortDate(r.date)}
                           {r.kind === 'chat' && [r.who, r.where, shortDate(r.date)].join(' · ')}
@@ -275,7 +297,11 @@ export function SearchSheet() {
                 const i = idx
                 return (
                   <button key={r.key} className={'sr-row' + (i === cur ? ' sel' : '') + (r.kind === 'todo' && r.done ? ' dn' : '')} onMouseMove={() => i !== cur && setCur(i)} onClick={() => go(r)}>
-                    <span className="sr-d">{shortDate(r.date)}</span>
+                    {r.kind === 'person' ? <span className="sr-d sr-av"><Avatar uid={r.userId} name={r.name} size={22} /></span> : <span className="sr-d">{shortDate(r.date)}</span>}
+                    {r.kind === 'person' && <>
+                      <span className="sr-t"><Mark text={r.name} q={s} /></span>
+                      <span className="sr-m">{r.sub}</span>
+                    </>}
                     {r.kind === 'event' && <>
                       <span className="sr-dot" data-cat={r.occ.category} />
                       <span className="sr-t"><Mark text={r.occ.title} q={s} />{r.occ.place && <small> · <Mark text={r.occ.place} q={s} /></small>}</span>

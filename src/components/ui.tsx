@@ -1,5 +1,6 @@
-import { useId, useLayoutEffect, useRef, type ReactNode } from 'react'
+import { useContext, useId, useLayoutEffect, useRef, type ReactNode } from 'react'
 import { t } from '../lib/i18n'
+import { Ctx } from '../lib/store'
 
 export function Modal({
   title,
@@ -88,7 +89,9 @@ export function Switch({ on, onChange, label }: { on: boolean; onChange: (v: boo
   )
 }
 
-export function Avatar({ name, size = 28, online }: { name: string; size?: number; online?: boolean }) {
+export function Avatar({ name, size = 28, online, uid }: { name: string; size?: number; online?: boolean; uid?: string }) {
+  // uid 를 주면 그 사람의 프로필 사진을 보여 준다 (사진이 없으면 이름 첫 글자)
+  const photo = useContext(Ctx)?.db.users.find((u) => u.id === uid)?.photoUrl
   const hues = [210, 262, 150, 28, 340, 190, 100]
   const h = hues[[...name].reduce((a, c) => a + c.charCodeAt(0), 0) % hues.length]
   return (
@@ -103,7 +106,7 @@ export function Avatar({ name, size = 28, online }: { name: string; size?: numbe
         color: `hsl(${h} 55% 32%)`,
       }}
     >
-      {name.slice(0, 1)}
+      {photo ? <img src={photo} alt="" draggable={false} /> : name.slice(0, 1)}
     </span>
   )
 }
@@ -167,6 +170,9 @@ const PATHS: Record<string, ReactNode> = {
   chat: <path d="M4 5h16v11H9l-5 4z" />,
   send: <path d="M12 19V5M5 12l7-7 7 7" />,
   logout: <path d="M10 4H5v16h5M15 8l4 4-4 4M19 12H9" />,
+  user: <path d="M12 12a4 4 0 100-8 4 4 0 000 8zM5 20v-1a5 5 0 015-5h4a5 5 0 015 5v1" />,
+  camera: <path d="M4 8h3l1.5-2h7L17 8h3v11H4zM12 17a3.5 3.5 0 100-7 3.5 3.5 0 000 7z" />,
+  deskphone: <path d="M5 5c0 8 6 14 14 14l1-3.2-4-1.8-2 2c-2-1-4-3-5-5l2-2L9 4z" />,
   mail: <path d="M4 6h16v12H4zM4 7l8 6 8-6" />,
   share: <path d="M12 15V4M8 8l4-4 4 4M6 11v8h12v-8" />,
   addBox: <path d="M5 5h14v14H5zM12 9v6M9 12h6" />,

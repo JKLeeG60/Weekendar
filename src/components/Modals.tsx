@@ -21,6 +21,7 @@ import { InstallModal, MailModal, MemberMenu, MonthModal } from './People'
 import { MonthTipModal, TutorialModal } from './Tutorial'
 import { WeekStartModal } from './WeekGoals'
 import { SettingsModal } from './Settings'
+import { MyProfileModal, ProfileModal } from './Profile'
 import { QuickAddModal } from './QuickAdd'
 import { ShortcutsModal } from './Shortcuts'
 import { AbsenceModal } from './Absence'
@@ -75,6 +76,8 @@ function ModalSwitch({ modal }: { modal: ModalState }) {
     case 'member': return <MemberMenu userId={modal.userId} x={modal.x} y={modal.y} />
     case 'month': return <MonthModal userId={modal.userId} date={modal.date} />
     case 'mail': return <MailModal userId={modal.userId} />
+    case 'profile': return <ProfileModal userId={modal.userId} />
+    case 'myprofile': return <MyProfileModal />
     case 'install': return <InstallModal />
     case 'tutorial': return <TutorialModal />
     case 'monthTip': return <MonthTipModal />
@@ -380,10 +383,10 @@ function EventDetail({ occ }: { occ: Occurrence }) {
           {/* 회의 참석자와 응답 */}
           {people.length > 0 && (
             <div className="att-list">
-              <div className="att-row"><Avatar name={userOf(occ.ownerId).name} size={24} /><span className="att-name">{userOf(occ.ownerId).name}{occ.ownerId === me?.id ? ` (${t('나')})` : ''}</span><span className="att-st owner">{t('주최')}</span></div>
+              <div className="att-row"><Avatar uid={occ.ownerId} name={userOf(occ.ownerId).name} size={24} /><span className="att-name">{userOf(occ.ownerId).name}{occ.ownerId === me?.id ? ` (${t('나')})` : ''}</span><span className="att-st owner">{t('주최')}</span></div>
               {people.map((a) => (
                 <div key={a.userId} className="att-row">
-                  <Avatar name={userOf(a.userId).name} size={24} />
+                  <Avatar uid={a.userId} name={userOf(a.userId).name} size={24} />
                   <span className="att-name">{userOf(a.userId).name}{a.userId === me?.id ? ` (${t('나')})` : ''}</span>
                   <span className={'att-st ' + a.status}>{a.status === 'accepted' ? t('참석') : a.status === 'declined' ? t('불참') : t('응답 대기')}</span>
                 </div>
@@ -459,7 +462,7 @@ function RequestModal({ mode, date, occ }: { mode: 'add' | 'edit' | 'delete'; da
     >
       <div className="form">
         <div className="to-line">
-          <Avatar name={leader ? userOf(leader.userId).name : '?'} size={26} />
+          <Avatar uid={leader?.userId} name={leader ? userOf(leader.userId).name : '?'} size={26} />
           <span><Rich text={t('<b>{name}</b> 팀장에게 전달', { name: leader ? userOf(leader.userId).name : '' })} /></span>
         </div>
         {del ? (
@@ -662,7 +665,7 @@ function AdminModal() {
               const role = roles[m.userId] ?? 'member'
               return (
                 <div key={m.userId} className="member-row pend">
-                  <Avatar name={u.name} size={32} />
+                  <Avatar uid={m.userId} name={u.name} size={32} />
                   <div className="grow"><strong>{u.name}</strong><small>{u.email}</small></div>
                   <select value={role} onChange={(e) => setRoles({ ...roles, [m.userId]: e.target.value as Role })} aria-label={t('역할')}>
                     <option value="member">{t('팀원')}</option>
@@ -687,7 +690,7 @@ function AdminModal() {
             const mi = movable.findIndex((x) => x.userId === m.userId)
             return (
               <div key={m.userId} className="member-row">
-                <Avatar name={u.name} size={32} />
+                <Avatar uid={m.userId} name={u.name} size={32} />
                 <div className="grow">
                   <strong>{u.name}{m.isAdmin && <span className="badge admin">{t('관리자')}</span>}</strong>
                   <small>{u.email}</small>

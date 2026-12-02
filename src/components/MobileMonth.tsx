@@ -95,7 +95,7 @@ export function MobileMonth({ who, dir, toWeek }: { who: string; dir: 1 | -1 | 0
         {!isNow && <button className="mcal-today" onClick={goToday}>{t('오늘')}</button>}
         {!solo && (
           <span key={who} className={'mcal-who' + (who === 'all' ? ' all' : mine ? ' me' : '')} data-dir={dir} aria-live="polite">
-            {who === 'all' ? <span className="mcal-who-ic"><Icon name="users" size={12} /></span> : <Avatar name={userOf(who).name} size={20} />}
+            {who === 'all' ? <span className="mcal-who-ic"><Icon name="users" size={12} /></span> : <Avatar uid={who} name={userOf(who).name} size={20} />}
             {whoLabel}
           </span>
         )}

@@ -307,7 +307,7 @@ function MobileTeam() {
                       const end = who ? rg.getBoundingClientRect().right : r.right
                       openModal({ type: 'member', userId: m.userId, x: end + 6, y: r.top + r.height / 2 - 30 })
                     }}>
-                      <Avatar name={u.name} size={34} online={!solo && online.includes(m.userId)} />
+                      <Avatar uid={m.userId} name={u.name} size={34} online={!solo && online.includes(m.userId)} />
                       <div className="m-who">
                         <strong>
                           {u.name}

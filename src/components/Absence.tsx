@@ -152,7 +152,7 @@ function TeamTab() {
           const s = leaveSummary(absences, m.userId, m.teamId, m.leaveTotal ?? DEFAULT_LEAVE)
           return (
             <div key={m.userId} className="abs-mem">
-              <Avatar name={userOf(m.userId).name} size={26} />
+              <Avatar uid={m.userId} name={userOf(m.userId).name} size={26} />
               <span className="abs-mem-name">{userOf(m.userId).name}</span>
               <span className="abs-mem-left">{t('{n}일 남음', { n: num(s.left) })}</span>
               <label className="abs-total" title={t('총 연차')}>
