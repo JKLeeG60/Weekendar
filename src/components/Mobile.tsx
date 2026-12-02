@@ -228,11 +228,11 @@ function MobileTeam() {
   return (
     <div className="m-team">
       <section className="m-week">
-        <div className="m-week-head">
+        {/* 왼쪽 주차 · 가운데 날짜 · 오른쪽 오늘 */}
+        <div className="m-week-head center">
+          <span className="m-week-l"><span className="week-pill">{weekPill(isoWeek(mon))}</span></span>
           <strong>{label}</strong>
-          <span className="week-pill">{weekPill(isoWeek(mon))}</span>
-          <span className="grow" />
-          <button className="m-today" onClick={() => setSelected(todayStr())}>{t('오늘')}</button>
+          <span className="m-week-r"><button className="m-today" onClick={() => setSelected(todayStr())}>{t('오늘')}</button></span>
         </div>
         {cardDays.length === 0 ? (
           <div className="empty">{t('이번 주는 표시할 평일이 없어요.')}</div>
