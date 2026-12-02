@@ -1312,4 +1312,9 @@ export const EN: Record<string, string | [string, string]> = {
   "PDF를 만들지 못했어요. 잠시 뒤 다시 해 보세요.": "Couldn't create the PDF. Please try again.",
   "누구 달력 볼지 고르기": "Choose whose calendar",
   "오늘로 이동": "Go to today",
+  "{a}님이 입력 중…": "{a} is typing…",
+  "{a}, {b}님이 입력 중…": "{a} and {b} are typing…",
+  "{a} 외 {n}명이 입력 중…": "{a} and {n} others are typing…",
+  "온라인": "Online",
+  "{n}명 중 {m}명 온라인": "{m} of {n} online",
 }

@@ -6,6 +6,7 @@ import { Ctx, type Store } from './store'
 import type { Absence, AttendStatus, FileMeta, Attendee, BusyEvent, ChangeRequest, ChatPin, ChatRoom, DB, EventConfirm, EventItem, Member, Message, MeetingRoom, MemoPage, MyTeam, RoomBooking, Notice, Role, ScheduledMessage, Todo, WeekGoal } from './types'
 import { chatCounts, chatScope, dmPeer, dmThreads, parseMentions, roomThreads } from './chat'
 import { localize, t as tr, useLang } from './i18n'
+import { useTyping, type TypingSignal } from './typing'
 import { TERMS_VERSION } from './legal'
 import { countDays } from './absence'
 import { fromMd, mdPreview, parentsOf, SHARE_MAX, toMd, treeOf, type MdPage } from './memoShare'
@@ -346,14 +347,22 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
 
   // 접속 상태: 같은 팀 화면을 켜 둔 사람 (DB에 저장하지 않고 실시간 연결로만 주고받는다)
   const [online, setOnline] = useState<string[]>([])
+  // 입력 중 신호: 같은 채널로 잠깐 보내고 받기만 한다 (DB에 남지 않음)
+  const presenceCh = useRef<ReturnType<typeof supabase.channel> | null>(null)
+  const typing = useTyping(db.currentUserId, useCallback((s: TypingSignal) => {
+    void presenceCh.current?.send({ type: 'broadcast', event: 'typing', payload: s })
+  }, []))
+  const receiveTyping = typing.receive
   useEffect(() => {
     const me = db.currentUserId
     if (!myTeamId || !me) { setOnline([]); return }
     const ch = supabase.channel('presence-' + myTeamId, { config: { presence: { key: me } } })
     ch.on('presence', { event: 'sync' }, () => setOnline(Object.keys(ch.presenceState())))
+      .on('broadcast', { event: 'typing' }, ({ payload }) => receiveTyping(payload as TypingSignal))
       .subscribe((s) => { if (s === 'SUBSCRIBED') void ch.track({ at: Date.now() }) })
-    return () => { supabase.removeChannel(ch); setOnline([]) }
-  }, [myTeamId, db.currentUserId])
+    presenceCh.current = ch
+    return () => { presenceCh.current = null; supabase.removeChannel(ch); setOnline([]) }
+  }, [myTeamId, db.currentUserId, receiveTyping])
 
   const store = useMemo<Store>(() => {
     const userOf = (id: string) => db.users.find((u) => u.id === id) ?? { id, name: tr('알 수 없음'), email: '' }
@@ -428,7 +437,7 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
     }
 
     return {
-      mode: 'cloud', loading, db, refresh, messages, chatUnread, chatMentions, dmThreads: threads, dmUnread, dmMessages, rooms, roomMessages, me, myMember, team, myTeams, solo, online, isAdmin, isLeader, tableMembers, userOf, unreadCount,
+      mode: 'cloud', loading, db, refresh, messages, chatUnread, chatMentions, dmThreads: threads, dmUnread, dmMessages, rooms, roomMessages, me, myMember, team, myTeams, solo, online, typingIn: typing.typingIn, sendTyping: typing.send, isAdmin, isLeader, tableMembers, userOf, unreadCount,
       pages: [...(db.pages ?? [])].sort((a, b) => a.position - b.position),
 
       loginGoogle: () => {
@@ -1186,7 +1195,7 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
         run(() => supabase.from('notices').update({ read: true }).eq('user_id', me_id).eq('read', false))
       },
     }
-  }, [db, loading, refresh, online])
+  }, [db, loading, refresh, online, typing.typingIn, typing.send])
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>
 }

@@ -4,7 +4,7 @@
  * 권한 규칙(To-do 비공개, 공유 ON 일정만 노출 등)은 selectors 와 액션에서 흉내 내며,
  * 실제 서비스에서는 DB 의 RLS 가 강제한다.
  */
-import { createContext, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { chatCounts, chatScope, dmPeer, dmThreads, inviteNotice, leaveNotice, parseMentions, roomThreads, type RoomThread } from './chat'
 import type {
   Absence,
@@ -37,6 +37,7 @@ import type {
 import { MAX_TEAMS } from './types'
 import { addDays, isWeekend, mondayOf, noticeDate, toStr, todayStr, weekendVisible } from './date'
 import { t as tr } from './i18n'
+import { useTyping, type TypingSignal } from './typing'
 import { TERMS_VERSION } from './legal'
 import { changeOf } from './confirm'
 import { goesTo, respondDemo, syncMeeting } from './attend'
@@ -375,6 +376,9 @@ export interface Store {
   myTeams: MyTeam[]
   /** 지금 같은 팀 화면을 켜 둔 사람들 (사용자 id) */
   online: string[]
+  /** 이 대화(scope)에서 지금 입력 중인 사람들 · 입력 중 신호 보내기 (stop: 보냈거나 지웠을 때) */
+  typingIn: (scope: string) => string[]
+  sendTyping: (scope: string, stop?: boolean) => void
   /** 지금 혼자 쓰기 공간을 보고 있는지 */
   solo: boolean
   /** 혼자 쓰기 시작 (팀 없이 개인용으로) */
@@ -625,6 +629,18 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('storage', h)
   }, [])
 
+  // 체험 모드의 입력 중 표시: 같은 브라우저의 다른 탭과 신호를 주고받는다 (서버 없음)
+  const typingBus = useRef<BroadcastChannel | null>(null)
+  const typing = useTyping(db.currentUserId, useCallback((sig: TypingSignal) => { typingBus.current?.postMessage(sig) }, []))
+  const receiveTyping = typing.receive
+  useEffect(() => {
+    if (typeof BroadcastChannel === 'undefined') return
+    const bus = new BroadcastChannel('weekendar-typing')
+    bus.onmessage = (e) => receiveTyping(e.data as TypingSignal)
+    typingBus.current = bus
+    return () => { typingBus.current = null; bus.close() }
+  }, [receiveTyping])
+
   const store = useMemo<Store>(() => {
     const userOf = (id: string) =>
       db.users.find((u) => u.id === id) ?? { id, name: tr('알 수 없음'), email: '' }
@@ -688,6 +704,8 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       db: { ...db, requests: db.requests.filter((r) => db.members.some((m) => m.userId === r.leaderId && m.teamId === myMember?.teamId && m.role === 'leader')) },
       me, myMember, team, myTeams, solo, isAdmin, isLeader, tableMembers, userOf, unreadCount,
       // 체험 모드: 나와 팀장 한 명을 접속 중으로 보여 준다
+      typingIn: typing.typingIn,
+      sendTyping: typing.send,
       online: [db.currentUserId, db.members.find((m) => m.teamId === myMember?.teamId && m.role === 'leader' && m.userId !== db.currentUserId)?.userId].filter((x): x is string => !!x),
 
       login: (userId) => set((p) => ({ ...p, currentUserId: userId })),
@@ -1533,7 +1551,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         })
       },
     }
-  }, [db])
+  }, [db, typing.typingIn, typing.send])
 
   return <Ctx.Provider value={store}>{children}</Ctx.Provider>
 }

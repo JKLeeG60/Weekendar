@@ -352,7 +352,7 @@ function DmList({ onPick }: { onPick: (id: string) => void }) {
 
 /** 메시지 목록 + 입력창. peer 가 있으면 그 사람과의 1:1 대화 */
 function ChatBody({ peer, room }: { peer?: string; room?: string }) {
-  const { mode, messages: teamMessages, team, me, tableMembers, userOf, sendMessage, deleteMessage, markChatRead, db, getReadReceipts, dmMessages, markDmRead, reactions, react, rooms, roomMessages, markRoomRead, pins, pinMessage, unpin, scheduled, scheduleMessage } = useStore()
+  const { mode, messages: teamMessages, team, me, tableMembers, userOf, online, typingIn, sendTyping, sendMessage, deleteMessage, markChatRead, db, getReadReceipts, dmMessages, markDmRead, reactions, react, rooms, roomMessages, markRoomRead, pins, pinMessage, unpin, scheduled, scheduleMessage } = useStore()
   // 대화 종류: 그룹 대화방 / 1:1 / 팀 대화
   const roomInfo = room ? rooms.find((r) => r.id === room) : undefined
   const messages = room ? roomMessages(room) : peer ? dmMessages(peer) : teamMessages
@@ -367,6 +367,24 @@ function ChatBody({ peer, room }: { peer?: string; room?: string }) {
   }
   // 이 대화방의 공지 / 이 대화방으로 예약해 둔 메시지
   const scope = me ? chatScope(me.id, { toId: peer, roomId: room }) : 'team'
+  // 온라인 · 입력 중 (DB 없이 실시간 신호로만)
+  const typers = typingIn(scope)
+  const who = room ? (roomInfo?.memberIds ?? []) : peer ? [peer] : tableMembers.filter((x) => x.role !== 'pending').map((x) => x.userId)
+  const onNow = who.filter((id) => online.includes(id))
+  const statusLine = typers.length
+    ? (typers.length === 1 ? t('{a}님이 입력 중…', { a: userOf(typers[0]).name })
+      : typers.length === 2 ? t('{a}, {b}님이 입력 중…', { a: userOf(typers[0]).name, b: userOf(typers[1]).name })
+      : t('{a} 외 {n}명이 입력 중…', { a: userOf(typers[0]).name, n: typers.length - 1 }))
+    : peer && !room ? (onNow.length ? t('온라인') : '')
+    : who.length > 1 ? t('{n}명 중 {m}명 온라인', { n: who.length, m: onNow.length }) : ''
+  // 화면을 떠나면 "입력 중" 표시를 바로 지운다
+  useEffect(() => () => sendTyping(scope, true), [scope, sendTyping])
+  // ••• 말풍선이 생기면, 맨 아래를 보고 있던 경우에만 따라 내려간다
+  const typingOn = typers.length > 0
+  useEffect(() => {
+    const el = listRef.current
+    if (typingOn && el && el.scrollHeight - el.scrollTop - el.clientHeight < 120) el.scrollTop = el.scrollHeight
+  }, [typingOn])
   const pin = pins[scope]
   // 보낼 시각이 지난 예약은 서버가 보내는 중이라 숨긴다 (20초마다 다시 확인)
   const [nowTick, setNowTick] = useState(() => Date.now())
@@ -517,6 +535,7 @@ function ChatBody({ peer, room }: { peer?: string; room?: string }) {
   function send() {
     if (sendHeld.current) { sendHeld.current = false; return } // 꾹 누른 뒤 손을 뗀 것은 보내기가 아님
     if (!text.trim() && !ref) return
+    sendTyping(scope, true)
     sendMessage(text, ref ?? undefined, peer, room || replyTo ? { ...(replyTo ? { replyTo: replyTo.id } : {}), ...(room ? { roomId: room } : {}) } : undefined)
     setText('')
     setCaret(0)
@@ -628,6 +647,12 @@ function ChatBody({ peer, room }: { peer?: string; room?: string }) {
           onUnpin={() => { unpin(scope); showToast(t('공지를 내렸어요')) }}
         />
       )}
+      {statusLine && (
+        <div className={'chat-status' + (typers.length ? ' typing' : '')} aria-live="polite">
+          {typers.length ? <span className="typing-dots" aria-hidden><i /><i /><i /></span> : <span className="chat-online-dot" aria-hidden />}
+          <span>{statusLine}</span>
+        </div>
+      )}
       <div className="chat-list" ref={listRef}>
         {messages.length === 0 && (
           <p className="chat-empty">
@@ -686,6 +711,13 @@ function ChatBody({ peer, room }: { peer?: string; room?: string }) {
             </Fragment>
           )
         })}
+        {typers.length > 0 && (
+          // 입력 중인 사람의 ••• 말풍선
+          <div className="bub-row typing-row" aria-hidden>
+            <span className="bub-av"><Avatar uid={typers[0]} name={userOf(typers[0]).name} size={28} /></span>
+            <div className="bub typing-bub"><span className="typing-dots"><i /><i /><i /></span></div>
+          </div>
+        )}
         {ups.map((u) => (
           <div key={u.key} className="bub-row mine">
             <div className="bub-col">
@@ -844,7 +876,7 @@ function ChatBody({ peer, room }: { peer?: string; room?: string }) {
             value={text}
             maxLength={1000}
             placeholder={room ? t('메시지 입력') : peer ? t('{name}님에게 메시지', { name: userOf(peer).name }) : t('메시지 입력 (@로 호출)')}
-            onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart); setPickIdx(0) }}
+            onChange={(e) => { setText(e.target.value); setCaret(e.target.selectionStart); setPickIdx(0); sendTyping(scope, !e.target.value.trim()) }}
             onSelect={(e) => setCaret((e.target as HTMLTextAreaElement).selectionStart)}
             onKeyDown={onKey}
             onCompositionStart={() => { composing.current = true }}
