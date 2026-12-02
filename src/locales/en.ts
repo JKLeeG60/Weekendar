@@ -1302,4 +1302,8 @@ export const EN: Record<string, string | [string, string]> = {
   "{a}명 읽음 · {b}명 안 읽음": "{a} read · {b} unread",
   "안 읽음": "Unread",
   "누르면 읽은 사람, 길게 누르거나 오른쪽 클릭하면 메뉴": "Tap to see who read it, long-press or right-click for menu",
+  "공감": "Reactions",
+  "공감한 사람": "Reactions",
+  "내 공감 취소": "Remove my reaction",
+  "{emoji} 공감 {n}명": "{emoji} {n}",
 }

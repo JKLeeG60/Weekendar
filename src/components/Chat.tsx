@@ -13,7 +13,9 @@ import { STICKER_PACKS, stickerLabel, stickerUrl } from '../lib/stickers'
 import { downloadMd, markNew } from '../lib/memoShare'
 
 /** 자주 쓰는 반응 이모지 */
-const QUICK = ['👍', '❤️', '😂', '😮', '😢', '🙏']
+// 공감 고르기 (맨 앞 ☑️ 는 두 번 톡톡 눌러 바로 다는 기본 공감)
+const QUICK = ['☑️', '❤️', '👍', '😂', '😮', '😢']
+const QUICK_CHECK = '☑️'
 
 /** 답장·전달 미리보기용 한 줄 요약 */
 const snippet = (m: Message | undefined) =>
@@ -659,6 +661,7 @@ function ChatBody({ peer, room }: { peer?: string; room?: string }) {
                 onDelete={() => deleteMessage(m.id)}
                 onRef={(r) => setSelected(r.date)}
                 onMenu={(rect) => { setTray(null); setMenu({ m, rect }) }}
+                onDouble={() => pickReaction(m.id, QUICK_CHECK)}
                 onTap={m.authorId === me?.id ? () => setReadsOf((v) => (v === m.id ? null : m.id)) : undefined}
                 reads={readsOf === m.id ? (
                   <ReadReceipts
@@ -698,7 +701,9 @@ function ChatBody({ peer, room }: { peer?: string; room?: string }) {
           m={menu.m}
           rect={menu.rect}
           mine={menu.m.authorId === me?.id}
-          onEmoji={() => { setTray(menu.m.id); setMenu(null) }}
+          myEmoji={me ? reactions[menu.m.id]?.[me.id] : undefined}
+          onReact={(e) => pickReaction(menu.m.id, e)}
+          onMore={() => { setPicker(menu.m.id); setMenu(null) }}
           onReply={() => startReply(menu.m)}
           onForward={() => { setForward(menu.m); setMenu(null) }}
           onCopy={() => copy(menu.m)}
@@ -717,10 +722,11 @@ function ChatBody({ peer, room }: { peer?: string; room?: string }) {
         <ReactionWho
           rx={reactions[whoRx.id] ?? {}}
           emoji={whoRx.emoji}
-          rect={whoRx.rect}
+          mobile={isMobile}
           meId={me?.id}
           nameOf={(id) => userOf(id).name}
-          onToggle={() => { pickReaction(whoRx.id, whoRx.emoji); setWhoRx(null) }}
+          subOf={(id) => { const x = tableMembers.find((y) => y.userId === id); return x?.role === 'leader' ? t('팀장') : x?.title ?? '' }}
+          onCancelMine={() => { const mineNow = me ? reactions[whoRx.id]?.[me.id] : undefined; if (mineNow) pickReaction(whoRx.id, mineNow); setWhoRx(null) }}
           onClose={() => setWhoRx(null)}
         />
       )}
@@ -907,6 +913,8 @@ function Bubble(props: {
   onMenu: (rect: DOMRect) => void
   /** 한 번 누르기 (내 말풍선만: 읽은 사람 펼치기·접기) */
   onTap?: () => void
+  /** 두 번 톡톡 (PC 더블클릭): 기본 공감 ☑️ 달기·취소 */
+  onDouble: () => void
   /** 말풍선 아래에 펼쳐 둔 읽은 사람 목록 */
   reads?: React.ReactNode
   /** 보낸 사람 이름·사진을 누르면 (누른 위치) */
@@ -928,6 +936,10 @@ function Bubble(props: {
   }
   // 꾹 눌러 메뉴를 연 직후 손을 떼며 생기는 클릭은 '한 번 누르기'로 치지 않는다
   const held = useRef(false)
+  // 두 번 누르기 구별: 첫 번째 누른 시각 · 한 번 누르기를 잠깐 미뤄 두는 타이머
+  const lastTap = useRef(0)
+  const tapTimer = useRef<number | null>(null)
+  useEffect(() => () => { if (tapTimer.current) window.clearTimeout(tapTimer.current) }, [])
   const open = () => {
     cancel()
     held.current = true
@@ -958,7 +970,20 @@ function Bubble(props: {
           if (held.current) { held.current = false; return }
           // 파일·인용·일정 카드 같은 안쪽 버튼·링크는 그대로 둔다
           if ((e.target as HTMLElement).closest('button, a')) return
-          props.onTap?.()
+          const now = Date.now()
+          if (now - lastTap.current < 300) {
+            // 두 번째 누름: 미뤄 둔 한 번 누르기를 취소하고 공감
+            lastTap.current = 0
+            if (tapTimer.current) { window.clearTimeout(tapTimer.current); tapTimer.current = null }
+            props.onDouble()
+            return
+          }
+          lastTap.current = now
+          // 내 말풍선은 두 번 누르기인지 잠깐 기다렸다가 읽은 사람을 펼친다
+          if (props.onTap) {
+            const tap = props.onTap
+            tapTimer.current = window.setTimeout(() => { tapTimer.current = null; tap() }, 260)
+          }
         },
       }
     : {}
@@ -1030,7 +1055,7 @@ function Bubble(props: {
                 key={g.emoji}
                 className={'rx-chip' + (g.emoji === myEmoji ? ' me' : '')}
                 onClick={(e) => props.onChip(g.emoji, e.currentTarget.getBoundingClientRect())}
-                aria-label={t('{emoji} 반응 {n}명', { emoji: g.emoji, n: g.ids.length })}
+                aria-label={t('{emoji} 공감 {n}명', { emoji: g.emoji, n: g.ids.length })}
               >
                 <span className="rx-e">{g.emoji}</span>{g.ids.length}
               </button>
@@ -1050,28 +1075,15 @@ function Bubble(props: {
   )
 }
 
-/** 화면 위치 맞추기: 누른 곳 근처, 화면 밖으로 나가지 않게 */
-function usePlace(at: { x: number; y: number }, dep?: unknown) {
-  const ref = useRef<HTMLDivElement>(null)
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const w = el.offsetWidth, h = el.offsetHeight, pad = 10
-    const left = Math.min(Math.max(pad, at.x), window.innerWidth - w - pad)
-    let top = at.y
-    if (top + h > window.innerHeight - pad) top = Math.max(pad, at.y - h - 8)
-    setPos({ left, top })
-  }, [at.x, at.y, dep])
-  return { ref, style: pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden' as const } }
-}
-
 /** 메시지 메뉴: 꾹 누르거나 오른쪽 클릭한 말풍선 바로 아래에 작은 아이콘 줄 */
 function MsgMenu(props: {
   m: Message
   rect: DOMRect
   mine: boolean
-  onEmoji: () => void
+  /** 내가 단 공감 · 공감 달기 · 다른 이모지 고르기 */
+  myEmoji?: string
+  onReact: (e: string) => void
+  onMore: () => void
   onReply: () => void
   onForward: () => void
   onCopy: () => void
@@ -1085,16 +1097,21 @@ function MsgMenu(props: {
   const [sure, setSure] = useState(false)
   useEsc(onClose)
   const ref = useRef<HTMLDivElement>(null)
-  const [pos, setPos] = useState<{ left: number; top: number } | null>(null)
-  // 내 말풍선은 오른쪽 끝, 받은 말풍선은 왼쪽 끝에 맞춘다. 아래에 자리가 없으면 말풍선 위로
+  const barRef = useRef<HTMLDivElement>(null)
+  const [pos, setPos] = useState<{ left: number; top: number; bl: number; bt: number } | null>(null)
+  // 아이콘 줄은 말풍선 아래, 공감 고르기는 말풍선 위 (내 말풍선은 오른쪽 끝, 받은 말풍선은 왼쪽 끝에 맞춘다)
+  // 자리가 없으면 아이콘 줄은 위로, 공감 고르기는 아래로 옮긴다
   useLayoutEffect(() => {
-    const el = ref.current
-    if (!el) return
-    const w = el.offsetWidth, h = el.offsetHeight, pad = 8
-    const left = Math.min(Math.max(pad, mine ? rect.right - w : rect.left), window.innerWidth - w - pad)
+    const el = ref.current, bar = barRef.current
+    if (!el || !bar) return
+    const pad = 8
+    const side = (w: number) => Math.min(Math.max(pad, mine ? rect.right - w : rect.left), window.innerWidth - w - pad)
+    const w = el.offsetWidth, h = el.offsetHeight, bw = bar.offsetWidth, bh = bar.offsetHeight
     let top = rect.bottom + 6
-    if (top + h > window.innerHeight - pad) top = Math.max(pad, rect.top - h - 6)
-    setPos({ left, top })
+    let bt = rect.top - bh - 6
+    if (bt < pad) bt = Math.min(rect.bottom + 6, window.innerHeight - bh - pad)
+    if (top + h > window.innerHeight - pad || bt === rect.bottom + 6) top = bt === rect.bottom + 6 ? bt + bh + 6 : Math.max(pad, rect.top - h - 6)
+    setPos({ left: side(w), top, bl: side(bw), bt })
   }, [rect, mine, sure])
   // 길게 눌러 연 뒤 손가락을 떼는 순간, 그 자리 아이콘이 눌리지 않게:
   // 메뉴 안에서 새로 누른 경우(또는 키보드)만 누른 것으로 친다
@@ -1111,12 +1128,17 @@ function MsgMenu(props: {
   return createPortal(
     <>
       <div className="mm-scrim" onPointerDown={onClose} onContextMenu={(e) => { e.preventDefault(); onClose() }} />
+      <div ref={barRef} className="mm-react" role="menu" aria-label={t('공감')} style={pos ? { left: pos.bl, top: pos.bt } : { visibility: 'hidden' }} {...guard}>
+        {QUICK.map((e) => (
+          <button key={e} className={e === props.myEmoji ? 'me' : ''} onClick={() => props.onReact(e)} aria-label={e}>{e}</button>
+        ))}
+        <button className="rx-more" onClick={props.onMore} aria-label={t('다른 이모지 고르기')}>＋</button>
+      </div>
       <div ref={ref} className="mm-icons" role="menu" aria-label={t('메시지 메뉴')} style={pos ? { left: pos.left, top: pos.top } : { visibility: 'hidden' }} {...guard}>
         {btn('reply', t('답장'), props.onReply)}
         {!m.file && btn('forward', t('전달'), props.onForward)}
         {m.body && !m.file && btn('copy', t('복사'), props.onCopy)}
         {props.onPin && m.body && !m.file && btn('megaphone', props.pinned ? t('공지 내리기') : t('공지로 등록'), props.onPin, props.pinned ? 'on' : '')}
-        {btn('smile', t('이모지 반응'), props.onEmoji)}
         {mine && <span className="mm-icons-sep" />}
         {mine && (sure
           ? <button className="red sure" onClick={props.onDelete}>{t('삭제할까요?')}</button>
@@ -1210,31 +1232,52 @@ function EmojiPicker({ mobile, onPick, onClose }: { mobile: boolean; onPick: (e:
 /** 반응 칩을 누르면: 누가 어떤 이모지를 달았는지 + 나도 달기/취소 */
 function ReactionWho(props: {
   rx: Record<string, string>
+  /** 처음 열 탭 (누른 공감) */
   emoji: string
-  rect: DOMRect
+  mobile: boolean
   meId?: string
   nameOf: (id: string) => string
-  onToggle: () => void
+  /** 이름 옆 작은 글씨 (직급) */
+  subOf: (id: string) => string
+  onCancelMine: () => void
   onClose: () => void
 }) {
-  const { rx, emoji, rect, meId, nameOf, onToggle, onClose } = props
+  const { rx, meId, nameOf, subOf, onCancelMine, onClose, mobile } = props
   useEsc(onClose)
-  const place = usePlace({ x: rect.left, y: rect.bottom + 6 })
   const groups = new Map<string, string[]>()
   for (const [uid, e] of Object.entries(rx)) groups.set(e, [...(groups.get(e) ?? []), uid])
-  const ordered = [...groups.entries()].sort((a, b) => (a[0] === emoji ? -1 : b[0] === emoji ? 1 : 0))
-  const mineIs = meId ? rx[meId] === emoji : false
+  const all = Object.keys(rx)
+  const [tab, setTab] = useState<string>(groups.has(props.emoji) ? props.emoji : 'all')
+  const list = tab === 'all' ? all : groups.get(tab) ?? []
+  // 나를 맨 위로
+  const people = [...list].sort((a, b) => (a === meId ? -1 : b === meId ? 1 : 0))
   return createPortal(
     <>
-      <div className="mm-scrim" onPointerDown={onClose} />
-      <div ref={place.ref} className="rx-who" role="dialog" aria-label={t('반응한 사람')} style={place.style}>
-        {ordered.map(([e, ids]) => (
-          <div key={e} className="rx-who-row">
-            <span className="rx-e">{e}</span>
-            <span>{ids.map((id) => (id === meId ? t('나') : nameOf(id))).join(', ')}</span>
-          </div>
-        ))}
-        <button className="rx-who-btn" onClick={onToggle}>{mineIs ? t('내 반응 취소') : t('나도 {emoji} 달기', { emoji })}</button>
+      <div className="mm-scrim dim" onPointerDown={onClose} />
+      <div className={'rx-who' + (mobile ? ' sheet' : '')} role="dialog" aria-label={t('공감한 사람')}>
+        {mobile && <div className="rx-grab" />}
+        <div className="rx-who-h">
+          <b>{t('공감한 사람')} {all.length}</b>
+          {!mobile && <button className="icon-btn" onClick={onClose} aria-label={t('닫기')}><Icon name="x" size={16} /></button>}
+        </div>
+        <div className="rx-tabs" role="tablist">
+          <button role="tab" aria-selected={tab === 'all'} className={tab === 'all' ? 'on' : ''} onClick={() => setTab('all')}>{t('전체')} {all.length}</button>
+          {[...groups.entries()].map(([e, ids]) => (
+            <button key={e} role="tab" aria-selected={tab === e} className={tab === e ? 'on' : ''} onClick={() => setTab(e)}>
+              <span className="rx-e">{e}</span>{ids.length}
+            </button>
+          ))}
+        </div>
+        <div className="rx-list">
+          {people.map((id) => (
+            <div key={id} className="rx-who-row">
+              <Avatar uid={id} name={nameOf(id)} size={32} />
+              <span className="rx-who-name">{nameOf(id)}<small>{id === meId ? t('나') : subOf(id)}</small></span>
+              <span className="rx-e">{rx[id]}</span>
+            </div>
+          ))}
+        </div>
+        {meId && rx[meId] && <button className="rx-who-btn" onClick={onCancelMine}>{t('내 공감 취소')}</button>}
       </div>
     </>,
     document.body,
