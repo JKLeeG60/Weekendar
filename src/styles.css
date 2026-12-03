@@ -2885,12 +2885,12 @@ body:has(.memo-sheet.open.side) .panel-handle { opacity: 0; pointer-events: none
 
 /* 휴대폰 부재자: 아래 메뉴바 바로 위에 따로 떠 있는 한 줄 */
 .m-absent.dock { position: fixed; left: 1rem; right: 1rem; bottom: calc(0.75rem + 3.6rem + 0.6rem + env(safe-area-inset-bottom, 0px)); z-index: 29;
-  display: flex; align-items: center; gap: 0.5rem; padding: 0.22rem 0.35rem 0.22rem 0.8rem; border-radius: 99px;
+  display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.45rem 0.5rem 0.85rem; border-radius: 99px;
   background: var(--surface); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1), 0 0 0 0.5px var(--line); }
-.m-absent.dock h3 { font-size: 0.74rem; flex: none; }
+.m-absent.dock h3 { font-size: 0.78rem; flex: none; }
 .m-absent.dock .m-pills { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
 .m-absent.dock .m-pills::-webkit-scrollbar { display: none; }
-.m-absent.dock .m-pills > * { flex: none; font-size: 0.72rem; padding-top: 0.12rem; padding-bottom: 0.12rem; }
+.m-absent.dock .m-pills > * { flex: none; font-size: 0.75rem; padding-top: 0.14rem; padding-bottom: 0.14rem; }
 /* 부재자 줄이 있으면 마지막 카드가 가리지 않게 아래 여백을 더 두고, 알림 팝업도 그 위로 */
-.m-scroll:has(> .m-absent.dock) { padding-bottom: calc(6.2rem + 2.4rem + env(safe-area-inset-bottom, 0px)); }
-body:has(.m-absent.dock) [data-mobile='true'] .ntoast-stack, [data-mobile='true']:has(.m-absent.dock) .ntoast-stack { bottom: calc(6.2rem + 2.4rem + env(safe-area-inset-bottom, 0px)); }
+.m-scroll:has(> .m-absent.dock) { padding-bottom: calc(6.2rem + 3rem + env(safe-area-inset-bottom, 0px)); }
+body:has(.m-absent.dock) [data-mobile='true'] .ntoast-stack, [data-mobile='true']:has(.m-absent.dock) .ntoast-stack { bottom: calc(6.2rem + 3rem + env(safe-area-inset-bottom, 0px)); }
