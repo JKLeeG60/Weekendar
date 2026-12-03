@@ -2898,3 +2898,4 @@ body:has(.memo-sheet.open.side) .panel-handle { opacity: 0; pointer-events: none
 .m-card header .m-off { min-width: 0; }
 .m-card header .m-add { margin-left: auto; }
 .m-who strong .m-title { font-size: 0.78rem; font-weight: 500; color: var(--muted); }
+.m-who strong .m-title { margin-left: 0.85rem; } /* '팀장' 알약 안 글자와 같은 세로줄에서 시작 */
