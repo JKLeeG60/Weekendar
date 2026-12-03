@@ -30,7 +30,10 @@ function showBar() {
   btn.textContent = t('새로고침')
   btn.onclick = () => location.reload()
   bar.append(msg, btn)
+  // 입력 창(모달)은 화면 맨 위층에 떠서 그 아래로 가려진다 → 팝오버로 띄워 창보다 위에 보이게
+  bar.setAttribute('popover', 'manual')
   document.body.append(bar)
+  try { bar.showPopover() } catch { bar.removeAttribute('popover') } // 팝오버를 모르는 옛 브라우저는 그냥 표시
 }
 
 export function watchUpdates() {

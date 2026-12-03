@@ -2921,4 +2921,5 @@ button.pick { font: inherit; }
 
 /* 새 버전 알림 (입력 중일 때만 뜬다) */
 .update-bar { position: fixed; top: calc(env(safe-area-inset-top) + 0.6rem); left: 50%; transform: translateX(-50%); z-index: 200; display: flex; align-items: center; gap: 0.7rem; padding: 0.5rem 0.5rem 0.5rem 1rem; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow); border: 1px solid var(--line-soft); font-size: 0.88rem; white-space: nowrap; animation: rrin 0.2s ease; }
+.update-bar[popover] { right: auto; bottom: auto; margin: 0; color: var(--text); }
 .update-bar button { padding: 0.35rem 0.8rem; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 600; font-size: 0.84rem; }
