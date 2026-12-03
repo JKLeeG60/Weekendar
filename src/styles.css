@@ -2883,14 +2883,18 @@ body:has(.memo-sheet.open.side) .panel-handle { opacity: 0; pointer-events: none
 .team-table td.cell.off-am, .team-table td.cell.off-pm { background-image: linear-gradient(rgba(120, 120, 128, 0.17), rgba(120, 120, 128, 0.17)); }
 .m-card.off-leave { background-image: linear-gradient(rgba(120, 120, 128, 0.17), rgba(120, 120, 128, 0.17)); }
 
-/* 휴대폰 부재자: 아래 메뉴바 바로 위에 따로 떠 있는 한 줄 */
-.m-absent.dock { position: fixed; left: 1rem; right: 1rem; bottom: calc(0.75rem + 3.6rem + 0.6rem + env(safe-area-inset-bottom, 0px)); z-index: 29;
-  display: flex; align-items: center; gap: 0.5rem; padding: 0.5rem 0.45rem 0.5rem 0.85rem; border-radius: 99px;
-  background: var(--surface); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1), 0 0 0 0.5px var(--line); }
-.m-absent.dock h3 { font-size: 0.78rem; flex: none; }
-.m-absent.dock .m-pills { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
-.m-absent.dock .m-pills::-webkit-scrollbar { display: none; }
-.m-absent.dock .m-pills > * { flex: none; font-size: 0.75rem; padding-top: 0.14rem; padding-bottom: 0.14rem; }
-/* 부재자 줄이 있으면 마지막 카드가 가리지 않게 아래 여백을 더 두고, 알림 팝업도 그 위로 */
-.m-scroll:has(> .m-absent.dock) { padding-bottom: calc(6.2rem + 3rem + env(safe-area-inset-bottom, 0px)); }
-body:has(.m-absent.dock) [data-mobile='true'] .ntoast-stack, [data-mobile='true']:has(.m-absent.dock) .ntoast-stack { bottom: calc(6.2rem + 3rem + env(safe-area-inset-bottom, 0px)); }
+/* 휴대폰 부재자: 날짜 아래 얇은 한 줄 (높이 약 33px, 사람이 많으면 옆으로 밀기) */
+.m-absent.slim { padding: 0.5rem 0.45rem 0.5rem 0.95rem; gap: 0.5rem; }
+.m-absent.slim h3 { font-size: 0.78rem; flex: none; }
+.m-absent.slim .m-pills { flex: 1; min-width: 0; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+.m-absent.slim .m-pills::-webkit-scrollbar { display: none; }
+.m-absent.slim .m-pills > * { flex: none; font-size: 0.75rem; padding-top: 0.14rem; padding-bottom: 0.14rem; }
+/* 휴가인 날 카드: 일정 칸이 없으니 머리줄만 */
+.m-card.off-leave > header:only-child { margin-bottom: 0; }
+/* 이름·직급 알약은 한 줄로 (좁으면 오른쪽 휴가·출장 표시가 줄어든다) */
+.m-card header .m-who-btn { min-width: max-content; flex: 0 1 auto; }
+.m-card header .m-who strong { white-space: nowrap; }
+.m-card header .m-who strong > * { flex: none; }
+.m-card header .m-off { min-width: 0; }
+.m-card header .m-add { margin-left: auto; }
+.m-who strong .m-title { font-size: 0.78rem; font-weight: 500; color: var(--muted); }

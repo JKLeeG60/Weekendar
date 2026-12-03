@@ -268,8 +268,8 @@ function MobileTeam() {
         <>
           <div className="m-scroll">
             {holidayName(day) && <div className="m-holiday">{holidayLabel(day)} · {t('휴일')}</div>}
-            {/* 부재자: 아래 메뉴바 바로 위에 한 줄로 고정 (없는 날은 숨김) */}
-            {!solo && absent.length + waits.length > 0 && <section className="m-absent dock">
+            {/* 부재자: 날짜 바로 아래 얇은 한 줄 (없는 날은 숨김) */}
+            {!solo && absent.length + waits.length > 0 && <section className="m-absent slim">
               <h3>{t('부재자')}</h3>
               <div className="m-pills">
                 {absent.map(({ m, o }) => (
@@ -293,8 +293,10 @@ function MobileTeam() {
               const dim = (o: Occurrence) => !OFF_CATS.includes(o.category) && offHides(off, o)
               const reqs = myPending.filter((r) => r.type === 'add' && r.leaderId === m.userId && (r.payload.endDate && r.payload.endDate > r.payload.date ? r.payload.date <= day && day <= r.payload.endDate : r.payload.date === day))
               type Entry = { start: string; ev?: Occurrence; req?: ChangeRequest }
+              // 휴가·반차 날은 휴가 일정 칸을 따로 보여 주지 않는다 (오른쪽 끝 휴가 표시 하나로)
+              const shown = off?.leave || off?.half ? evs.filter((ev) => ev.category !== 'leave' && ev.category !== 'halfday') : evs
               const entries: Entry[] = [
-                ...evs.map((ev) => ({ start: ev.start, ev })),
+                ...shown.map((ev) => ({ start: ev.start, ev })),
                 ...reqs.map((req) => ({ start: req.payload.start, req })),
               ].sort((x, y) => x.start.localeCompare(y.start))
               return (
@@ -316,10 +318,10 @@ function MobileTeam() {
                       <div className="m-who">
                         <strong>
                           {u.name}
-                          {m.role === 'leader' && <span className="badge">{t('팀장')}</span>}
+                          {/* 직급: 팀장과 같은 자리 (이름 오른쪽), 배경 없이 글자만 */}
+                          {m.role === 'leader' ? <span className="badge">{t('팀장')}</span> : !solo && m.title ? <span className="m-title">{m.title}</span> : null}
                           {mine && !solo && <span className="me-badge">{t('나')}</span>}
                         </strong>
-                        {m.role !== 'leader' && !solo && <small>{m.title || t('직급 미지정')}</small>}
                       </div>
                     </button>
                     {(off || wait.length > 0) && (
@@ -337,7 +339,7 @@ function MobileTeam() {
                     )}
                   </header>
                   {entries.length === 0 ? (
-                    <p className="m-none">{t('일정 없음')}</p>
+                    off?.leave ? null : <p className="m-none">{t('일정 없음')}</p>
                   ) : (
                     <ul>
                       {entries.map((en) =>
