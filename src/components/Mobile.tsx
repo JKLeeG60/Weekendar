@@ -318,8 +318,8 @@ function MobileTeam() {
                       <div className="m-who">
                         <strong>
                           {u.name}
-                          {/* 직급: 팀장과 같은 자리 (이름 오른쪽), 배경 없이 글자만 */}
-                          {m.role === 'leader' ? <span className="badge">{t('팀장')}</span> : !solo && m.title ? <span className="m-title">{m.title}</span> : null}
+                          {/* 직급: 이름 오른쪽에 글자만 (팀장은 파란 글자) */}
+                          {m.role === 'leader' ? <span className="m-title lead">{t('팀장')}</span> : !solo && m.title ? <span className="m-title">{m.title}</span> : null}
                           {mine && !solo && <span className="me-badge">{t('나')}</span>}
                         </strong>
                       </div>
