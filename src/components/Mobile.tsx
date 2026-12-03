@@ -268,10 +268,10 @@ function MobileTeam() {
         <>
           <div className="m-scroll">
             {holidayName(day) && <div className="m-holiday">{holidayLabel(day)} · {t('휴일')}</div>}
-            {!solo && <section className="m-absent">
+            {/* 부재자: 아래 메뉴바 바로 위에 한 줄로 고정 (없는 날은 숨김) */}
+            {!solo && absent.length + waits.length > 0 && <section className="m-absent dock">
               <h3>{t('부재자')}</h3>
               <div className="m-pills">
-                {absent.length === 0 && waits.length === 0 && <span className="none">{t('없음')}</span>}
                 {absent.map(({ m, o }) => (
                   <AbsencePill key={m.userId} name={userOf(m.userId).name} o={o} />
                 ))}
