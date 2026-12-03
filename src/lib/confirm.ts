@@ -36,7 +36,7 @@ export function needsMyConfirm(db: DB, e: EventItem, me: string | undefined, day
 /* ───── 체험 모드: 서버(migration_023)가 하는 일을 똑같이 계산 ───── */
 const md = noticeDate
 const when = (e: EventItem) =>
-  e.endDate && e.endDate > e.date ? `${md(e.date)}~${md(e.endDate)}` : `${md(e.date)} ${e.start}–${e.end}`
+  e.endDate && e.endDate >= e.date ? (e.endDate > e.date ? `${md(e.date)}~${md(e.endDate)}` : `${md(e.date)} 종일`) : `${md(e.date)} ${e.start}–${e.end}`
 
 /** 팀장이 공유 일정을 고쳤을 때 "변경"으로 볼 내용. 바뀐 게 없으면 null */
 export function changeOf(old: EventItem, next: EventItem): { changeText: string; noticeText: (leaderName: string) => string } | null {
@@ -45,7 +45,7 @@ export function changeOf(old: EventItem, next: EventItem): { changeText: string;
     && old.start === next.start && old.end === next.end && old.place === next.place
   if (same) return null
   let from = when(old), to = when(next)
-  const oneDay = (e: EventItem) => !e.endDate || e.endDate <= e.date
+  const oneDay = (e: EventItem) => !e.endDate // 시간 일정 (종일은 날짜로 비교)
   if (old.date === next.date && oneDay(old) && oneDay(next)) {
     from = `${old.start}–${old.end}`
     to = `${next.start}–${next.end}`

@@ -291,7 +291,7 @@ function MobileTeam() {
               const off = solo ? null : dayOff(shared, m.userId, day)
               const wait = solo ? [] : waitingOn(absences, m.userId, day)
               const dim = (o: Occurrence) => !OFF_CATS.includes(o.category) && offHides(off, o)
-              const reqs = myPending.filter((r) => r.type === 'add' && r.leaderId === m.userId && (r.payload.endDate && r.payload.endDate > r.payload.date ? r.payload.date <= day && day <= r.payload.endDate : r.payload.date === day))
+              const reqs = myPending.filter((r) => r.type === 'add' && r.leaderId === m.userId && (r.payload.endDate && r.payload.endDate >= r.payload.date ? r.payload.date <= day && day <= r.payload.endDate : r.payload.date === day))
               type Entry = { start: string; ev?: Occurrence; req?: ChangeRequest }
               // 휴가·반차 날은 휴가 일정 칸을 따로 보여 주지 않는다 (오른쪽 끝 휴가 표시 하나로)
               const shown = off?.leave || off?.half ? evs.filter((ev) => ev.category !== 'leave' && ev.category !== 'halfday') : evs
@@ -345,7 +345,7 @@ function MobileTeam() {
                       {entries.map((en) =>
                         en.req ? (
                           <ReqGhost as="li" key={en.req.id} r={en.req} className="m-item ghost">
-                            {en.req.payload.endDate && en.req.payload.endDate > en.req.payload.date
+                            {en.req.payload.endDate && en.req.payload.endDate >= en.req.payload.date
                               ? <span className="m-time allday-time">{t('종일')}</span>
                               : <span className="m-time">{en.req.payload.start}<small>{en.req.payload.end}</small></span>}
                             <span className="m-main">
@@ -367,7 +367,7 @@ function MobileTeam() {
                                 : <span className="m-time">{en.ev!.start}<small>{en.ev!.end}</small></span>}
                               <span className="m-main">
                                 <b>{en.ev!.title}</b>
-                                {isMultiDay(en.ev!)
+                                {isMultiDay(en.ev!) && en.ev!.endDate! > en.ev!.date
                                   ? <small>{spanLabel(en.ev!)}{en.ev!.place ? ` · ${en.ev!.place}` : ''}</small>
                                   : en.ev!.place && <small>{en.ev!.place}</small>}
                               </span>

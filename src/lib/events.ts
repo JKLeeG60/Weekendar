@@ -3,7 +3,8 @@ import { dow, dowLabel, holidayName, parse } from './date'
 import { getLang } from './i18n'
 
 /** 여러 날(종일) 일정인가 */
-export const isMultiDay = (e: Pick<EventItem, 'date' | 'endDate'>) => !!e.endDate && e.endDate > e.date
+/** 하루 종일 일정 (종료 날짜가 있으면 종일: 같은 날이면 그날 하루, 이후면 여러 날) */
+export const isMultiDay = (e: Pick<EventItem, 'date' | 'endDate'>) => !!e.endDate && e.endDate >= e.date
 
 function occursOn(e: EventItem, date: string): boolean {
   if (date < e.date) return false
@@ -37,5 +38,5 @@ export function spanLabel(e: Pick<EventItem, 'date' | 'endDate'>) {
   const f = (d: string) => getLang() === 'en'
     ? `${dowLabel(d)} ${Number(d.slice(5, 7))}/${Number(d.slice(8, 10))}`
     : `${Number(d.slice(5, 7))}. ${Number(d.slice(8, 10))}.(${'일월화수목금토'[dow(d)]})`
-  return isMultiDay(e) ? `${f(e.date)}${getLang() === 'en' ? '–' : ' – '}${f(e.endDate!)}` : f(e.date)
+  return isMultiDay(e) && e.endDate! > e.date ? `${f(e.date)}${getLang() === 'en' ? '–' : ' – '}${f(e.endDate!)}` : f(e.date)
 }

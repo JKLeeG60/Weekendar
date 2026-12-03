@@ -316,7 +316,7 @@ function seed(): DB {
   ]
   const roomOf = new Map(meetingRooms.map((r) => [r.name, r.id]))
   const teamUsers = new Set(members.filter((m) => m.teamId === teamId).map((m) => m.userId))
-  const linked = events.map((e) => (roomOf.has(e.place) && teamUsers.has(e.ownerId) && !(e.endDate && e.endDate > e.date) ? { ...e, roomId: roomOf.get(e.place) } : e))
+  const linked = events.map((e) => (roomOf.has(e.place) && teamUsers.has(e.ownerId) && !(e.endDate && e.endDate >= e.date) ? { ...e, roomId: roomOf.get(e.place) } : e))
   return { users, teams, members, events: linked, requests, todos, notices, messages, chatReads, messageReads: {}, reactions, rooms, absences, meetingRooms, memoShares, currentUserId: null }
 }
 
@@ -437,6 +437,8 @@ export interface Store {
   moveTodo: (id: string, date: string) => void
   /** 업무 배정 (팀장·관리자): 담당자마다 할 일 하나씩. 실패하면 오류 글 */
   assignTask: (a: { text: string; userIds: string[]; dueDate?: string; dueTime?: string; note?: string }) => Promise<string | void>
+  /** 배정한 업무의 완료를 확인하고 내 목록에서 치우기 (배정한 사람만) */
+  ackAssigned: (id: string) => void
   /** 휴가·출장 신청 (지금 팀) */
   absences: Absence[]
   /** 휴가·출장 신청. 실패하면 오류 글 */
@@ -1043,7 +1045,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           if (accept) {
             if (r.type === 'add') {
               const { attendees: people, ...rest } = r.payload
-              const multi = !!rest.endDate && rest.endDate > rest.date
+              const multi = !!rest.endDate && rest.endDate >= rest.date
               // 참석자: 팀장과 같은 팀의 활동 중인 사람만 (팀장 본인·여러 날 일정은 제외)
               const ok = new Set(p.members.filter((m) => m.teamId === p.members.find((x) => x.userId === r.leaderId)?.teamId && m.role !== 'pending').map((m) => m.userId))
               const att = multi ? undefined : cleanAttendees((people ?? []).filter((u) => ok.has(u)).map((u) => ({ userId: u, status: 'pending' as const })), r.leaderId, [])
@@ -1099,7 +1101,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           const x = p.todos.find((t) => t.id === id)
           if (!x) return p
           const done = !x.done
-          const next = { ...p, todos: p.todos.map((t) => (t.id === id || (done && t.parentId === id) ? { ...t, done } : t)) }
+          const next = { ...p, todos: p.todos.map((t) => (t.id === id || (done && t.parentId === id) ? { ...t, done, ...(done ? {} : { assignerAck: false }) } : t)) }
           // 배정받은 업무를 끝내면 배정한 사람에게 알림
           if (done && x.assignedBy && x.assignedBy !== x.ownerId) {
             const name = p.users.find((u) => u.id === x.ownerId)?.name ?? ''
@@ -1194,6 +1196,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }
         })
       },
+      ackAssigned: (id) => set((p) => ({ ...p, todos: p.todos.map((t) => (t.id === id && t.assignedBy === p.currentUserId && t.done ? { ...t, assignerAck: true } : t)) })),
       editAssigned: (id, patch) => set((p) => {
         const x = p.todos.find((t) => t.id === id)
         if (!x || x.assignedBy !== p.currentUserId) return p

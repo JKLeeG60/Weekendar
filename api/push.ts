@@ -293,7 +293,7 @@ async function briefOf(u: { id: string; todo_carry?: boolean; current_team_id?: 
   // 수락한 회의 초대
   const att: any[] = (await db(`event_attendees?user_id=eq.${u.id}&status=eq.accepted&select=event_id`).catch(() => [])) || []
   const inv: any[] = att.length ? (await db(`events?id=in.(${att.map((a) => a.event_id).join(',')})&${evFilter}`)) || [] : []
-  const occurs = (e: any) => (e.end_date && e.end_date > e.date ? e.date <= today && today <= e.end_date : occursOn(e, today))
+  const occurs = (e: any) => (e.end_date && e.end_date >= e.date ? e.date <= today && today <= e.end_date : occursOn(e, today))
   const evs = [...own, ...inv].filter(occurs).sort((a, b) => String(a.start_time).localeCompare(String(b.start_time)))
   // 하루 종일 휴가인 날은 보내지 않는다
   if (evs.some((e) => e.category === 'leave')) return null
@@ -311,7 +311,7 @@ async function briefOf(u: { id: string; todo_carry?: boolean; current_team_id?: 
   }
   const [y, mo, d] = today.split('-').map(Number)
   const w = dowOf(today)
-  const allDay = (e: any) => e.end_date && e.end_date > e.date
+  const allDay = (e: any) => e.end_date && e.end_date >= e.date
   return (lang) => {
     const en = lang === 'en'
     const lines: string[] = []

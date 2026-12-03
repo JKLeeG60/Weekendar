@@ -60,7 +60,7 @@ export function DayAgenda() {
             <div className="allday-list">
               {allDay.map((o) => (
                 <button key={o.id} className="allday-item" data-cat={o.category} data-base={o.baseId} onClick={() => openModal({ type: 'detail', occ: o })}>
-                  <b>{o.title}</b><small>{spanLabel(o)}</small>
+                  <b>{o.title}</b>{o.endDate! > o.date && <small>{spanLabel(o)}</small>}
                 </button>
               ))}
             </div>
@@ -133,7 +133,7 @@ function dueText(a: Todo, st: ReturnType<typeof dueState>) {
 }
 
 export function Todos() {
-  const { db, me, addTodo, toggleTodo, setStars, arrangeTodos, moveTodo, userOf, tableMembers } = useStore()
+  const { db, me, addTodo, toggleTodo, setStars, arrangeTodos, moveTodo, userOf, tableMembers, ackAssigned } = useStore()
   const { selected, openModal, isMobile, showToast } = useUI()
   const act = useEventActions()
   const [text, setText] = useState('')
@@ -162,7 +162,7 @@ export function Todos() {
     .filter((t) => t.ownerId === me?.id && t.assignedBy && t.assignedBy !== me?.id && (!t.done || t.date === selected))
     .sort(dueOrder)
   const given = db.todos
-    .filter((t) => t.assignedBy === me?.id && t.ownerId !== me?.id && (!t.done || t.date >= addDays(today, -7)))
+    .filter((t) => t.assignedBy === me?.id && t.ownerId !== me?.id && (!t.done || (!t.assignerAck && t.date >= addDays(today, -7))))
     .sort(dueOrder)
   const shown = new Set(list.map((x) => x.id))
   // 지난 날에서 넘어온 (못 끝낸) 할 일은 아래에 따로 묶는다
@@ -284,11 +284,19 @@ export function Todos() {
             {given.map((g) => {
               const st = dueState(g, today)
               return (
-                <button key={g.id} className={'asg-row ' + st.kind} onClick={() => openModal({ type: 'assign', todoId: g.id })}>
-                  <Avatar uid={g.ownerId} name={userOf(g.ownerId).name} size={26} />
-                  <span className="asg-body"><b>{g.text}</b><small>{userOf(g.ownerId).name}{g.dueDate ? ' · ' + fmtHead(g.dueDate) + (g.dueTime ? ' ' + g.dueTime : '') : ''}</small></span>
-                  <span className="asg-st">{st.kind === 'done' ? t('완료') : st.kind === 'late' ? t('{n}일 지남', { n: st.days }) : st.kind === 'today' ? t('오늘 마감') : t('진행 중')}</span>
-                </button>
+                <div key={g.id} className={'asg-row-wrap' + (st.kind === 'done' ? ' done' : '')}>
+                  <button className={'asg-row ' + st.kind} onClick={() => openModal({ type: 'assign', todoId: g.id })}>
+                    <Avatar uid={g.ownerId} name={userOf(g.ownerId).name} size={26} />
+                    <span className="asg-body"><b>{g.text}</b><small>{userOf(g.ownerId).name}{g.dueDate ? ' · ' + fmtHead(g.dueDate) + (g.dueTime ? ' ' + g.dueTime : '') : ''}</small></span>
+                    <span className="asg-st">{st.kind === 'done' ? t('완료') : st.kind === 'late' ? t('{n}일 지남', { n: st.days }) : st.kind === 'today' ? t('오늘 마감') : t('진행 중')}</span>
+                  </button>
+                  {/* 완료된 업무: 팀장이 확인하면 내 목록에서 사라진다 (팀원 할 일은 그대로) */}
+                  {st.kind === 'done' && (
+                    <button className="asg-ack" onClick={() => { ackAssigned(g.id); showToast(t('확인했어요. 목록에서 치웠어요')) }} aria-label={t('완료 확인하고 치우기')} title={t('완료 확인하고 치우기')}>
+                      <Icon name="check" size={14} />
+                    </button>
+                  )}
+                </div>
               )
             })}
           </div>

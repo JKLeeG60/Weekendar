@@ -2902,3 +2902,19 @@ body:has(.memo-sheet.open.side) .panel-handle { opacity: 0; pointer-events: none
 .m-who strong .m-title.lead { color: var(--accent); font-weight: 600; }
 /* 날짜 카드와 그 아래(부재자 줄·첫 카드) 사이를 카드끼리 간격과 같게 */
 .m-week + .m-scroll { margin-top: -0.15rem; }
+
+/* 내가 배정한 업무: 완료된 줄 오른쪽 ✓ 확인 (누르면 내 목록에서 치움) */
+.asg-row-wrap { display: flex; align-items: center; gap: 0.25rem; }
+.asg-row-wrap > .asg-row { flex: 1; min-width: 0; }
+.asg-ack { flex: none; width: 1.75rem; height: 1.75rem; border-radius: 50%; display: grid; place-items: center; color: var(--green); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--green) 55%, transparent); transition: background 0.12s, color 0.12s; }
+.asg-ack:hover, .asg-ack:active { background: var(--green); color: #fff; }
+
+/* 일정 입력: 날짜 알약을 누르면 바로 아래에 펼쳐지는 달력 (아이폰 캘린더처럼) */
+button.pick { font: inherit; }
+.pick.on { background: var(--accent-soft); }
+.pick.on .pick-text { color: var(--accent); }
+.pick.bad .pick-text { color: var(--red); text-decoration: line-through; }
+.gr-cal { padding: 0.2rem 0.4rem 0.6rem; border-top: 1px solid var(--line-soft); }
+.minical.inline { position: static; left: auto; transform: none; width: auto; max-width: 21rem; margin: 0 auto; box-shadow: none; border: 0; background: transparent; padding: 0.4rem 0 0; animation: rrin 0.15s ease; }
+.minical.inline .mc-day { height: 2.4rem; }
+.mc-day:disabled { opacity: 0.25; cursor: default; background: none; }

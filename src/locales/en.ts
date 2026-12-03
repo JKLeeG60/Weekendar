@@ -1317,4 +1317,9 @@ export const EN: Record<string, string | [string, string]> = {
   "{a} 외 {n}명이 입력 중…": "{a} and {n} others are typing…",
   "온라인": "Online",
   "{n}명 중 {m}명 온라인": "{m} of {n} online",
+  "확인했어요. 목록에서 치웠어요": "Got it. Cleared from your list",
+  "완료 확인하고 치우기": "Mark as checked and clear",
+  "하루 종일": "All-day",
+  "하루 종일 일정은 반복·알림·참석자·회의실이 없어요.": "All-day events have no repeat, reminder, attendees or room.",
+  "종료 날짜는 시작 날짜와 같거나 이후여야 해요.": "End date must be on or after the start date.",
 }

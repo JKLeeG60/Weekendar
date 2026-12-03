@@ -45,7 +45,7 @@ const todoFrom = (r: any): Todo => ({
   ...(r.parent_id ? { parentId: r.parent_id } : {}), ...(r.position != null ? { position: r.position } : {}),
   // 업무 배정 (migration_035)
   ...(r.assigned_by ? { assignedBy: r.assigned_by } : {}), ...(r.due_date ? { dueDate: r.due_date } : {}),
-  ...(r.due_time ? { dueTime: r.due_time } : {}), ...(r.note ? { note: r.note } : {}),
+  ...(r.due_time ? { dueTime: r.due_time } : {}), ...(r.note ? { note: r.note } : {}), ...(r.assigner_ack ? { assignerAck: true } : {}),
 })
 const reqFrom = (r: any): ChangeRequest => ({
   id: r.id, requesterId: r.requester_id, leaderId: r.leader_id, type: r.type,
@@ -938,6 +938,10 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
         if (error) return localize(error.message)
         await refresh()
       },
+      ackAssigned: (id) => {
+        setDb((p) => ({ ...p, todos: p.todos.map((x) => (x.id === id ? { ...x, assignerAck: true } : x)) }))
+        run(() => supabase.from('todos').update({ assigner_ack: true }).eq('id', id))
+      },
       editAssigned: (id, patch) => {
         const body: Record<string, unknown> = {}
         if ('text' in patch) body.title = patch.text
@@ -953,7 +957,7 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
       toggleTodo: (id) => {
         const t = db.todos.find((x) => x.id === id); if (!t) return
         const done = !t.done
-        setDb((p) => ({ ...p, todos: p.todos.map((x) => (x.id === id || (done && x.parentId === id) ? { ...x, done } : x)) }))
+        setDb((p) => ({ ...p, todos: p.todos.map((x) => (x.id === id || (done && x.parentId === id) ? { ...x, done, ...(done ? {} : { assignerAck: false }) } : x)) }))
         run(async () => {
           const r = await supabase.from('todos').update({ done }).eq('id', id)
           if (r.error || !done || !db.todos.some((x) => x.parentId === id)) return r

@@ -3,7 +3,8 @@ import { dowHeads, holidayLabel, holidayName, monthGrid, monthTitle, parse, toda
 import { t } from '../lib/i18n'
 import { Icon } from './ui'
 
-export function MiniCalendar({ selected, onPick, onClose }: { selected: string; onPick: (d: string) => void; onClose: () => void }) {
+/** 작은 달력. inline: 떠 있는 창 대신 그 자리에 펼친다 (일정 입력 창의 날짜) · min: 그 전 날은 고를 수 없음 */
+export function MiniCalendar({ selected, onPick, onClose, inline, min }: { selected: string; onPick: (d: string) => void; onClose: () => void; inline?: boolean; min?: string }) {
   const base = parse(selected)
   const [ym, setYm] = useState({ y: base.getFullYear(), m: base.getMonth() })
   const grid = monthGrid(ym.y, ym.m)
@@ -14,8 +15,8 @@ export function MiniCalendar({ selected, onPick, onClose }: { selected: string; 
   }
   return (
     <>
-      <div className="popover-scrim" onMouseDown={onClose} />
-      <div className="minical" role="dialog" aria-label={t('날짜 선택')}>
+      {!inline && <div className="popover-scrim" onMouseDown={onClose} />}
+      <div className={'minical' + (inline ? ' inline' : '')} role={inline ? 'group' : 'dialog'} aria-label={t('날짜 선택')}>
         <div className="minical-head">
           <strong>{monthTitle(ym.y, ym.m)}</strong>
           <span>
@@ -42,6 +43,7 @@ export function MiniCalendar({ selected, onPick, onClose }: { selected: string; 
                   'mc-day' + (out ? ' out' : '') + (d === selected ? ' sel' : '') + (d === today ? ' today' : '') +
                   (wd === 0 || hol ? ' red' : wd === 6 ? ' blue' : '')
                 }
+                disabled={!!min && d < min}
                 onClick={() => onPick(d)}
               >
                 {dt.getDate()}

@@ -197,7 +197,7 @@ export function TeamTable() {
                   const evs = dayEventsOf(m.userId, d).filter((o) => !isOff(o, m.userId))
                   const off = solo ? null : dayOff(shared, m.userId, d)
                   const wait = solo ? [] : waitingOn(absences, m.userId, d)
-                  const reqs = myPending.filter((r) => r.type === 'add' && r.leaderId === m.userId && (r.payload.endDate && r.payload.endDate > r.payload.date ? r.payload.date <= d && d <= r.payload.endDate : r.payload.date === d))
+                  const reqs = myPending.filter((r) => r.type === 'add' && r.leaderId === m.userId && (r.payload.endDate && r.payload.endDate >= r.payload.date ? r.payload.date <= d && d <= r.payload.endDate : r.payload.date === d))
                   type Entry = { start: string; ev?: Occurrence; req?: ChangeRequest }
                   const entries: Entry[] = [
                     ...evs.map((ev) => ({ start: ev.start, ev })),
@@ -238,7 +238,7 @@ export function TeamTable() {
                           >
                             <span className="span-tag">{t(CATEGORY_LABEL[s.e.category])}</span>
                             <span className="span-title">{s.e.title}</span>
-                            <span className="span-range">{spanLabel(s.e)}</span>
+                            <span className="span-range">{s.e.endDate! > s.e.date ? spanLabel(s.e) : t('종일')}</span>
                             {changeTag(ci)}
                           </button>
                         )
@@ -266,7 +266,7 @@ export function TeamTable() {
                                 className={'chip ghost' + (roomy ? ' roomy' : '')}
                                 title={`${t('팀장 동의 대기 중')} · ${r.payload.start}–${r.payload.end} ${r.payload.title}`}
                               >
-                                <span className="chip-time">{r.payload.endDate && r.payload.endDate > r.payload.date ? t('종일') : r.payload.start}</span>
+                                <span className="chip-time">{r.payload.endDate && r.payload.endDate >= r.payload.date ? t('종일') : r.payload.start}</span>
                                 <span className="chip-title">{r.payload.title}</span>
                                 <span className="wait-tag">{t('대기')}</span>
                                 {roomy && r.payload.place && <span className="chip-place">{r.payload.place}</span>}

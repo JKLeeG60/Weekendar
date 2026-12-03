@@ -21,6 +21,7 @@ import { InstallModal, MailModal, MemberMenu, MonthModal } from './People'
 import { MonthTipModal, TutorialModal } from './Tutorial'
 import { WeekStartModal } from './WeekGoals'
 import { SettingsModal } from './Settings'
+import { MiniCalendar } from './MiniCalendar'
 import { MyProfileModal, ProfileModal } from './Profile'
 import { QuickAddModal } from './QuickAdd'
 import { ShortcutsModal } from './Shortcuts'
@@ -94,6 +95,69 @@ const addHour = (t: string) => {
   return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`
 }
 
+/** 날짜 하나 더하기·빼기 없이 두 날짜 사이 일수 */
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000)
+
+/**
+ * 아이폰 캘린더처럼: 시작 [날짜][시간] · 종료 [날짜][시간] · 하루 종일
+ * - 날짜 알약을 누르면 바로 아래에 달력이 펼쳐진다
+ * - 시작 시간을 고르면 종료는 1시간 뒤로
+ * - 하루 종일: 시간 알약이 사라지고, 하루(같은 날)도 여러 날도 된다
+ * - 시간 일정에서 종료 날짜를 다른 날로 고르면 하루 종일로 바뀐다 (여러 날 일정은 종일만 되므로)
+ */
+function WhenFields({ allDay, setAllDay, d, setD, endDate, setEndDate, start, setStart, end, setEnd }: {
+  allDay: boolean; setAllDay: (v: boolean) => void
+  d: string; setD: (v: string) => void
+  endDate: string; setEndDate: (v: string) => void
+  start: string; setStart: (v: string) => void
+  end: string; setEnd: (v: string) => void
+}) {
+  const [cal, setCal] = useState<'start' | 'end' | null>(null)
+  const endDay = allDay ? endDate : d
+  const pickStart = (v: string) => {
+    // 하루 종일이면 기간 길이는 그대로 두고 함께 옮긴다
+    if (allDay) setEndDate(addDays(v, Math.max(0, daysBetween(d, endDate))))
+    setD(v)
+    setCal(null)
+  }
+  const pickEnd = (v: string) => {
+    if (v < d) return
+    if (!allDay && v > d) setAllDay(true)
+    setEndDate(v)
+    setCal(null)
+  }
+  const dateBtn = (which: 'start' | 'end', v: string, bad?: boolean) => (
+    <button type="button" className={'pick' + (cal === which ? ' on' : '') + (bad ? ' bad' : '')} onClick={() => setCal((c) => (c === which ? null : which))}
+      aria-label={which === 'start' ? t('시작 날짜') : t('종료 날짜')} aria-expanded={cal === which}>
+      <span className="pick-text">{fmtDate(v)}</span>
+    </button>
+  )
+  return (
+    <>
+      <div className="gr">
+        <span>{t('시작')}</span>
+        <span className="pills">
+          {dateBtn('start', d)}
+          {!allDay && <PickerField kind="time" value={start} onChange={(v) => { setStart(v); setEnd(addHour(v)) }} label={t('시작 시간')} />}
+        </span>
+      </div>
+      {cal === 'start' && <div className="gr-cal"><MiniCalendar inline selected={d} onPick={pickStart} onClose={() => setCal(null)} /></div>}
+      <div className="gr">
+        <span>{t('종료')}</span>
+        <span className="pills">
+          {dateBtn('end', endDay, allDay && endDate < d)}
+          {!allDay && <PickerField kind="time" value={end} onChange={setEnd} label={t('종료 시간')} bad={end <= start} />}
+        </span>
+      </div>
+      {cal === 'end' && <div className="gr-cal"><MiniCalendar inline selected={endDay} min={d} onPick={pickEnd} onClose={() => setCal(null)} /></div>}
+      <div className="gr">
+        <span>{t('하루 종일')}</span>
+        <Switch on={allDay} onChange={(v) => { setAllDay(v); if (v && endDate < d) setEndDate(d); if (!v) setEndDate(d) }} label={t('하루 종일')} />
+      </div>
+    </>
+  )
+}
+
 function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft }: { date: string; start?: string; occ?: Occurrence; titleHint?: string; sharedHint?: boolean; draft?: Partial<EventItem> }) {
   const { db, addEvent, updateEvent, deleteEvent, mode, me, solo, meetingRooms } = useStore()
   const { closeModal, showToast } = useUI()
@@ -114,10 +178,10 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft 
     if (mode !== 'cloud') return
     gcalStatus().then((s) => setLinked(s.connected && !s.broken))
   }, [mode])
-  // 여러 날(종일) 일정: 예) 월~수 출장
+  // 하루 종일 일정 (하루 또는 여러 날, 예: 월~수 출장). 종료 날짜가 있으면 종일
   const [multi, setMulti] = useState(draft ? !!draft.endDate : base ? isMultiDay(base) : false)
-  const [endDate, setEndDate] = useState(draft?.endDate ?? (base?.endDate && base.endDate > base.date ? base.endDate : addDays(base?.date ?? date, 2)))
-  const badBase = !title.trim() || (multi ? endDate <= d : end <= start)
+  const [endDate, setEndDate] = useState(draft?.endDate ?? base?.endDate ?? base?.date ?? date)
+  const badBase = !title.trim() || (multi ? endDate < d : end <= start)
   // 회의 참석자 (나는 빼고). 여러 날 일정·혼자 쓰기에는 없다
   const [att, setAtt] = useState<string[]>((draft?.attendees ?? base?.attendees ?? []).map((a) => a.userId))
   const withAtt = !solo && !multi
@@ -208,37 +272,21 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft 
     >
       <div className="form">
         <input className="title-input" autoFocus data-autofocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('제목 (예: 주간회의)')} />
-        {/* 하루 일정의 날짜: 평소엔 누른 칸의 날짜 그대로, 바꾸고 싶을 때만 눌러서 변경 */}
-        {!multi && <PickerField kind="date" value={d} onChange={setD} label={t('날짜')} variant="line" />}
         {withAtt && <AttendeeField value={att} onChange={setAtt} onFind={() => { setPick(null); setFinding(true) }} />}
         <div className="group">
-          <div className="gr">
-            <div className="gr-text">
-              <span>{t('여러 날')}</span>
-              <small>{multi ? t('하루 종일 일정으로, 기간 전체에 표시돼요') : t('휴가·출장처럼 며칠 이어지는 일정')}</small>
-            </div>
-            <Switch on={multi} onChange={(v) => { setMulti(v); if (v && endDate <= d) setEndDate(addDays(d, 2)) }} label={t('여러 날')} />
-          </div>
-          {/* 아이폰 캘린더처럼: 줄마다 오른쪽 끝에 맞춘 회색 알약 버튼 */}
-          <div className="gr">
-            <span>{t('시작')}</span>
-            <span className="pills">
-              {multi
-                ? <PickerField kind="date" value={d} onChange={setD} label={t('시작 날짜')} />
-                : <PickerField kind="time" value={start} onChange={setStart} label={t('시작 시간')} />}
-            </span>
-          </div>
-          <div className="gr">
-            <span>{t('종료')}</span>
-            <span className="pills">
-              {multi
-                ? <PickerField kind="date" value={endDate} min={addDays(d, 1)} onChange={setEndDate} label={t('종료 날짜')} bad={endDate <= d} />
-                : <PickerField kind="time" value={end} onChange={setEnd} label={t('종료 시간')} bad={end <= start} />}
-            </span>
-          </div>
+          <WhenFields allDay={multi} setAllDay={setMulti} d={d} setD={setD} endDate={endDate} setEndDate={setEndDate} start={start} setStart={setStart} end={end} setEnd={setEnd} />
+          {!multi && <label className="gr">
+            <span>{t('반복')}</span>
+            <select value={repeat} onChange={(e) => setRepeat(e.target.value as Repeat)}>
+              {(Object.keys(REPEAT_LABEL) as Repeat[]).map((r) => <option key={r} value={r}>{t(REPEAT_LABEL[r])}</option>)}
+            </select>
+          </label>}
+        </div>
+        {multi && <p className="hint">{t('하루 종일 일정은 반복·알림·참석자·회의실이 없어요.')}</p>}
+        <div className="group">
           <PlaceRoomField place={place} setPlace={setPlace} roomId={roomId} setRoomId={setRoomId} slot={slot} people={people} skipId={base?.id} bookings={bookings} />
         </div>
-        {multi ? endDate <= d && <p className="error">{t('종료 날짜는 시작 날짜 이후여야 해요.')}</p>
+        {multi ? endDate < d && <p className="error">{t('종료 날짜는 시작 날짜와 같거나 이후여야 해요.')}</p>
           : end <= start && <p className="error">{t('종료 시간은 시작 시간 이후여야 해요.')}</p>}
         {slot && roomId && end > start && (
           <RoomClash
@@ -259,12 +307,6 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft 
             </div>
             <AbsHint />
           </div>
-          {!multi && <label className="gr">
-            <span>{t('반복')}</span>
-            <select value={repeat} onChange={(e) => setRepeat(e.target.value as Repeat)}>
-              {(Object.keys(REPEAT_LABEL) as Repeat[]).map((r) => <option key={r} value={r}>{t(REPEAT_LABEL[r])}</option>)}
-            </select>
-          </label>}
           {!multi && <label className="gr">
             <span>{t('알림')}</span>
             <select value={remind === undefined ? '' : String(remind)} onChange={(e) => setRemind(e.target.value === '' ? undefined : Number(e.target.value))} aria-label={t('미리 알림')}>
@@ -430,10 +472,10 @@ function RequestModal({ mode, date, occ }: { mode: 'add' | 'edit' | 'delete'; da
   const [category, setCategory] = useState<Category>(occ?.category ?? 'meeting')
   // 여러 날 요청 (예: 팀장 교육 일정 월~수)
   const [multi, setMulti] = useState(base ? isMultiDay(base) : false)
-  const [endDate, setEndDate] = useState(base?.endDate && base.endDate > base.date ? base.endDate : addDays(base?.date ?? date, 2))
+  const [endDate, setEndDate] = useState(base?.endDate ?? base?.date ?? date)
   const leader = db.members.find((m) => m.role === 'leader' && m.teamId === myMember?.teamId)
   const del = mode === 'delete'
-  const bad = !del && (!title.trim() || (multi ? endDate <= d : end <= start))
+  const bad = !del && (!title.trim() || (multi ? endDate < d : end <= start))
   const heading = t(mode === 'add' ? '팀장 일정 요청' : mode === 'edit' ? '팀장 일정 변경 요청' : '팀장 일정 삭제 요청')
 
   const withAtt = mode === 'add' && !multi
@@ -477,38 +519,17 @@ function RequestModal({ mode, date, occ }: { mode: 'add' | 'edit' | 'delete'; da
         ) : (
           <>
             <input className="title-input" autoFocus data-autofocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('일정 (예: 신규 캠페인 킥오프)')} />
-            {!multi && <PickerField kind="date" value={d} onChange={setD} label={t('날짜')} variant="line" />}
             {withAtt && leader && (
               <AttendeeField value={att} onChange={setAtt} ownerId={leader.userId}
                 note={att.length ? t('팀장 포함 {n}명', { n: att.length + 1 }) : ''} />
             )}
             <div className="group">
-              <div className="gr">
-                <div className="gr-text">
-                  <span>{t('여러 날')}</span>
-                  <small>{multi ? t('하루 종일 일정으로, 기간 전체에 표시돼요') : t('교육·출장처럼 며칠 이어지는 일정')}</small>
-                </div>
-                <Switch on={multi} onChange={(v) => { setMulti(v); if (v && endDate <= d) setEndDate(addDays(d, 2)) }} label={t('여러 날')} />
-              </div>
-              <div className="gr">
-                <span>{t('시작')}</span>
-                <span className="pills">
-                  {multi
-                    ? <PickerField kind="date" value={d} onChange={setD} label={t('시작 날짜')} />
-                    : <PickerField kind="time" value={start} onChange={setStart} label={t('시작 시간')} />}
-                </span>
-              </div>
-              <div className="gr">
-                <span>{t('종료')}</span>
-                <span className="pills">
-                  {multi
-                    ? <PickerField kind="date" value={endDate} min={addDays(d, 1)} onChange={setEndDate} label={t('종료 날짜')} bad={endDate <= d} />
-                    : <PickerField kind="time" value={end} onChange={setEnd} label={t('종료 시간')} bad={end <= start} />}
-                </span>
-              </div>
+              <WhenFields allDay={multi} setAllDay={setMulti} d={d} setD={setD} endDate={endDate} setEndDate={setEndDate} start={start} setStart={setStart} end={end} setEnd={setEnd} />
+            </div>
+            <div className="group">
               <label className="gr"><span>{t('장소')}</span><input value={place} onChange={(e) => setPlace(e.target.value)} placeholder={t('장소 추가')} /></label>
             </div>
-            {multi ? endDate <= d && <p className="error">{t('종료 날짜는 시작 날짜 이후여야 해요.')}</p>
+            {multi ? endDate < d && <p className="error">{t('종료 날짜는 시작 날짜와 같거나 이후여야 해요.')}</p>
               : end <= start && <p className="error">{t('종료 시간은 시작 시간 이후여야 해요.')}</p>}
             <div className="group">
               <div className="gr col">

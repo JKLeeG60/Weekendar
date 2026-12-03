@@ -201,6 +201,8 @@ export interface Todo {
   dueDate?: string
   dueTime?: string
   note?: string
+  /** 배정한 사람이 완료를 확인함 → "내가 배정한 업무"에서 숨김 (담당자가 완료를 풀면 다시 false) */
+  assignerAck?: boolean
 }
 
 /** 휴가·출장 신청 종류: 연차 · 오전 반차 · 오후 반차 · 병가 · 경조사 · 출장 */

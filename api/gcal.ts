@@ -93,7 +93,7 @@ function toGoogle(e: any) {
     extendedProperties: { private: { weekendarId: e.id } },
   }
   // 여러 날(종일) 일정: 구글 종일 일정으로 (끝 날짜는 다음 날, 미포함)
-  if (e.end_date && e.end_date > e.date) {
+  if (e.end_date && e.end_date >= e.date) {
     body.start = { date: e.date }
     body.end = { date: nextDay(e.end_date) }
     body.recurrence = []

@@ -16,7 +16,7 @@ export function buildICS(events: EventItem[], calName: string): string {
   ]
   const now = stamp()
   for (const e of events) {
-    const multi = !!e.endDate && e.endDate > e.date
+    const multi = !!e.endDate && e.endDate >= e.date
     L.push('BEGIN:VEVENT', `UID:${e.id}@weekendar`, `DTSTAMP:${now}`,
       ...(multi
         ? [`DTSTART;VALUE=DATE:${d8(e.date)}`, `DTEND;VALUE=DATE:${d8(nextDay(e.endDate!))}`] // 종일: 끝 날짜는 다음 날(미포함)
