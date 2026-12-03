@@ -2900,3 +2900,5 @@ body:has(.memo-sheet.open.side) .panel-handle { opacity: 0; pointer-events: none
 .m-who strong .m-title { font-size: 0.78rem; font-weight: 500; color: var(--muted); }
 .m-who strong .m-title { margin-left: 0.25rem; } /* 이름과 직급 사이 0.6rem (팀장·팀원 같음) */
 .m-who strong .m-title.lead { color: var(--accent); font-weight: 600; }
+/* 날짜 카드와 그 아래(부재자 줄·첫 카드) 사이를 카드끼리 간격과 같게 */
+.m-week + .m-scroll { margin-top: -0.15rem; }
