@@ -47,12 +47,13 @@ export const approversOf = (members: Member[], teamId: string, userId: string) =
 export const canApprove = (members: Member[], me: string | null | undefined, a: Absence) =>
   !!me && (a.status === 'pending' || (a.status === 'approved' && !!a.cancelRequested)) && approversOf(members, a.teamId, a.userId).includes(me)
 
-/** 승인된 신청을 취소할 때 승인자 승인이 필요한지 (관리자 본인·자동 승인 대상·승인할 사람 없음이면 바로 취소) */
+/** 승인된 신청을 취소할 때 승인자 승인이 필요한지 (관리자 본인·자동 승인 대상·승인할 사람 없음이면 바로 취소)
+ *  이미 지난 휴가는 관리자·자동 승인이어도 승인을 받는다 (서버 migration_054 와 같은 규칙) */
 export const cancelNeedsOk = (members: Member[], mode: AutoApprove | undefined, a: Absence) =>
   a.status === 'approved'
-  && !members.some((m) => m.userId === a.userId && m.teamId === a.teamId && m.isAdmin)
-  && !autoCovers(mode, a.kind)
   && approversOf(members, a.teamId, a.userId).length > 0
+  && ((a.endDate ?? a.date) < todayStr()
+    || (!members.some((m) => m.userId === a.userId && m.teamId === a.teamId && m.isAdmin) && !autoCovers(mode, a.kind)))
 
 /** 자동 승인 대상인지 */
 export const autoCovers = (mode: AutoApprove | undefined, kind: AbsenceKind) =>

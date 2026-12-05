@@ -1214,7 +1214,6 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         const a = (db.absences ?? []).find((x) => x.id === id)
         if (!a || a.userId !== db.currentUserId) return tr('신청을 찾을 수 없어요')
         if (a.status !== 'pending' && a.status !== 'approved') return tr('이미 처리된 신청이에요')
-        if (a.status === 'approved' && (a.endDate ?? a.date) < todayStr()) return tr('지난 기간은 취소할 수 없어요')
         if (a.cancelRequested) return tr('이미 취소를 요청했어요')
         // 승인받아야 하면 취소 요청만 남기고 승인자에게 알린다 (휴가는 그대로)
         if (cancelNeedsOk(db.members, db.teams.find((x) => x.id === a.teamId)?.autoApprove, a)) {

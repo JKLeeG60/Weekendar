@@ -2935,3 +2935,4 @@ button.pick { font: inherit; }
 .virt-add { max-width: 30rem; }
 /* 휴가 취소 요청 표시 (승인 카드 이름 옆) */
 .abs-cancel-tag { display: inline-flex; margin-left: 0.4rem; padding: 0.05rem 0.45rem; border-radius: 999px; font-size: 0.7rem; font-weight: 600; color: #d70015; background: rgba(255, 59, 48, 0.12); vertical-align: middle; }
+.foot-note.left { align-self: center; }

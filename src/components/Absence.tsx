@@ -103,9 +103,8 @@ function TripTab({ onNew }: { onNew: () => void }) {
 function AbsenceRow({ a, who }: { a: Absence; who?: string }) {
   const { cancelAbsence, me, db, team } = useStore()
   const { showToast } = useUI()
-  const today = todayStr()
   const mine = a.userId === me?.id
-  const cancelable = mine && !a.cancelRequested && (a.status === 'pending' || (a.status === 'approved' && (a.endDate ?? a.date) >= today))
+  const cancelable = mine && !a.cancelRequested && (a.status === 'pending' || a.status === 'approved') // 지난 휴가도 취소 요청 가능
   const ask = cancelNeedsOk(db.members, team?.autoApprove, a) // 승인된 건은 팀장 승인을 받아 취소
   const sub = a.status === 'rejected' && a.rejectReason ? t('반려 · "{r}"', { r: a.rejectReason }) : a.reason
   const days = a.kind === 'trip' ? (a.endDate && a.endDate > a.date ? t('{n}일', { n: num(a.days) }) : t('당일')) : ''

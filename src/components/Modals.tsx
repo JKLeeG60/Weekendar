@@ -402,7 +402,7 @@ function EventDetail({ occ }: { occ: Occurrence }) {
           <>
             {absOf.cancelRequested ? (
               <span className="foot-note left">{t('취소 요청 중 · 승인되면 지워져요')}</span>
-            ) : (absOf.endDate ?? absOf.date) >= todayStr() && (
+            ) : (
               <button className="btn danger-ghost left" onClick={async () => {
                 // 팀장(승인자) 승인이 필요하면 취소 요청, 아니면 바로 취소
                 const ask = cancelNeedsOk(db.members, team?.autoApprove, absOf)
