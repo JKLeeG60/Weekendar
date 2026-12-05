@@ -210,7 +210,7 @@ function MobileTeam() {
   }
 
   const clickable = (m: Member) =>
-    m.userId === me?.id || canManage(m.userId) || (m.role === 'leader' && myMember?.role === 'member')
+    m.userId === me?.id || canManage(m.userId) || (m.role === 'leader' && myMember?.role === 'member' && !userOf(m.userId).virtual)
   const onAdd = (m: Member) => {
     if (m.userId === me?.id) openModal({ type: 'event', date: day })
     else if (canManage(m.userId)) openModal({ type: 'event', date: day, ownerId: m.userId })

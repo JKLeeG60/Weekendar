@@ -142,7 +142,7 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
   const openOcc = (o: Occurrence) => open({ type: 'detail', occ: o })
 
   // 일정 추가: 내 달력은 바로 추가, 팀장 달력은 팀원이 요청, 다른 팀원 달력은 추가 없음
-  const leaderCal = tableMembers.find((x) => x.userId === userId)?.role === 'leader' && myMember?.role === 'member'
+  const leaderCal = tableMembers.find((x) => x.userId === userId)?.role === 'leader' && myMember?.role === 'member' && !userOf(userId).virtual
   const manage = canManage(userId) // 가상 팀원: 관리자·팀장이 바로 추가
   const canAdd = mine || manage || leaderCal
   const addLabel = mine || manage ? t('일정 추가') : t('일정 요청')

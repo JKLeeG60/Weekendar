@@ -559,6 +559,8 @@ export interface Store {
   /** 이 메시지를 그 대화방의 공지로 (있던 공지는 바뀜) */
   pinMessage: (m: Message) => void
   unpin: (scope: string) => void
+  /** 공지를 내 화면에서만 지우기 (계정에 저장, 새 공지가 올라오면 다시 보임) */
+  hidePin: (scope: string, messageId: string) => void
   // 예약 보내기
   /** 내가 예약해 둔 메시지 (보낼 시각 순) */
   scheduled: ScheduledMessage[]
@@ -1544,6 +1546,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         set((p) => ({ ...p, pins: [...(p.pins ?? []).filter((x) => x.scope !== pin.scope), pin] }))
       },
       unpin: (scope) => set((p) => ({ ...p, pins: (p.pins ?? []).filter((x) => x.scope !== scope) })),
+      hidePin: (scope, messageId) => set((p) => ({ ...p, users: p.users.map((u) => (u.id === p.currentUserId ? { ...u, hiddenPins: { ...(u.hiddenPins ?? {}), [scope]: messageId } } : u)) })),
       scheduled,
       scheduleMessage: async (body, sendAt, toId, opts) => {
         const text = body.trim()

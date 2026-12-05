@@ -193,7 +193,7 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
     if (editRef.current !== edit0) { void refreshRef.current(); return }
     setDb({
       currentUserId: uid,
-      users: (p.data ?? []).map((x: any) => ({ id: x.id, name: x.name || x.email || tr('이름 없음'), email: x.email ?? '', tutorialSeen: x.tutorial_seen ?? true, todoCarry: x.todo_carry ?? true, briefOn: x.brief_on ?? true, briefTime: x.brief_time ?? '08:30', briefDays: x.brief_days ?? 'weekdays', shortcuts: x.shortcuts ?? {}, termsVersion: x.terms_version ?? 0, weekCardSeen: x.week_card_seen ?? undefined, officePhone: x.office_phone ?? '', mobilePhone: x.mobile_phone ?? '', officeLocation: x.office_location ?? '', photoUrl: x.photo_url ?? undefined, virtual: !!x.virtual })),
+      users: (p.data ?? []).map((x: any) => ({ id: x.id, name: x.name || x.email || tr('이름 없음'), email: x.email ?? '', tutorialSeen: x.tutorial_seen ?? true, todoCarry: x.todo_carry ?? true, briefOn: x.brief_on ?? true, briefTime: x.brief_time ?? '08:30', briefDays: x.brief_days ?? 'weekdays', shortcuts: x.shortcuts ?? {}, termsVersion: x.terms_version ?? 0, weekCardSeen: x.week_card_seen ?? undefined, officePhone: x.office_phone ?? '', mobilePhone: x.mobile_phone ?? '', officeLocation: x.office_location ?? '', photoUrl: x.photo_url ?? undefined, virtual: !!x.virtual, hiddenPins: x.hidden_pins ?? {} })),
       teams: (t.data ?? []).map((x: any) => ({ id: x.id, name: x.name, inviteCode: x.invite_code, chatRetentionDays: x.chat_retention_days ?? null, personal: !!x.personal, autoApprove: x.auto_approve ?? 'none', showWeekend: !!x.show_weekend })),
       members: (m.data ?? []).map(memberFrom),
       events: (e.data ?? []).map((x: any) => { const ev = evFrom(x); const a = attendeesOf.get(ev.id); return a ? { ...ev, attendees: a } : ev }),
@@ -1125,6 +1125,14 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
         if (!team) return
         setDb((p) => ({ ...p, pins: (p.pins ?? []).filter((x) => x.scope !== scope) }))
         run(() => supabase.from('chat_pins').delete().eq('team_id', team.id).eq('scope', scope))
+      },
+      hidePin: (scope, messageId) => {
+        if (!me) return
+        // 지금 걸려 있는 공지만 남겨 계정에 저장 (내린 공지 기록은 정리)
+        const live = new Set(Object.values(pins).map((x) => x.messageId))
+        const next = Object.fromEntries(Object.entries({ ...(me.hiddenPins ?? {}), [scope]: messageId }).filter(([, id]) => live.has(id) || id === messageId))
+        setDb((p) => ({ ...p, users: p.users.map((u) => (u.id === me.id ? { ...u, hiddenPins: next } : u)) }))
+        supabase.from('profiles').update({ hidden_pins: next }).eq('id', me.id).then(({ error }) => { if (error) console.warn('공지 숨김 저장 실패', error.message) })
       },
       scheduled,
       scheduleMessage: async (body, sendAt, toId, opts) => {

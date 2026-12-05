@@ -1659,16 +1659,19 @@ function PinBar({ pin, by, canJump, onJump, onUnpin }: { pin: ChatPin; by: strin
   const [menu, setMenu] = useState(false)
   // 내 화면에서 지우기: 나에게만, 이 공지만 (새 공지가 올라오면 다시 보인다)
   const { showToast } = useUI()
+  const { me, hidePin } = useStore()
   const hideKey = 'weekendar-pin-hide'
-  const readHide = () => { try { return (JSON.parse(localStorage.getItem(hideKey) ?? '{}') as Record<string, string>)[pin.scope] === pin.messageId } catch { return false } }
+  // 계정에 저장된 기록(다시 로그인·다른 기기에서도 유지) + 예전에 이 기기에만 저장한 기록
+  const readHide = () => me?.hiddenPins?.[pin.scope] === pin.messageId || (() => { try { return (JSON.parse(localStorage.getItem(hideKey) ?? '{}') as Record<string, string>)[pin.scope] === pin.messageId } catch { return false } })()
   const [hidden, setHidden] = useState(readHide)
-  useEffect(() => { setFolded(readFold()); setHidden(readHide()); setOpen(false) }, [pin.scope, pin.messageId]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setFolded(readFold()); setHidden(readHide()); setOpen(false) }, [pin.scope, pin.messageId, me?.hiddenPins?.[pin.scope]]) // eslint-disable-line react-hooks/exhaustive-deps
   const hide = () => {
     try {
       const all = JSON.parse(localStorage.getItem(hideKey) ?? '{}') as Record<string, string>
       all[pin.scope] = pin.messageId
       localStorage.setItem(hideKey, JSON.stringify(all))
     } catch { /* 저장 못 해도 지금 화면에서는 지움 */ }
+    hidePin(pin.scope, pin.messageId)
     setHidden(true)
     setMenu(false)
     showToast(t('내 화면에서 공지를 지웠어요. 새 공지가 올라오면 다시 보여요'))

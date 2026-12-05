@@ -371,7 +371,7 @@ function EventDetail({ occ }: { occ: Occurrence }) {
   const owner = db.members.find((m) => m.userId === occ.ownerId && m.teamId === myMember?.teamId)
   const mine = occ.ownerId === me?.id
   const leaderEvent = owner?.role === 'leader'
-  const canRequest = !mine && leaderEvent && myMember?.role === 'member'
+  const canRequest = !mine && leaderEvent && myMember?.role === 'member' && !userOf(occ.ownerId).virtual
   // 팀장이 일정을 바꿨을 때: 바뀐 내용, 확인 현황, 팀원의 "확인했어요" 버튼
   const base = db.events.find((e) => e.id === occ.baseId)
   const today = todayStr()
@@ -729,7 +729,6 @@ function AdminModal() {
                 </div>
                 <select
                   value={m.role}
-                  disabled={u.virtual}
                   onChange={(e) => updateMember(m.userId, { role: e.target.value as Role, ...(e.target.value === 'leader' ? { title: '팀장' } : {}) })}
                   aria-label={t('역할')}
                 >

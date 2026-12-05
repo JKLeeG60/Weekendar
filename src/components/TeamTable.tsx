@@ -129,10 +129,10 @@ export function TeamTable() {
   function onCell(m: Member, day: string) {
     if (m.userId === me?.id) openModal({ type: 'event', date: day })
     else if (canManage(m.userId)) openModal({ type: 'event', date: day, ownerId: m.userId })
-    else if (m.role === 'leader' && myMember?.role === 'member') openModal({ type: 'request', mode: 'add', date: day })
+    else if (m.role === 'leader' && myMember?.role === 'member' && !userOf(m.userId).virtual) openModal({ type: 'request', mode: 'add', date: day })
   }
   const clickable = (m: Member) =>
-    m.userId === me?.id || canManage(m.userId) || (m.role === 'leader' && myMember?.role === 'member')
+    m.userId === me?.id || canManage(m.userId) || (m.role === 'leader' && myMember?.role === 'member' && !userOf(m.userId).virtual)
 
   if (days.length === 0) {
     return <div className="empty-week">{t('이번 주는 표시할 평일이 없어요. (공휴일 제외)')}</div>

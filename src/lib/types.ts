@@ -16,6 +16,8 @@ export interface User {
   briefDays?: BriefDays
   /** 바꾼 단축키만 (단축키 id → 키). 없으면 기본 단축키 */
   shortcuts?: Record<string, string>
+  /** '내 화면에서 지우기'한 공지 (대화 범위 → 그 공지 메시지 id). 계정에 저장돼 다시 로그인해도 유지 */
+  hiddenPins?: Record<string, string>
   /** 동의한 약관 버전 (0 또는 없음 = 아직 동의 안 함) */
   termsVersion?: number
   /** "이번 주 시작" 카드를 마지막으로 보여준 주의 월요일 (같은 주에는 다시 띄우지 않음) */
