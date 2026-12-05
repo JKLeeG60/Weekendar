@@ -11,13 +11,7 @@ export function Logo({ size = 44 }: { size?: number }) {
   // 앱 아이콘과 같은 모양: 흰 바탕에 파란 '7'(날짜)과 일정 줄 3개
   return (
     <svg width={size} height={size} viewBox="0 0 1024 1024" aria-hidden>
-      <defs>
-        <linearGradient id="lg" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#FFFFFF" />
-          <stop offset="1" stopColor="#F1F1F6" />
-        </linearGradient>
-      </defs>
-      <rect width="1024" height="1024" rx="230" fill="url(#lg)" />
+      <rect width="1024" height="1024" rx="230" fill="#FFFFFF" />
       {/* 밝은 배경에서도 테두리가 보이게 옅은 선 */}
       <rect x="4" y="4" width="1016" height="1016" rx="226" fill="none" stroke="#000" strokeOpacity=".08" strokeWidth="8" />
       <polygon points="140.4,263.9 481.4,263.9 481.4,316.3 257.0,760.1 186.8,760.1 410.2,320.2 140.4,320.2" fill="#007AFF" />
