@@ -179,7 +179,7 @@ export function ChatWindow() {
 
 /** 대화창: [팀 대화 | 1:1 대화] 탭 (데스크탑 창과 모바일 탭에서 함께 사용) */
 export function ChatPanel({ onClose }: { onClose?: () => void }) {
-  const { tableMembers, userOf, chatUnread, dmUnread, rooms, me, createRoom, inviteToRoom, leaveRoom, dmThreads, markDmRead, markRoomRead } = useStore()
+  const { chatMembers: tableMembers, userOf, chatUnread, dmUnread, rooms, me, createRoom, inviteToRoom, leaveRoom, dmThreads, markDmRead, markRoomRead } = useStore()
   const { chatTab, setChatTab, dmPeer, setDmPeer, showToast } = useUI()
   /** 개인 대화 탭: 1:1·그룹 대화를 모두 읽음으로 (팀 대화는 그대로) */
   const readAllDirect = () => {
@@ -287,7 +287,7 @@ export function ChatPanel({ onClose }: { onClose?: () => void }) {
 
 /** 1:1 대화 목록: 대화한 사람(최근 먼저) + 아직 대화하지 않은 팀원 */
 function DmList({ onPick }: { onPick: (id: string) => void }) {
-  const { dmThreads, tableMembers, userOf, me, rooms } = useStore()
+  const { dmThreads, chatMembers: tableMembers, userOf, me, rooms } = useStore()
   // 1:1 대화와 그룹 대화방을 최근 대화 순서로 함께
   const rows = [
     ...dmThreads.map((th) => ({ kind: 'dm' as const, at: th.last.createdAt, th })),
@@ -352,7 +352,7 @@ function DmList({ onPick }: { onPick: (id: string) => void }) {
 
 /** 메시지 목록 + 입력창. peer 가 있으면 그 사람과의 1:1 대화 */
 function ChatBody({ peer, room }: { peer?: string; room?: string }) {
-  const { mode, messages: teamMessages, team, me, tableMembers, userOf, online, typingIn, sendTyping, sendMessage, deleteMessage, markChatRead, db, getReadReceipts, dmMessages, markDmRead, reactions, react, rooms, roomMessages, markRoomRead, pins, pinMessage, unpin, scheduled, scheduleMessage } = useStore()
+  const { mode, messages: teamMessages, team, me, chatMembers: tableMembers, userOf, online, typingIn, sendTyping, sendMessage, deleteMessage, markChatRead, db, getReadReceipts, dmMessages, markDmRead, reactions, react, rooms, roomMessages, markRoomRead, pins, pinMessage, unpin, scheduled, scheduleMessage } = useStore()
   // 대화 종류: 그룹 대화방 / 1:1 / 팀 대화
   const roomInfo = room ? rooms.find((r) => r.id === room) : undefined
   const messages = room ? roomMessages(room) : peer ? dmMessages(peer) : teamMessages
@@ -360,7 +360,7 @@ function ChatBody({ peer, room }: { peer?: string; room?: string }) {
   const priv = !!(peer || room) // 1:1·그룹은 @호출 없음
   // 말풍선 옆 노란 숫자(안 읽은 사람 수)를 계산할 재료
   const readCtx = {
-    people: db.members.filter((x) => x.teamId === team?.id && x.role !== 'pending'),
+    people: db.members.filter((x) => x.teamId === team?.id && x.role !== 'pending' && !userOf(x.userId).virtual),
     chatReads: db.chatReads,
     dmReads: db.dmReads,
     room: room ? db.rooms?.find((r) => r.id === room) : undefined, // 읽은 시각이 든 원본 방 정보
@@ -1441,7 +1441,7 @@ function GroupAvatar({ ids, size }: { ids: string[]; size: number }) {
  * - 1:1 대화에서 고르면 새 그룹 대화방, 그룹 대화방에서 고르면 그 방에 초대
  */
 function InviteSheet({ locked, group, onClose, onDone }: { locked: string[]; group: boolean; onClose: () => void; onDone: (ids: string[]) => void }) {
-  const { tableMembers, userOf, me } = useStore()
+  const { chatMembers: tableMembers, userOf, me } = useStore()
   const { isMobile } = useUI()
   useEsc(onClose)
   const [picked, setPicked] = useState<string[]>([])

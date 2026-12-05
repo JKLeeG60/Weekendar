@@ -175,7 +175,7 @@ export function MobileMain() {
 }
 
 function MobileTeam() {
-  const { db, me, myMember, tableMembers, userOf, solo, myTeams, online, absences } = useStore()
+  const { db, me, myMember, tableMembers, userOf, solo, myTeams, online, absences, canManage } = useStore()
   const { selected, setSelected, openModal } = useUI()
   const act = useEventActions()
   const days = weekDays(selected)
@@ -210,9 +210,10 @@ function MobileTeam() {
   }
 
   const clickable = (m: Member) =>
-    m.userId === me?.id || (m.role === 'leader' && myMember?.role === 'member')
+    m.userId === me?.id || canManage(m.userId) || (m.role === 'leader' && myMember?.role === 'member')
   const onAdd = (m: Member) => {
     if (m.userId === me?.id) openModal({ type: 'event', date: day })
+    else if (canManage(m.userId)) openModal({ type: 'event', date: day, ownerId: m.userId })
     else openModal({ type: 'request', mode: 'add', date: day })
   }
 
@@ -320,6 +321,7 @@ function MobileTeam() {
                           {u.name}
                           {/* 직급: 이름 오른쪽에 글자만 (팀장은 파란 글자) */}
                           {m.role === 'leader' ? <span className="m-title lead">{t('팀장')}</span> : !solo && m.title ? <span className="m-title">{m.title}</span> : null}
+                          {u.virtual && <span className="vtag">{t('가상')}</span>}
                           {mine && !solo && <span className="me-badge">{t('나')}</span>}
                         </strong>
                       </div>
@@ -333,8 +335,8 @@ function MobileTeam() {
                       </span>
                     )}
                     {clickable(m) && (
-                      <button className="m-add" onClick={() => onAdd(m)} aria-label={mine ? t('일정 추가') : t('팀장에게 일정 요청')}>
-                        <Icon name="plus" size={14} /> {mine ? t('추가') : t('요청')}
+                      <button className="m-add" onClick={() => onAdd(m)} aria-label={mine || canManage(m.userId) ? t('일정 추가') : t('팀장에게 일정 요청')}>
+                        <Icon name="plus" size={14} /> {mine || canManage(m.userId) ? t('추가') : t('요청')}
                       </button>
                     )}
                   </header>

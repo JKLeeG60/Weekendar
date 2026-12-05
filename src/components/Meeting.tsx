@@ -15,7 +15,7 @@ export function AttendeeField({ value, onChange, onFind, label, note, locked, ow
   /** 일정 주인 (목록에서 뺄 사람, 기본은 나). 팀장 일정 요청이면 팀장 */
   ownerId?: string
 }) {
-  const { me, tableMembers, userOf } = useStore()
+  const { me, chatMembers: tableMembers, userOf } = useStore()
   const [open, setOpen] = useState(false)
   const owner = ownerId ?? me?.id
   const others = tableMembers.filter((m) => m.userId !== owner && m.role !== 'pending')

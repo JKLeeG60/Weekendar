@@ -2923,3 +2923,13 @@ button.pick { font: inherit; }
 .update-bar { position: fixed; top: calc(env(safe-area-inset-top) + 0.6rem); left: 50%; transform: translateX(-50%); z-index: 200; display: flex; align-items: center; gap: 0.7rem; padding: 0.5rem 0.5rem 0.5rem 1rem; border-radius: 999px; background: var(--surface); box-shadow: var(--shadow); border: 1px solid var(--line-soft); font-size: 0.88rem; white-space: nowrap; animation: rrin 0.2s ease; }
 .update-bar[popover] { right: auto; bottom: auto; margin: 0; color: var(--text); }
 .update-bar button { padding: 0.35rem 0.8rem; border-radius: 999px; background: var(--accent); color: #fff; font-weight: 600; font-size: 0.84rem; }
+
+/* 가상 팀원: 이름 옆 회색 '가상' 표시, 일정 창 위 주인 안내, 팀 관리 추가 줄 */
+.vtag { display: inline-flex; align-items: center; margin-left: 0.3rem; padding: 0.05rem 0.42rem; border-radius: 999px; font-size: 0.68rem; font-weight: 600; line-height: 1.5; color: var(--muted); background: rgba(120, 120, 128, 0.14); vertical-align: middle; white-space: nowrap; }
+.virt-owner { display: flex; align-items: center; gap: 0.4rem; padding: 0.55rem 0.8rem; border-radius: 12px; background: color-mix(in srgb, var(--accent) 9%, transparent); font-size: 0.86rem; }
+.virt-owner b { color: var(--accent); font-weight: 600; }
+.virt-owner .vtag { margin-left: 0; }
+.virt-owner > span:last-child { color: var(--muted); }
+.virt-add input:first-child { flex: 2; min-width: 0; }
+.virt-add input:nth-child(2) { flex: 1; min-width: 0; }
+.virt-add { max-width: 30rem; }

@@ -350,6 +350,10 @@ export interface Store {
   isLeader: boolean
   /** 표에 표시되는 구성원 (팀장 먼저, 이후 sort 순) */
   tableMembers: Member[]
+  /** 대화·참석자 고르기에 쓰는 구성원 (가상 팀원 제외) */
+  chatMembers: Member[]
+  /** 이 사람의 일정을 내가 대신 관리할 수 있는지 (가상 팀원 + 내가 관리자·팀장) */
+  canManage: (userId: string) => boolean
   userOf: (id: string) => User
   unreadCount: number
   // 인증/온보딩
@@ -397,13 +401,16 @@ export interface Store {
   updateMember: (userId: string, patch: Partial<Member>) => void
   moveMember: (userId: string, dir: -1 | 1) => void
   removeMember: (userId: string) => void
+  /** 가상 팀원 추가 (관리자) */
+  addVirtualMember: (name: string, title: string) => void
   /** 내가 팀에서 나가기 (내 일정·할 일·대기 요청 삭제, 혼자 남은 관리자면 팀도 삭제)
    *  관리자는 newAdmin(관리자를 넘겨받을 사람)을 지정해야 나갈 수 있음 */
   leaveTeam: (newAdmin?: string) => void
   /** 관리자 넘기기: 지정한 구성원이 관리자가 되고 나는 일반 구성원이 됨 */
   transferAdmin: (userId: string) => void
   // 일정
-  addEvent: (e: Omit<EventItem, 'id' | 'ownerId'>) => void
+  /** ownerId: 가상 팀원의 일정을 대신 넣을 때 그 사람 id (없으면 나) */
+  addEvent: (e: Omit<EventItem, 'id' | 'ownerId'>, ownerId?: string) => void
   updateEvent: (id: string, patch: Partial<EventItem>) => void
   deleteEvent: (id: string) => void
   /** 초대받은 회의에 참석 / 불참 (불참이면 만든 사람에게 알림) */
@@ -660,6 +667,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     const tableMembers = db.members
       .filter((m) => m.teamId === myMember?.teamId && (m.role === 'leader' || m.role === 'member'))
       .sort((a, b) => (a.role === 'leader' ? -1 : b.role === 'leader' ? 1 : a.sort - b.sort))
+    const isVirtual = (id: string) => !!db.users.find((u) => u.id === id)?.virtual
+    const chatMembers = tableMembers.filter((m) => !isVirtual(m.userId))
+    const canManage = (id: string) => isVirtual(id) && (isAdmin || isLeader) && tableMembers.some((m) => m.userId === id)
 
     const unreadCount =
       db.notices.filter((n) => n.userId === db.currentUserId && !n.read).length
@@ -704,7 +714,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       messages, chatUnread, chatMentions, dmThreads: threads, dmUnread, dmMessages, rooms, roomMessages,
       // 요청은 지금 보고 있는 팀 것만 (실서비스는 서버 권한 규칙이 팀별로 나눠 준다)
       db: { ...db, requests: db.requests.filter((r) => db.members.some((m) => m.userId === r.leaderId && m.teamId === myMember?.teamId && m.role === 'leader')) },
-      me, myMember, team, myTeams, solo, isAdmin, isLeader, tableMembers, userOf, unreadCount,
+      me, myMember, team, myTeams, solo, isAdmin, isLeader, tableMembers, chatMembers, canManage, userOf, unreadCount,
       // 체험 모드: 나와 팀장 한 명을 접속 중으로 보여 준다
       typingIn: typing.typingIn,
       sendTyping: typing.send,
@@ -904,6 +914,21 @@ export function StoreProvider({ children }: { children: ReactNode }) {
             events: gone ? p.events.filter((e) => e.ownerId !== userId) : p.events,
             todos: gone ? p.todos.filter((t) => t.ownerId !== userId) : p.todos,
             requests: p.requests.filter((r) => r.requesterId !== userId && r.leaderId !== userId),
+            // 가상 팀원은 어느 팀에도 없으면 사람 자체를 지운다
+            users: gone && p.users.find((u) => u.id === userId)?.virtual ? p.users.filter((u) => u.id !== userId) : p.users,
+          }
+        }),
+
+      addVirtualMember: (name, title) =>
+        set((p) => {
+          const n = name.trim().slice(0, 40)
+          if (!n || !team || !isAdmin) return p
+          const id = uid()
+          const sort = p.members.filter((m) => m.teamId === team.id).reduce((a, m) => Math.max(a, m.sort), -1) + 1
+          return {
+            ...p,
+            users: [...p.users, { id, name: n, email: '', virtual: true }],
+            members: [...p.members, { userId: id, teamId: team.id, role: 'member', isAdmin: false, title: title.trim().slice(0, 20), sort, joinedAt: Date.now() }],
           }
         }),
 
@@ -961,10 +986,13 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           }
         }),
 
-      addEvent: (e) =>
+      addEvent: (e, ownerId) =>
         set((p) => {
+          // 가상 팀원 일정: 그 사람 이름으로, 항상 팀에 공유, 참석자 없음
+          const owner = ownerId && canManage(ownerId) ? ownerId : p.currentUserId!
+          const virt = owner !== p.currentUserId
           // 참석자는 모두 "응답 대기"로 시작 (나는 빼고)
-          const ev: EventItem = { ...e, id: uid(), ownerId: p.currentUserId!, attendees: cleanAttendees(e.attendees, p.currentUserId, []) }
+          const ev: EventItem = { ...e, id: uid(), ownerId: owner, ...(virt ? { shared: true, attendees: [] } : { attendees: cleanAttendees(e.attendees, p.currentUserId, []) }) }
           return syncMeeting({ ...p, events: [...p.events, ev] }, undefined, ev)
         }),
       updateEvent: (id, patch) =>

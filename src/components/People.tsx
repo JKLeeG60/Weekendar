@@ -81,7 +81,7 @@ export function MonthView({ userId, date }: { userId: string; date?: string }) {
 }
 
 export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { userId: string; date?: string; embedded?: boolean }) {
-  const { db, me, myMember, userOf, tableMembers } = useStore()
+  const { db, me, myMember, userOf, tableMembers, canManage } = useStore()
   const { closeModal, openLayer, openModal, setSelected, selected, isMobile, monthView, setMonthView } = useUI()
   // 창일 때는 월간 일정 위에 겹쳐 열고, 팀 표 자리(월간 보기)일 때는 보통 창으로 연다
   const open = embedded ? openModal : openLayer
@@ -143,11 +143,13 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
 
   // 일정 추가: 내 달력은 바로 추가, 팀장 달력은 팀원이 요청, 다른 팀원 달력은 추가 없음
   const leaderCal = tableMembers.find((x) => x.userId === userId)?.role === 'leader' && myMember?.role === 'member'
-  const canAdd = mine || leaderCal
-  const addLabel = mine ? t('일정 추가') : t('일정 요청')
+  const manage = canManage(userId) // 가상 팀원: 관리자·팀장이 바로 추가
+  const canAdd = mine || manage || leaderCal
+  const addLabel = mine || manage ? t('일정 추가') : t('일정 요청')
   const add = (d: string) => {
     // 월간 일정은 뒤에 그대로 두고 그 위에 추가 창을 연다 (저장하거나 닫으면 월간 일정만 남는다)
     if (mine) open({ type: 'event', date: d })
+    else if (manage) open({ type: 'event', date: d, ownerId: userId })
     else open({ type: 'request', mode: 'add', date: d })
   }
   const goWeek = (d: string) => {

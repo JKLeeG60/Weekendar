@@ -39,7 +39,7 @@ function spansOf(events: EventItem[], days: string[]): { spans: Span[]; lanes: n
 }
 
 export function TeamTable() {
-  const { db, me, myMember, tableMembers, userOf, solo, online, absences } = useStore()
+  const { db, me, myMember, tableMembers, userOf, solo, online, absences, canManage } = useStore()
   const { selected, openModal } = useUI()
   // 토·일 접기 (나만): 팀이 토·일을 표시할 때만 쓸 수 있다
   const fold = useWeekendFold()
@@ -128,10 +128,11 @@ export function TeamTable() {
 
   function onCell(m: Member, day: string) {
     if (m.userId === me?.id) openModal({ type: 'event', date: day })
+    else if (canManage(m.userId)) openModal({ type: 'event', date: day, ownerId: m.userId })
     else if (m.role === 'leader' && myMember?.role === 'member') openModal({ type: 'request', mode: 'add', date: day })
   }
   const clickable = (m: Member) =>
-    m.userId === me?.id || (m.role === 'leader' && myMember?.role === 'member')
+    m.userId === me?.id || canManage(m.userId) || (m.role === 'leader' && myMember?.role === 'member')
 
   if (days.length === 0) {
     return <div className="empty-week">{t('이번 주는 표시할 평일이 없어요. (공휴일 제외)')}</div>
@@ -188,6 +189,7 @@ export function TeamTable() {
                       <div className="who-name">
                         {u.name}
                         {m.role === 'leader' && <span className="badge">{t('팀장')}</span>}
+                        {u.virtual && <span className="vtag">{t('가상')}</span>}
                       </div>
                       <div className="who-title">{solo ? t('나') : m.role === 'leader' ? '' : m.title || t('직급 미지정')}</div>
                     </div>
@@ -216,7 +218,7 @@ export function TeamTable() {
                       onClick={() => {
                         onCell(m, d)
                       }}
-                      title={clickable(m) ? (mine ? t('클릭해서 내 일정 추가') : t('클릭해서 팀장에게 일정 요청')) : undefined}
+                      title={clickable(m) ? (mine ? t('클릭해서 내 일정 추가') : canManage(m.userId) ? t('클릭해서 {name}님 일정 추가', { name: u.name }) : t('클릭해서 팀장에게 일정 요청')) : undefined}
                     >
                       {spans.filter((s) => s.from === di).map((s) => {
                         const n = s.to - s.from + 1

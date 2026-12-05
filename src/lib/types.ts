@@ -4,6 +4,8 @@ export interface User {
   id: string
   name: string
   email: string
+  /** 가상 팀원 (로그인 불가, 관리자·팀장이 일정을 대신 관리) */
+  virtual?: boolean
   /** 처음 사용 안내를 이미 봤는지 (false 일 때만 처음 한 번 보여준다. 없으면 본 것으로 취급) */
   tutorialSeen?: boolean
   /** 못 끝낸 할 일을 다음 날로 넘길지 (없으면 켜짐) */

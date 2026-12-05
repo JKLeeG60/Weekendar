@@ -193,7 +193,7 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
     if (editRef.current !== edit0) { void refreshRef.current(); return }
     setDb({
       currentUserId: uid,
-      users: (p.data ?? []).map((x: any) => ({ id: x.id, name: x.name || x.email || tr('이름 없음'), email: x.email ?? '', tutorialSeen: x.tutorial_seen ?? true, todoCarry: x.todo_carry ?? true, briefOn: x.brief_on ?? true, briefTime: x.brief_time ?? '08:30', briefDays: x.brief_days ?? 'weekdays', shortcuts: x.shortcuts ?? {}, termsVersion: x.terms_version ?? 0, weekCardSeen: x.week_card_seen ?? undefined, officePhone: x.office_phone ?? '', mobilePhone: x.mobile_phone ?? '', officeLocation: x.office_location ?? '', photoUrl: x.photo_url ?? undefined })),
+      users: (p.data ?? []).map((x: any) => ({ id: x.id, name: x.name || x.email || tr('이름 없음'), email: x.email ?? '', tutorialSeen: x.tutorial_seen ?? true, todoCarry: x.todo_carry ?? true, briefOn: x.brief_on ?? true, briefTime: x.brief_time ?? '08:30', briefDays: x.brief_days ?? 'weekdays', shortcuts: x.shortcuts ?? {}, termsVersion: x.terms_version ?? 0, weekCardSeen: x.week_card_seen ?? undefined, officePhone: x.office_phone ?? '', mobilePhone: x.mobile_phone ?? '', officeLocation: x.office_location ?? '', photoUrl: x.photo_url ?? undefined, virtual: !!x.virtual })),
       teams: (t.data ?? []).map((x: any) => ({ id: x.id, name: x.name, inviteCode: x.invite_code, chatRetentionDays: x.chat_retention_days ?? null, personal: !!x.personal, autoApprove: x.auto_approve ?? 'none', showWeekend: !!x.show_weekend })),
       members: (m.data ?? []).map(memberFrom),
       events: (e.data ?? []).map((x: any) => { const ev = evFrom(x); const a = attendeesOf.get(ev.id); return a ? { ...ev, attendees: a } : ev }),
@@ -379,6 +379,9 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
     const tableMembers = db.members
       .filter((m) => m.teamId === myMember?.teamId && (m.role === 'leader' || m.role === 'member'))
       .sort((a, b) => (a.role === 'leader' ? -1 : b.role === 'leader' ? 1 : a.sort - b.sort))
+    const isVirtual = (id: string) => !!db.users.find((u) => u.id === id)?.virtual
+    const chatMembers = tableMembers.filter((m) => !isVirtual(m.userId))
+    const canManage = (id: string) => isVirtual(id) && (isAdmin || isLeader) && tableMembers.some((m) => m.userId === id)
     const unreadCount = db.notices.filter((n) => n.userId === db.currentUserId && !n.read).length
     const me_id = db.currentUserId!
     const inTeam = db.messages.filter((m) => m.teamId === myMember?.teamId)
@@ -437,7 +440,7 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
     }
 
     return {
-      mode: 'cloud', loading, db, refresh, messages, chatUnread, chatMentions, dmThreads: threads, dmUnread, dmMessages, rooms, roomMessages, me, myMember, team, myTeams, solo, online, typingIn: typing.typingIn, sendTyping: typing.send, isAdmin, isLeader, tableMembers, userOf, unreadCount,
+      mode: 'cloud', loading, db, refresh, messages, chatUnread, chatMentions, dmThreads: threads, dmUnread, dmMessages, rooms, roomMessages, me, myMember, team, myTeams, solo, online, typingIn: typing.typingIn, sendTyping: typing.send, isAdmin, isLeader, tableMembers, chatMembers, canManage, userOf, unreadCount,
       pages: [...(db.pages ?? [])].sort((a, b) => a.position - b.position),
 
       loginGoogle: () => {
@@ -827,15 +830,19 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
 
       // 구성원 삭제: 소속과 함께 그 사람의 일정·할 일·대기 요청까지 서버 함수가 한 번에 정리
       removeMember: (userId) => run(() => supabase.rpc('remove_member', { p_user: userId })) as unknown as void,
+      addVirtualMember: (name, title) => run(() => supabase.rpc('add_virtual_member', { p_name: name.trim(), p_title: title.trim() })) as unknown as void,
       leaveTeam: (newAdmin) => run(() => supabase.rpc('leave_team', { p_new_admin: newAdmin ?? null })) as unknown as void,
       transferAdmin: (userId) => run(() => supabase.rpc('transfer_admin', { p_user: userId })) as unknown as void,
 
-      addEvent: (e) => {
+      addEvent: (e, ownerId) => {
         // 참석자를 붙이려면 일정 id 가 먼저 있어야 해서, id 를 여기서 만든다
         const id = crypto.randomUUID()
-        const who = (e.attendees ?? []).map((a) => a.userId)
+        // 가상 팀원 일정: 그 사람 이름으로, 항상 공유, 참석자 없음 (서버도 같은 규칙으로 막는다)
+        const owner = ownerId && canManage(ownerId) ? ownerId : me_id
+        const virt = owner !== me_id
+        const who = virt ? [] : (e.attendees ?? []).map((a) => a.userId)
         return run(async () => {
-          const r = await supabase.from('events').insert({ ...evTo(e), id, owner_id: me_id })
+          const r = await supabase.from('events').insert({ ...evTo(virt ? { ...e, shared: true } : e), id, owner_id: owner })
           if (r.error || who.length === 0) return r
           return supabase.rpc('set_attendees', { p_event: id, p_users: who })
         }) as unknown as void

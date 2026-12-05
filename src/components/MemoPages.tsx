@@ -498,7 +498,7 @@ export function DayMenu({ date, onSearch, onClear }: { date: string; onSearch: (
         <ForwardPicker
           title={t('메모 보내기')}
           preview={'📄 ' + mdFileName(title, title)}
-          targets={tableMembers.filter((x) => x.userId !== me?.id && x.role !== 'pending').map((x) => ({ id: x.userId, name: userOf(x.userId).name, sub: x.role === 'leader' ? t('팀장') : x.title }))}
+          targets={tableMembers.filter((x) => x.userId !== me?.id && x.role !== 'pending' && !userOf(x.userId).virtual).map((x) => ({ id: x.userId, name: userOf(x.userId).name, sub: x.role === 'leader' ? t('팀장') : x.title }))}
           onSend={sendTo}
           onClose={() => setSend(false)}
         />
@@ -572,7 +572,7 @@ export function PageMenu({ id, onPage, onGone, onSearch }: { id: string; onPage:
         <ForwardPicker
           title={t('메모 보내기')}
           preview={'📄 ' + mdFileName(page?.title ?? '', t('제목 없음')) + (descOf(pages, id).size ? ' · ' + t('하위 메모 {n}개 포함', { n: descOf(pages, id).size }) : '')}
-          targets={tableMembers.filter((x) => x.userId !== me?.id && x.role !== 'pending').map((x) => ({ id: x.userId, name: userOf(x.userId).name, sub: x.role === 'leader' ? t('팀장') : x.title }))}
+          targets={tableMembers.filter((x) => x.userId !== me?.id && x.role !== 'pending' && !userOf(x.userId).virtual).map((x) => ({ id: x.userId, name: userOf(x.userId).name, sub: x.role === 'leader' ? t('팀장') : x.title }))}
           onSend={sendTo}
           onClose={() => setSend(false)}
         />

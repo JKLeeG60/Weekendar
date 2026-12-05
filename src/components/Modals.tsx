@@ -62,7 +62,7 @@ export function Modals() {
 function ModalSwitch({ modal }: { modal: ModalState }) {
   if (!modal) return null
   switch (modal.type) {
-    case 'event': return <EventModal date={modal.date} start={modal.start} occ={modal.event} titleHint={modal.title} sharedHint={modal.shared} draft={modal.draft} />
+    case 'event': return <EventModal date={modal.date} start={modal.start} occ={modal.event} titleHint={modal.title} sharedHint={modal.shared} draft={modal.draft} ownerId={modal.ownerId} />
     case 'detail': return <EventDetail occ={modal.occ} />
     case 'request': return <RequestModal mode={modal.mode} date={modal.date} occ={modal.occ} />
     case 'day': return <DayModal userId={modal.userId} date={modal.date} />
@@ -158,10 +158,13 @@ function WhenFields({ allDay, setAllDay, d, setD, endDate, setEndDate, start, se
   )
 }
 
-function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft }: { date: string; start?: string; occ?: Occurrence; titleHint?: string; sharedHint?: boolean; draft?: Partial<EventItem> }) {
-  const { db, addEvent, updateEvent, deleteEvent, mode, me, solo, meetingRooms } = useStore()
+function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft, ownerId }: { date: string; start?: string; occ?: Occurrence; titleHint?: string; sharedHint?: boolean; draft?: Partial<EventItem>; ownerId?: string }) {
+  const { db, addEvent, updateEvent, deleteEvent, mode, me, solo, meetingRooms, canManage, userOf } = useStore()
   const { closeModal, showToast } = useUI()
   const base: EventItem | undefined = occ ? db.events.find((e) => e.id === occ.baseId) : undefined
+  // 가상 팀원의 일정을 대신 넣거나 고치는 중인지 (휴가도 바로 넣을 수 있고, 참석자·알림·구글 캘린더는 없다)
+  const owner = base?.ownerId ?? ownerId ?? me?.id ?? ''
+  const virt = owner !== me?.id && canManage(owner)
   const [title, setTitle] = useState(draft?.title ?? base?.title ?? titleHint ?? '')
   const [d, setD] = useState(draft?.date ?? base?.date ?? date)
   const [start, setStart] = useState(draft?.start ?? base?.start ?? startHint ?? '09:00')
@@ -184,7 +187,7 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft 
   const badBase = !title.trim() || (multi ? endDate < d : end <= start)
   // 회의 참석자 (나는 빼고). 여러 날 일정·혼자 쓰기에는 없다
   const [att, setAtt] = useState<string[]>((draft?.attendees ?? base?.attendees ?? []).map((a) => a.userId))
-  const withAtt = !solo && !multi
+  const withAtt = !solo && !multi && !virt
   // 회의실 예약 (여러 날 일정에는 없음)
   const [roomId, setRoomId] = useState<string | undefined>(draft && 'roomId' in draft ? draft.roomId : base?.roomId)
   const useRooms = !solo && !multi && meetingRooms.length > 0
@@ -206,16 +209,17 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft 
   function save() {
     const room = useRooms && roomId && meetingRooms.some((r) => r.id === roomId) ? roomId : undefined
     const data = multi
-      ? { title: title.trim(), date: d, endDate, start: '00:00', end: '23:59', place: place.trim(), category, repeat: 'none' as Repeat, shared, remind: undefined, gcal, roomId: undefined }
-      : { title: title.trim(), date: d, endDate: undefined, start, end, place: place.trim(), category, repeat, shared, remind, gcal, roomId: room }
+      ? { title: title.trim(), date: d, endDate, start: '00:00', end: '23:59', place: place.trim(), category, repeat: 'none' as Repeat, shared: virt || shared, remind: undefined, gcal: !virt && gcal, roomId: undefined }
+      : { title: title.trim(), date: d, endDate: undefined, start, end, place: place.trim(), category, repeat, shared: virt || shared, remind: virt ? undefined : remind, gcal: !virt && gcal, roomId: room }
     if (data.remind !== undefined) askNotifyPermission()
     // 참석자: 있거나 원래 있었을 때만 보낸다 (응답은 저장소가 그대로 지킨다)
     const people = withAtt ? att : []
     const attendees = people.length || base?.attendees?.length ? { attendees: people.map((u) => ({ userId: u, status: 'pending' as const })) } : {}
-    void (base ? updateEvent(base.id, { ...data, ...attendees }) : addEvent({ ...data, ...attendees }))
+    void (base ? updateEvent(base.id, { ...data, ...attendees }) : addEvent({ ...data, ...attendees }, virt ? owner : undefined))
     closeModal()
     const invited = people.filter((u) => !base?.attendees?.some((a) => a.userId === u)).length
     showToast(invited > 0 ? t('일정을 저장하고 {n}명에게 초대를 보냈어요.', { n: invited })
+      : virt ? t('{name}님의 일정을 저장했어요.', { name: userOf(owner).name })
       : solo ? t('일정을 저장했어요.') : shared ? t('일정을 저장했어요. 팀 표에 공유됩니다.') : t('일정을 저장했어요. 나만 볼 수 있습니다.'))
   }
 
@@ -271,6 +275,13 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft 
       }
     >
       <div className="form">
+        {virt && (
+          <div className="virt-owner">
+            <Avatar uid={owner} name={userOf(owner).name} size={22} />
+            <b>{userOf(owner).name}</b><span className="vtag">{t('가상')}</span>
+            <span>{base ? t('님의 일정이에요') : t('님의 일정으로 추가돼요')}</span>
+          </div>
+        )}
         <input className="title-input" autoFocus data-autofocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('제목 (예: 주간회의)')} />
         {withAtt && <AttendeeField value={att} onChange={setAtt} onFind={() => { setPick(null); setFinding(true) }} />}
         <div className="group">
@@ -299,29 +310,29 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft 
           <div className="gr col">
             <span>{t('카테고리')}</span>
             <div className="seg">
-              {catsFor(base?.category).map((c) => (
+              {(virt ? CATS : catsFor(base?.category)).map((c) => (
                 <button key={c} type="button" data-cat={c} className={'seg-item' + (category === c ? ' on' : '')} onClick={() => pickCategory(c)}>
                   {t(CATEGORY_LABEL[c])}
                 </button>
               ))}
             </div>
-            <AbsHint />
+            {!virt && <AbsHint />}
           </div>
-          {!multi && <label className="gr">
+          {!multi && !virt && <label className="gr">
             <span>{t('알림')}</span>
             <select value={remind === undefined ? '' : String(remind)} onChange={(e) => setRemind(e.target.value === '' ? undefined : Number(e.target.value))} aria-label={t('미리 알림')}>
               {REMIND_OPTIONS.map(([v, l]) => <option key={l} value={v === undefined ? '' : String(v)}>{t(l)}</option>)}
             </select>
           </label>}
           {/* 혼자 쓸 때는 공유할 팀이 없어 숨긴다 (나중에 팀이 되면 그대로 팀 표에 보이도록 켜 둔 채 저장) */}
-          {!solo && <div className="gr">
+          {!solo && !virt && <div className="gr">
             <div className="gr-text">
               <span>{t('팀에 공유')}</span>
               <small>{shared ? t('팀 주간표에 표시됩니다') : t('내 패널에만 표시됩니다')}</small>
             </div>
             <Switch on={shared} onChange={(v) => setShared(v)} label={t('팀에 공유')} />
           </div>}
-          {mode === 'cloud' && linked !== true ? (
+          {virt ? null : mode === 'cloud' && linked !== true ? (
             <div className="gr">
               <div className="gr-text gcal-text">
                 <span className="gcal-label"><GcalIcon />{t('구글 캘린더')}</span>
@@ -346,7 +357,7 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft 
 
 /* ───────── 일정 상세 ───────── */
 function EventDetail({ occ }: { occ: Occurrence }) {
-  const { me, myMember, userOf, db, deleteEvent, confirmEvent, respondInvite, absences, cancelAbsence } = useStore()
+  const { me, myMember, userOf, db, deleteEvent, confirmEvent, respondInvite, absences, cancelAbsence, canManage } = useStore()
   const { closeModal, openModal, showToast } = useUI()
   // 회의 초대: 내가 초대받았으면 참석 / 불참
   const inv = inviteOf(db.events.find((e) => e.id === occ.baseId) ?? occ, me?.id)
@@ -397,7 +408,7 @@ function EventDetail({ occ }: { occ: Occurrence }) {
             )}
             <button className="btn primary" onClick={() => openModal({ type: 'absence', tab: absOf.kind === 'trip' ? 'trip' : 'leave' })}>{t('부재 관리')}</button>
           </>
-        ) : mine ? (
+        ) : mine || canManage(occ.ownerId) ? (
           <>
             <button className="btn danger-ghost left" onClick={() => { deleteEvent(occ.baseId); closeModal(); showToast(t('일정을 삭제했어요.')) }}>{t('삭제')}</button>
             <button className="btn primary" onClick={() => openModal({ type: 'event', date: occ.date, event: occ })}>{t('수정')}</button>
@@ -713,11 +724,12 @@ function AdminModal() {
               <div key={m.userId} className="member-row">
                 <Avatar uid={m.userId} name={u.name} size={32} />
                 <div className="grow">
-                  <strong>{u.name}{m.isAdmin && <span className="badge admin">{t('관리자')}</span>}</strong>
-                  <small>{u.email}</small>
+                  <strong>{u.name}{m.isAdmin && <span className="badge admin">{t('관리자')}</span>}{u.virtual && <span className="vtag">{t('가상')}</span>}</strong>
+                  <small>{u.virtual ? t('로그인하지 않는 팀원 · 관리자와 팀장이 일정을 넣어요') : u.email}</small>
                 </div>
                 <select
                   value={m.role}
+                  disabled={u.virtual}
                   onChange={(e) => updateMember(m.userId, { role: e.target.value as Role, ...(e.target.value === 'leader' ? { title: '팀장' } : {}) })}
                   aria-label={t('역할')}
                 >
@@ -734,7 +746,7 @@ function AdminModal() {
                   <button className="icon-btn tiny" disabled={mi <= 0} onClick={() => moveMember(m.userId, -1)} aria-label={t('위로')}><Icon name="up" size={15} /></button>
                   <button className="icon-btn tiny" disabled={mi < 0 || mi >= movable.length - 1} onClick={() => moveMember(m.userId, 1)} aria-label={t('아래로')}><Icon name="down" size={15} /></button>
                 </span>
-                {m.userId !== me?.id && !m.isAdmin && m.role !== 'pending' ? (
+                {m.userId !== me?.id && !m.isAdmin && m.role !== 'pending' && !u.virtual ? (
                   <button className={'icon-btn tiny key-slot' + (confirm === 'admin:' + m.userId ? ' on' : '')} onClick={() => setConfirm(confirm === 'admin:' + m.userId ? null : 'admin:' + m.userId)} aria-label={t('관리자 넘기기')} title={t('{name}님에게 관리자 넘기기', { name: u.name })}><Icon name="key" size={15} /></button>
                 ) : (
                   <span className="key-slot" />
@@ -742,7 +754,7 @@ function AdminModal() {
                 {m.userId === me?.id ? (
                   <span className="del-slot" />
                 ) : confirm === m.userId ? (
-                  <button className="btn small danger" onClick={() => { removeMember(m.userId); setConfirm(null); showToast(t('{name}님을 팀에서 삭제했어요.', { name: u.name })) }}>{t('정말 삭제')}</button>
+                  <button className="btn small danger" onClick={() => { removeMember(m.userId); setConfirm(null); showToast(u.virtual ? t('{name}님과 일정을 삭제했어요.', { name: u.name }) : t('{name}님을 팀에서 삭제했어요.', { name: u.name })) }}>{t('정말 삭제')}</button>
                 ) : (
                   <button className="icon-btn tiny del-slot" onClick={() => setConfirm(m.userId)} aria-label={t('구성원 삭제')}><Icon name="trash" size={15} /></button>
                 )}
@@ -758,8 +770,35 @@ function AdminModal() {
             )
           })}
         </section>
+
+        <VirtualAdd />
       </div>
     </Modal>
+  )
+}
+
+/* 가상 팀원 추가: 앱을 쓰지 않는 사람을 표에 넣고, 관리자·팀장이 일정을 대신 넣는다 */
+function VirtualAdd() {
+  const { addVirtualMember } = useStore()
+  const { showToast } = useUI()
+  const [name, setName] = useState('')
+  const [title, setTitle] = useState('')
+  const add = () => {
+    const n = name.trim()
+    if (!n) return
+    addVirtualMember(n, title)
+    setName(''); setTitle('')
+    showToast(t('{name}님을 가상 팀원으로 추가했어요.', { name: n }))
+  }
+  return (
+    <section>
+      <h3 className="section-label">{t('가상 팀원 추가')} <small>{t('앱을 쓰지 않는 사람의 일정을 관리자·팀장이 대신 넣어요')}</small></h3>
+      <div className="inline-form virt-add">
+        <input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) add() }} placeholder={t('이름')} aria-label={t('이름')} maxLength={40} />
+        <input value={title} onChange={(e) => setTitle(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && !e.nativeEvent.isComposing) add() }} placeholder={t('직급 (선택)')} aria-label={t('직급')} maxLength={20} />
+        <button className="btn small primary" disabled={!name.trim()} onClick={add}>{t('추가')}</button>
+      </div>
+    </section>
   )
 }
 
