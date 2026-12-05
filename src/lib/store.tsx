@@ -42,7 +42,7 @@ import { TERMS_VERSION } from './legal'
 import { changeOf } from './confirm'
 import { goesTo, respondDemo, syncMeeting } from './attend'
 import { fromMd, mdPreview, parentsOf, SHARE_MAX, toMd, treeOf } from './memoShare'
-import { absenceEvent, absenceNoticeText, approversOf, autoCovers, canApprove, countDays, DEFAULT_LEAVE, deducts, isHalf, leaveSummary, overlaps } from './absence'
+import { absenceEvent, absenceNoticeText, approversOf, autoCovers, canApprove, cancelNeedsOk, countDays, DEFAULT_LEAVE, deducts, isHalf, leaveSummary, overlaps } from './absence'
 
 const KEY = 'weekendar-v1'
 export const uid = () => Math.random().toString(36).slice(2, 10)
@@ -1186,8 +1186,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       },
       decideAbsence: async (id, ok, reason) => {
         const a = (db.absences ?? []).find((x) => x.id === id)
-        if (!a || a.status !== 'pending') return tr('이미 처리된 신청이에요')
+        if (!a || !(a.status === 'pending' || (a.status === 'approved' && a.cancelRequested))) return tr('이미 처리된 신청이에요')
         if (!canApprove(db.members, db.currentUserId, a)) return tr('승인 권한이 없어요')
+        // 취소 요청 처리: 승인하면 일정을 지우고 "취소", 반려하면 휴가 그대로
+        if (a.status === 'approved') {
+          set((p) => {
+            const meId = p.currentUserId!
+            const noun = a.kind === 'trip' ? '출장' : '휴가'
+            const absences = (p.absences ?? []).map((x) => (x.id === id ? { ...x, status: ok ? 'canceled' as const : x.status, cancelRequested: undefined, ...(ok ? { decidedBy: meId } : {}) } : x))
+            const text = ok ? `${noun} 취소가 승인됐어요: ${absenceNoticeText(a)}` : `${noun} 취소 요청이 반려됐어요: ${absenceNoticeText(a)}${reason?.trim() ? ` 사유: ${reason.trim()}` : ''}`
+            const notices = p.notices.map((n) => (n.absenceId === id && n.userId !== a.userId ? { ...n, read: true } : n))
+            return { ...p, absences, events: ok && a.eventId ? p.events.filter((e) => e.id !== a.eventId) : p.events, notices: [{ ...demoNotice(a.userId, 'absence', text), absenceId: id }, ...notices] }
+          })
+          return
+        }
         set((p) => {
           const meId = p.currentUserId!
           const noun = a.kind === 'trip' ? '출장' : '휴가'
@@ -1203,6 +1215,20 @@ export function StoreProvider({ children }: { children: ReactNode }) {
         if (!a || a.userId !== db.currentUserId) return tr('신청을 찾을 수 없어요')
         if (a.status !== 'pending' && a.status !== 'approved') return tr('이미 처리된 신청이에요')
         if (a.status === 'approved' && (a.endDate ?? a.date) < todayStr()) return tr('지난 기간은 취소할 수 없어요')
+        if (a.cancelRequested) return tr('이미 취소를 요청했어요')
+        // 승인받아야 하면 취소 요청만 남기고 승인자에게 알린다 (휴가는 그대로)
+        if (cancelNeedsOk(db.members, db.teams.find((x) => x.id === a.teamId)?.autoApprove, a)) {
+          set((p) => {
+            const name = p.users.find((u) => u.id === a.userId)?.name ?? ''
+            const text = `${name}님이 ${a.kind === 'trip' ? '출장' : '휴가'} 취소를 요청했어요: ${absenceNoticeText(a)}`
+            return {
+              ...p,
+              absences: (p.absences ?? []).map((x) => (x.id === id ? { ...x, cancelRequested: true } : x)),
+              notices: [...approversOf(p.members, a.teamId, a.userId).map((u) => ({ ...demoNotice(u, 'absence', text), absenceId: a.id })), ...p.notices],
+            }
+          })
+          return
+        }
         set((p) => {
           if (a.status === 'approved' && a.eventId) return cancelByEvent({ ...p, events: p.events.filter((e) => e.id !== a.eventId) }, a.eventId)
           const next = { ...p, absences: (p.absences ?? []).map((x) => (x.id === id ? { ...x, status: 'canceled' as const } : x)), notices: p.notices.map((n) => (n.absenceId === id ? { ...n, read: true } : n)) }

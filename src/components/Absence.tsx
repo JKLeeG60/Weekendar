@@ -5,7 +5,7 @@ import { t } from '../lib/i18n'
 import { addDays, holidayName, isWeekend, todayStr } from '../lib/date'
 import type { Absence, AbsenceKind, AutoApprove } from '../lib/types'
 import {
-  absenceLabel, absenceWhen, canApprove, countDays, DEFAULT_LEAVE, deducts, isHalf, KIND_LABEL, LEAVE_KINDS, leaveSummary,
+  absenceLabel, absenceWhen, canApprove, cancelNeedsOk, countDays, DEFAULT_LEAVE, deducts, isHalf, KIND_LABEL, LEAVE_KINDS, leaveSummary,
 } from '../lib/absence'
 import { Avatar, Icon, Modal } from './ui'
 import { PickerField } from './Modals'
@@ -101,11 +101,12 @@ function TripTab({ onNew }: { onNew: () => void }) {
 
 /** 신청 한 줄: 기간 · 종류 / 사유 · 상태 (+ 취소) */
 function AbsenceRow({ a, who }: { a: Absence; who?: string }) {
-  const { cancelAbsence, me } = useStore()
+  const { cancelAbsence, me, db, team } = useStore()
   const { showToast } = useUI()
   const today = todayStr()
   const mine = a.userId === me?.id
-  const cancelable = mine && (a.status === 'pending' || (a.status === 'approved' && (a.endDate ?? a.date) >= today))
+  const cancelable = mine && !a.cancelRequested && (a.status === 'pending' || (a.status === 'approved' && (a.endDate ?? a.date) >= today))
+  const ask = cancelNeedsOk(db.members, team?.autoApprove, a) // 승인된 건은 팀장 승인을 받아 취소
   const sub = a.status === 'rejected' && a.rejectReason ? t('반려 · "{r}"', { r: a.rejectReason }) : a.reason
   const days = a.kind === 'trip' ? (a.endDate && a.endDate > a.date ? t('{n}일', { n: num(a.days) }) : t('당일')) : ''
   return (
@@ -115,13 +116,13 @@ function AbsenceRow({ a, who }: { a: Absence; who?: string }) {
         <b>{who ? `${who} · ` : ''}{absenceWhen(a)} · {a.kind === 'trip' ? a.place : absenceLabel(a)}</b>
         {(sub || days) && <small>{[sub, days].filter(Boolean).join(' · ')}</small>}
       </div>
-      <span className={'abs-st ' + a.status}>{t(STATUS_LABEL[a.status])}{a.auto && a.status === 'approved' ? ` · ${t('자동')}` : ''}</span>
+      <span className={'abs-st ' + (a.cancelRequested ? 'pending' : a.status)}>{a.cancelRequested ? t('취소 요청 중') : t(STATUS_LABEL[a.status])}{a.auto && a.status === 'approved' && !a.cancelRequested ? ` · ${t('자동')}` : ''}</span>
       {cancelable && (
         <button className="link-btn abs-cancel" onClick={async () => {
-          if (!window.confirm(a.status === 'approved' ? t('승인된 신청을 취소할까요? 팀 일정에서도 지워져요.') : t('신청을 취소할까요?'))) return
+          if (!window.confirm(ask ? t('팀장에게 취소를 요청할까요? 승인되면 팀 일정에서 지워져요.') : a.status === 'approved' ? t('승인된 신청을 취소할까요? 팀 일정에서도 지워져요.') : t('신청을 취소할까요?'))) return
           const e = await cancelAbsence(a.id)
-          showToast(e || t('신청을 취소했어요.'))
-        }}>{t('취소')}</button>
+          showToast(e || (ask ? t('취소를 요청했어요. 승인되면 팀 일정에서 지워져요.') : t('신청을 취소했어요.')))
+        }}>{ask ? t('취소 요청') : t('취소')}</button>
       )}
     </div>
   )
@@ -184,14 +185,14 @@ export function DecideCard({ a, onDone }: { a: Absence; onDone?: () => void }) {
   const others = new Set(absences.filter((x) => x.id !== a.id && x.userId !== a.userId && x.status === 'approved' && x.date <= end && (x.endDate ?? x.date) >= a.date).map((x) => x.userId)).size
   const decide = async (ok: boolean) => {
     const e = await decideAbsence(a.id, ok, ok ? undefined : reason.trim() || undefined)
-    showToast(e || (ok ? t('승인했어요. 팀 일정에 반영돼요.') : t('반려했어요.')))
+    showToast(e || (a.cancelRequested ? (ok ? t('취소를 승인했어요. 팀 일정에서 지웠어요.') : t('취소 요청을 반려했어요. 휴가는 그대로예요.')) : ok ? t('승인했어요. 팀 일정에 반영돼요.') : t('반려했어요.')))
     onDone?.()
   }
   return (
     <div className="abs-card" data-kind={a.kind}>
       <span className="abs-dot" />
       <div className="abs-row-main">
-        <b>{userOf(a.userId).name} · {a.kind === 'trip' ? t('{place} 출장', { place: a.place }) : absenceLabel(a)}</b>
+        <b>{userOf(a.userId).name} · {a.kind === 'trip' ? t('{place} 출장', { place: a.place }) : absenceLabel(a)}{a.cancelRequested && <span className="abs-cancel-tag">{t('취소 요청')}</span>}</b>
         <small>{absenceWhen(a)}{a.reason ? ` · ${a.reason}` : ''}{others ? ` · ${t('그 기간 부재 {n}명', { n: others })}` : ''}</small>
         {rejecting ? (
           <div className="req-reject">

@@ -233,6 +233,8 @@ export interface Absence {
   /** 자동 승인으로 처리됨 */
   auto?: boolean
   eventId?: string
+  /** 승인된 휴가·출장을 본인이 취소 요청함 (승인자가 승인하면 취소, 그 전까지는 휴가 유지) */
+  cancelRequested?: boolean
   createdAt: number
 }
 

@@ -31,6 +31,7 @@ import { StarPick, starsOf } from './PersonalPanel'
 import { connectGcal, gcalStatus } from '../lib/gcal'
 import { PlaceRoomField, RoomAdmin, RoomClash, useRoomBookings } from './RoomPick'
 import { roomClash } from '../lib/rooms'
+import { cancelNeedsOk } from '../lib/absence'
 
 const CATS = Object.keys(CATEGORY_LABEL) as Category[]
 /** 휴가·반차·출장은 부재 관리에서 신청한다 (이미 그 분류인 일정을 고칠 때만 보인다) */
@@ -357,7 +358,7 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft,
 
 /* ───────── 일정 상세 ───────── */
 function EventDetail({ occ }: { occ: Occurrence }) {
-  const { me, myMember, userOf, db, deleteEvent, confirmEvent, respondInvite, absences, cancelAbsence, canManage } = useStore()
+  const { me, myMember, team, userOf, db, deleteEvent, confirmEvent, respondInvite, absences, cancelAbsence, canManage } = useStore()
   const { closeModal, openModal, showToast } = useUI()
   // 회의 초대: 내가 초대받았으면 참석 / 불참
   const inv = inviteOf(db.events.find((e) => e.id === occ.baseId) ?? occ, me?.id)
@@ -399,11 +400,15 @@ function EventDetail({ occ }: { occ: Occurrence }) {
         ) : mine && absOf ? (
           // 휴가·출장 신청으로 생긴 일정: 고치기는 부재 관리에서, 지우면 신청 취소
           <>
-            {(absOf.endDate ?? absOf.date) >= todayStr() && (
+            {absOf.cancelRequested ? (
+              <span className="foot-note left">{t('취소 요청 중 · 승인되면 지워져요')}</span>
+            ) : (absOf.endDate ?? absOf.date) >= todayStr() && (
               <button className="btn danger-ghost left" onClick={async () => {
-                if (!window.confirm(t('승인된 신청을 취소할까요? 팀 일정에서도 지워져요.'))) return
+                // 팀장(승인자) 승인이 필요하면 취소 요청, 아니면 바로 취소
+                const ask = cancelNeedsOk(db.members, team?.autoApprove, absOf)
+                if (!window.confirm(ask ? t('팀장에게 취소를 요청할까요? 승인되면 팀 일정에서 지워져요.') : t('승인된 신청을 취소할까요? 팀 일정에서도 지워져요.'))) return
                 const e = await cancelAbsence(absOf.id)
-                closeModal(); showToast(e || t('신청을 취소했어요.'))
+                closeModal(); showToast(e || (ask ? t('취소를 요청했어요. 승인되면 팀 일정에서 지워져요.') : t('신청을 취소했어요.')))
               }}>{absOf.kind === 'trip' ? t('출장 취소') : t('휴가 취소')}</button>
             )}
             <button className="btn primary" onClick={() => openModal({ type: 'absence', tab: absOf.kind === 'trip' ? 'trip' : 'leave' })}>{t('부재 관리')}</button>

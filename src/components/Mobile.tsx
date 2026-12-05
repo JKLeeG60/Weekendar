@@ -328,9 +328,10 @@ function MobileTeam() {
                     </button>
                     {(off || wait.length > 0) && (
                       <span className="off-tags m-off">
-                        {off?.leave && <span className="off-tag leave">🌴 {leaveName(off.leave)}</span>}
-                        {off?.half && <span className="off-tag half">{t(off.half.title)}</span>}
-                        {off?.trip && <span className="off-tag trip">✈︎ {t('출장')}{off.trip.place ? ` · ${off.trip.place}` : ''}</span>}
+                        {/* 누르면 그 휴가·출장 상세 (본인은 여기서 취소·취소 요청) */}
+                        {off?.leave && <button className="off-tag leave" onClick={() => openModal({ type: 'detail', occ: off.leave! })}>🌴 {leaveName(off.leave)}</button>}
+                        {off?.half && <button className="off-tag half" onClick={() => openModal({ type: 'detail', occ: off.half! })}>{t(off.half.title)}</button>}
+                        {off?.trip && <button className="off-tag trip" onClick={() => openModal({ type: 'detail', occ: off.trip! })}>✈︎ {t('출장')}{off.trip.place ? ` · ${off.trip.place}` : ''}</button>}
                         {wait.map((a) => <span key={a.id} className="off-tag wait" data-kind={a.kind === 'trip' ? 'trip' : a.kind === 'am' || a.kind === 'pm' ? 'half' : 'leave'}>{a.kind === 'trip' ? t('출장') : t(KIND_LABEL[a.kind])} · {t('대기')}</span>)}
                       </span>
                     )}

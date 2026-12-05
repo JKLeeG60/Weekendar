@@ -83,7 +83,7 @@ const absenceFrom = (x: any): Absence => ({
   id: x.id, teamId: x.team_id, userId: x.user_id, kind: x.kind, date: x.date, ...(x.end_date ? { endDate: x.end_date } : {}),
   place: x.place ?? '', reason: x.reason ?? '', days: Number(x.days), status: x.status,
   ...(x.reject_reason ? { rejectReason: x.reject_reason } : {}), ...(x.decided_by ? { decidedBy: x.decided_by } : {}),
-  ...(x.auto ? { auto: true } : {}), ...(x.event_id ? { eventId: x.event_id } : {}), createdAt: Date.parse(x.created_at),
+  ...(x.auto ? { auto: true } : {}), ...(x.event_id ? { eventId: x.event_id } : {}), ...(x.cancel_requested_at ? { cancelRequested: true } : {}), createdAt: Date.parse(x.created_at),
 })
 
 const schedFrom = (x: any): ScheduledMessage => ({
