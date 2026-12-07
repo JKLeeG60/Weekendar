@@ -2936,3 +2936,10 @@ button.pick { font: inherit; }
 /* 휴가 취소 요청 표시 (승인 카드 이름 옆) */
 .abs-cancel-tag { display: inline-flex; margin-left: 0.4rem; padding: 0.05rem 0.45rem; border-radius: 999px; font-size: 0.7rem; font-weight: 600; color: #d70015; background: rgba(255, 59, 48, 0.12); vertical-align: middle; }
 .foot-note.left { align-self: center; }
+
+/* 가상 팀원 참석 · PC 월간 팀 전체 보기 */
+.att-chip .vtag { margin-left: 0; }
+.att-opt .badge { margin-left: 0.3rem; }
+.mo-all-av { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
+.mo-chip-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mo-chip-who { flex: none; font-size: 0.66rem; color: var(--muted); font-weight: 500; margin-left: auto; }

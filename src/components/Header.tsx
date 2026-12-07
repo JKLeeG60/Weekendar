@@ -36,7 +36,7 @@ export function Header({ mobileTitle, eyebrow, teamMenu }: { mobileTitle?: strin
         {!isMobile && mobileTitle === undefined && (
           <div className="view-seg" role="tablist" aria-label={t('보기')}>
             <button role="tab" aria-selected={!monthView && !roomView} className={!monthView && !roomView ? 'on' : ''} onClick={() => { setMonthView(null); setRoomView(false) }}>{solo ? t('주간 일정') : t('팀 일정')}</button>
-            <button role="tab" aria-selected={!!monthView} className={monthView ? 'on' : ''} onClick={() => { if (!monthView && me) openModal({ type: 'month', userId: me.id }) }}>{t('월간 일정')}</button>
+            <button role="tab" aria-selected={!!monthView} className={monthView ? 'on' : ''} onClick={() => { if (!monthView && me) openModal({ type: 'month', userId: solo ? me.id : 'all' }) }}>{t('월간 일정')}</button>
             {!solo && <button role="tab" aria-selected={roomView} className={roomView ? 'on' : ''} onClick={() => setRoomView(true)}>{t('회의실')}</button>}
           </div>
         )}

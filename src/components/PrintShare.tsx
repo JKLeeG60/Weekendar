@@ -4,6 +4,7 @@ import { useUI } from '../lib/ui'
 import { t } from '../lib/i18n'
 import { fmtHead, holidayLabel, holidayName, isoWeek, monthGrid, monthTitle, parse, weekDays, weekPill, weekRangeLabel, mondayOf } from '../lib/date'
 import { occurrencesOn } from '../lib/events'
+import { dedupeTeamOccurrences, goesTo, inRowOf, whoSummary } from '../lib/attend'
 import { monthlyHtml, printPage, sharePage, weeklyHtml } from '../lib/print'
 import { Icon } from './ui'
 
@@ -24,19 +25,30 @@ export function usePrintJob() {
     const d = parse(monthView.date ?? selected)
     const ym = monthView.ym ?? { y: d.getFullYear(), m: d.getMonth() }
     const userId = monthView.userId
+    const isAll = userId === 'all'
     const mine = userId === me?.id
-    // 다른 사람은 팀에 공유한 일정만, 나는 전부 (월간 화면과 같게)
-    const evs = db.events.filter((e) => e.ownerId === userId && (mine || e.shared))
+    const teamIds = new Set(tableMembers.map((x) => x.userId))
+    const nameOf = (id: string) => userOf(id).name
+    // 월간 화면과 같은 기준 (팀 전체는 중복을 하나로 합치고, 개인은 참석 일정 포함)
+    const evs = isAll
+      ? db.events.filter((e) => teamIds.has(e.ownerId) && (e.ownerId === me?.id || e.shared || (!!e.attendees?.length && inRowOf(e, me?.id))))
+      : db.events.filter((e) => goesTo(e, userId) && (mine || e.shared || (!!e.attendees?.length && inRowOf(e, me?.id))))
     let days = monthGrid(ym.y, ym.m)
     if (parse(days[35]).getMonth() !== ym.m) days = days.slice(0, 35)
-    const name = userOf(userId).name
+    const name = isAll ? (teamName || t('팀 전체')) : userOf(userId).name
     const month = monthTitle(ym.y, ym.m)
     const page = monthlyHtml({
       title: t('{name} 월간 일정', { name }),
-      sub: [subOf(userId), teamName].filter(Boolean).join(' · '),
+      sub: isAll ? t('팀 전체') : [subOf(userId), teamName].filter(Boolean).join(' · '),
       month,
       printedAt, printedBy,
-      cells: days.map((x) => ({ day: parse(x).getDate(), out: parse(x).getMonth() !== ym.m, holiday: holidayLabel(x), items: occurrencesOn(evs, x) })),
+      cells: days.map((x) => {
+        const raw = occurrencesOn(evs, x)
+        const items = isAll
+          ? dedupeTeamOccurrences(raw, teamIds).map(({ occ, whoIds }) => ({ ...occ, title: `${occ.title} (${whoSummary(whoIds, nameOf)})` }))
+          : raw
+        return { day: parse(x).getDate(), out: parse(x).getMonth() !== ym.m, holiday: holidayLabel(x), items }
+      }),
     })
     return {
       label: t('{name} · {month} 월간 일정', { name, month }),
@@ -58,7 +70,7 @@ export function usePrintJob() {
     rows: tableMembers.map((m) => ({
       name: userOf(m.userId).name,
       sub: subOf(m.userId),
-      cells: days.map((d) => occurrencesOn(shared.filter((e) => e.ownerId === m.userId), d)),
+      cells: days.map((d) => occurrencesOn(shared.filter((e) => goesTo(e, m.userId)), d)),
     })),
   })
   return {

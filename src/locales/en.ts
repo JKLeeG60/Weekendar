@@ -1348,4 +1348,7 @@ export const EN: Record<string, string | [string, string]> = {
   "출장 취소가 승인됐어요: {what}": "Your trip cancellation was approved: {what}",
   "휴가 취소 요청이 반려됐어요: {what}": "Your time-off cancellation was declined: {what}",
   "출장 취소 요청이 반려됐어요: {what}": "Your trip cancellation was declined: {what}",
+  "팀 전체": "All team",
+  "{name} 외 {n}명": "{name} +{n}",
+  "일정을 저장하고 {n}명의 일정에 반영했어요.": ["Event saved and added to {n} schedule.", "Event saved and added to {n} schedules."],
 }

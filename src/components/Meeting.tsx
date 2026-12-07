@@ -8,17 +8,20 @@ import type { BusyEvent } from '../lib/types'
 import { Avatar, Icon } from './ui'
 
 /** 참석자 칸: 고른 사람 칩 + [+ 추가] 목록 + "모두 비는 시간 찾기" (업무 배정의 담당자 칸으로도 씀) */
-export function AttendeeField({ value, onChange, onFind, label, note, locked, ownerId }: {
+export function AttendeeField({ value, onChange, onFind, label, note, locked, ownerId, includeVirtual }: {
   value: string[]; onChange: (v: string[]) => void; onFind?: () => void
   /** 칸 이름 (기본 "참석자") · 오른쪽 작은 설명 · 고칠 수 없음 */
   label?: string; note?: string; locked?: boolean
   /** 일정 주인 (목록에서 뺄 사람, 기본은 나). 팀장 일정 요청이면 팀장 */
   ownerId?: string
+  /** 가상 팀원도 목록에 포함할지 (일정 참석자는 true, 업무 배정은 false) */
+  includeVirtual?: boolean
 }) {
-  const { me, chatMembers: tableMembers, userOf } = useStore()
+  const { me, tableMembers, chatMembers, userOf } = useStore()
   const [open, setOpen] = useState(false)
   const owner = ownerId ?? me?.id
-  const others = tableMembers.filter((m) => m.userId !== owner && m.role !== 'pending')
+  const pool = includeVirtual ? tableMembers : chatMembers
+  const others = pool.filter((m) => m.userId !== owner && m.role !== 'pending')
   const toggle = (id: string) => onChange(value.includes(id) ? value.filter((x) => x !== id) : [...value, id])
   return (
     <div className="group">
@@ -28,24 +31,33 @@ export function AttendeeField({ value, onChange, onFind, label, note, locked, ow
           {note !== undefined ? note && <small>{note}</small> : value.length > 0 && <small>{t('나 포함 {n}명', { n: value.length + 1 })}</small>}
         </div>
         <div className="att-chips">
-          {value.map((id) => (
-            <span key={id} className="att-chip">
-              <Avatar uid={id} name={userOf(id).name} size={22} />
-              {userOf(id).name}
-              {!locked && <button type="button" className="att-x" onClick={() => toggle(id)} aria-label={t('{name} 빼기', { name: userOf(id).name })}>×</button>}
-            </span>
-          ))}
+          {value.map((id) => {
+            const u = userOf(id)
+            return (
+              <span key={id} className="att-chip">
+                <Avatar uid={id} name={u.name} size={22} />
+                {u.name}
+                {u.virtual && <span className="vtag">{t('가상')}</span>}
+                {!locked && <button type="button" className="att-x" onClick={() => toggle(id)} aria-label={t('{name} 빼기', { name: u.name })}>×</button>}
+              </span>
+            )
+          })}
           {!locked && <button type="button" className="att-chip add" onClick={() => setOpen((v) => !v)} aria-expanded={open}>+ {t('추가')}</button>}
         </div>
         {open && (
           <div className="att-pick" role="listbox" aria-multiselectable="true">
             {others.length === 0 && <p className="hint">{t('초대할 팀원이 없어요.')}</p>}
             {others.map((m) => {
+              const u = userOf(m.userId)
               const on = value.includes(m.userId)
               return (
                 <button key={m.userId} type="button" role="option" aria-selected={on} className={'att-opt' + (on ? ' on' : '')} onClick={() => toggle(m.userId)}>
-                  <Avatar uid={m.userId} name={userOf(m.userId).name} size={26} />
-                  <span className="att-name">{userOf(m.userId).name}</span>
+                  <Avatar uid={m.userId} name={u.name} size={26} />
+                  <span className="att-name">
+                    {u.name}
+                    {m.role === 'leader' && <span className="badge">{t('팀장')}</span>}
+                    {u.virtual && <span className="vtag">{t('가상')}</span>}
+                  </span>
                   <span className="att-check">{on && <Icon name="check" size={16} />}</span>
                 </button>
               )

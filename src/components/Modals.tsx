@@ -218,8 +218,11 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft,
     const attendees = people.length || base?.attendees?.length ? { attendees: people.map((u) => ({ userId: u, status: 'pending' as const })) } : {}
     void (base ? updateEvent(base.id, { ...data, ...attendees }) : addEvent({ ...data, ...attendees }, virt ? owner : undefined))
     closeModal()
-    const invited = people.filter((u) => !base?.attendees?.some((a) => a.userId === u)).length
+    const added = people.filter((u) => !base?.attendees?.some((a) => a.userId === u))
+    const invited = added.filter((u) => !userOf(u).virtual).length
+    const addedVirt = added.length - invited
     showToast(invited > 0 ? t('일정을 저장하고 {n}명에게 초대를 보냈어요.', { n: invited })
+      : addedVirt > 0 ? t('일정을 저장하고 {n}명의 일정에 반영했어요.', { n: addedVirt })
       : virt ? t('{name}님의 일정을 저장했어요.', { name: userOf(owner).name })
       : solo ? t('일정을 저장했어요.') : shared ? t('일정을 저장했어요. 팀 표에 공유됩니다.') : t('일정을 저장했어요. 나만 볼 수 있습니다.'))
   }
@@ -284,7 +287,7 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft,
           </div>
         )}
         <input className="title-input" autoFocus data-autofocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('제목 (예: 주간회의)')} />
-        {withAtt && <AttendeeField value={att} onChange={setAtt} onFind={() => { setPick(null); setFinding(true) }} />}
+        {withAtt && <AttendeeField includeVirtual value={att} onChange={setAtt} onFind={() => { setPick(null); setFinding(true) }} />}
         <div className="group">
           <WhenFields allDay={multi} setAllDay={setMulti} d={d} setD={setD} endDate={endDate} setEndDate={setEndDate} start={start} setStart={setStart} end={end} setEnd={setEnd} />
           {!multi && <label className="gr">
@@ -442,13 +445,16 @@ function EventDetail({ occ }: { occ: Occurrence }) {
           {people.length > 0 && (
             <div className="att-list">
               <div className="att-row"><Avatar uid={occ.ownerId} name={userOf(occ.ownerId).name} size={24} /><span className="att-name">{userOf(occ.ownerId).name}{occ.ownerId === me?.id ? ` (${t('나')})` : ''}</span><span className="att-st owner">{t('주최')}</span></div>
-              {people.map((a) => (
-                <div key={a.userId} className="att-row">
-                  <Avatar uid={a.userId} name={userOf(a.userId).name} size={24} />
-                  <span className="att-name">{userOf(a.userId).name}{a.userId === me?.id ? ` (${t('나')})` : ''}</span>
-                  <span className={'att-st ' + a.status}>{a.status === 'accepted' ? t('참석') : a.status === 'declined' ? t('불참') : t('응답 대기')}</span>
-                </div>
-              ))}
+              {people.map((a) => {
+                const u = userOf(a.userId)
+                return (
+                  <div key={a.userId} className="att-row">
+                    <Avatar uid={a.userId} name={u.name} size={24} />
+                    <span className="att-name">{u.name}{a.userId === me?.id ? ` (${t('나')})` : ''}{u.virtual && <span className="vtag">{t('가상')}</span>}</span>
+                    <span className={'att-st ' + a.status}>{a.status === 'accepted' ? t('참석') : a.status === 'declined' ? t('불참') : t('응답 대기')}</span>
+                  </div>
+                )
+              })}
             </div>
           )}
           {changed && base && (
@@ -536,7 +542,7 @@ function RequestModal({ mode, date, occ }: { mode: 'add' | 'edit' | 'delete'; da
           <>
             <input className="title-input" autoFocus data-autofocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('일정 (예: 신규 캠페인 킥오프)')} />
             {withAtt && leader && (
-              <AttendeeField value={att} onChange={setAtt} ownerId={leader.userId}
+              <AttendeeField includeVirtual value={att} onChange={setAtt} ownerId={leader.userId}
                 note={att.length ? t('팀장 포함 {n}명', { n: att.length + 1 }) : ''} />
             )}
             <div className="group">

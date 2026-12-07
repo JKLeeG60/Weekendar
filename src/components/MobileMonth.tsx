@@ -3,6 +3,7 @@ import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui'
 import { dowHeads, fmtMonthDay, holidayLabel, holidayName, monthGrid, parse, todayStr } from '../lib/date'
 import { isMultiDay, occurrencesOn } from '../lib/events'
+import { dedupeTeamOccurrences, goesTo, inRowOf, whoSummary } from '../lib/attend'
 import { getLang, t } from '../lib/i18n'
 import { CATEGORY_LABEL } from '../lib/types'
 import { Avatar, Icon } from './ui'
@@ -50,10 +51,10 @@ export function MobileMonth({ who, dir, toWeek, people, onWho }: {
 
   const mine = who === me?.id
   const ids = useMemo(() => new Set(tableMembers.map((x) => x.userId)), [tableMembers])
-  // 다른 사람은 팀에 공유한 일정만, 나는 전부
+  // 팀 전체: 팀원 공유 일정(+ 내 일정·초대받은 회의) / 개인: 주최자 또는 참석자 일정
   const evs = useMemo(() => {
-    if (who === 'all') return db.events.filter((e) => ids.has(e.ownerId) && (e.ownerId === me?.id || e.shared))
-    return db.events.filter((e) => e.ownerId === who && (mine || e.shared))
+    if (who === 'all') return db.events.filter((e) => ids.has(e.ownerId) && (e.ownerId === me?.id || e.shared || (!!e.attendees?.length && inRowOf(e, me?.id))))
+    return db.events.filter((e) => goesTo(e, who) && (mine || e.shared || (!!e.attendees?.length && inRowOf(e, me?.id))))
   }, [db.events, who, me?.id, ids, mine])
 
   // 처음에는 고른 날의 달이 맨 위에 오게
@@ -102,7 +103,9 @@ export function MobileMonth({ who, dir, toWeek, people, onWho }: {
   const role = mem ? (mem.role === 'leader' ? t('팀장') : mem.title || '') : ''
   const whoLabel = who === 'all' ? t('팀 전체') : mine ? t('내 일정') : role ? `${userOf(who).name} · ${role}` : userOf(who).name
 
-  const list = pick ? occurrencesOn(evs, pick) : []
+  const nameOf = (id: string) => userOf(id).name
+  const rawList = pick ? occurrencesOn(evs, pick) : []
+  const list = who === 'all' ? dedupeTeamOccurrences(rawList, ids) : rawList.map((occ) => ({ occ, whoIds: [occ.ownerId] }))
 
   return (
     <div className="mcal">
@@ -148,7 +151,8 @@ export function MobileMonth({ who, dir, toWeek, people, onWho }: {
               <div className="mcal-grid">
                 {cells.map((d, i) => {
                   if (!d) return <span key={'x' + i} className="mcal-d empty" />
-                  const occ = occurrencesOn(evs, d)
+                  const rawOcc = occurrencesOn(evs, d)
+                  const occ = who === 'all' ? dedupeTeamOccurrences(rawOcc, ids).map((x) => x.occ) : rawOcc
                   return (
                     <button
                       key={d}
@@ -182,13 +186,13 @@ export function MobileMonth({ who, dir, toWeek, people, onWho }: {
               <p className="m-none mcal-fade" key={'n' + pick}>{t('일정 없음')}</p>
             ) : (
               <ul className="mo-list mcal-fade" key={'l' + pick}>
-                {list.map((o) => (
+                {list.map(({ occ: o, whoIds }) => (
                   <li key={o.id}>
                     <button className="m-item" data-cat={o.category} onClick={() => openModal({ type: 'detail', occ: o })}>
                       {isMultiDay(o) ? <span className="m-time allday-time">{t('종일')}</span> : <span className="m-time">{o.start}<small>{o.end}</small></span>}
                       <span className="m-main"><b>{o.title}</b>{o.place && <small>{o.place}</small>}</span>
                       {who === 'all'
-                        ? <span className="mcal-owner">{userOf(o.ownerId).name}</span>
+                        ? <span className="mcal-owner">{whoSummary(whoIds, nameOf)}</span>
                         : <span className="cat-tag" data-cat={o.category}>{t(CATEGORY_LABEL[o.category])}</span>}
                     </button>
                   </li>

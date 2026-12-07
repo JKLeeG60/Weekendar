@@ -5,6 +5,7 @@ import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui'
 import { dowHeads, fmtMonthDay, holidayLabel, holidayName, monthGrid, monthTitle, parse, todayStr } from '../lib/date'
 import { isMultiDay, occurrencesOn } from '../lib/events'
+import { dedupeTeamOccurrences, dedupeTeamSpans, goesTo, inRowOf, whoSummary } from '../lib/attend'
 import { canPromptInstall, isIOS, isStandalone, onInstallChange, promptInstall } from '../lib/install'
 import { CATEGORY_LABEL, type EventItem, type Occurrence } from '../lib/types'
 import { Rich, t } from '../lib/i18n'
@@ -59,19 +60,19 @@ export function MemberMenu({ userId, x, y }: { userId: string; x?: number; y?: n
 }
 
 /* ─────────── 월간 일정 ─────────── */
-type Bar = { e: EventItem; lane: number }
+type Bar = { e: EventItem; whoIds: string[]; lane: number }
 
 /** 한 주(7칸) 안에서 여러 날 일정이 겹치지 않게 줄(lane)을 나눈다 */
-function barsOfWeek(spans: EventItem[], week: string[]): Bar[] {
+function barsOfWeek(spans: { e: EventItem; whoIds: string[] }[], week: string[]): Bar[] {
   const inWeek = spans
-    .filter((e) => e.date <= week[6] && e.endDate! >= week[0])
-    .sort((a, b) => a.date.localeCompare(b.date) || b.endDate!.localeCompare(a.endDate!))
+    .filter(({ e }) => e.date <= week[6] && e.endDate! >= week[0])
+    .sort((a, b) => a.e.date.localeCompare(b.e.date) || b.e.endDate!.localeCompare(a.e.endDate!))
   const laneEnd: string[] = []
-  return inWeek.map((e) => {
+  return inWeek.map(({ e, whoIds }) => {
     let lane = laneEnd.findIndex((end) => end < e.date)
     if (lane < 0) lane = laneEnd.length
     laneEnd[lane] = e.endDate!
-    return { e, lane }
+    return { e, whoIds, lane }
   })
 }
 
@@ -81,7 +82,7 @@ export function MonthView({ userId, date }: { userId: string; date?: string }) {
 }
 
 export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { userId: string; date?: string; embedded?: boolean }) {
-  const { db, me, myMember, userOf, tableMembers, canManage } = useStore()
+  const { db, me, myMember, userOf, tableMembers, canManage, solo } = useStore()
   const { closeModal, openLayer, openModal, setSelected, selected, isMobile, monthView, setMonthView } = useUI()
   // 창일 때는 월간 일정 위에 겹쳐 열고, 팀 표 자리(월간 보기)일 때는 보통 창으로 연다
   const open = embedded ? openModal : openLayer
@@ -104,8 +105,13 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
     else setYmLocal(next)
   }
   const [pick, setPick] = useState(firstDate ?? selected)
-  // 위쪽 사진을 누르면 그 사람의 월간 일정으로 바꿔 본다
+  // 위쪽 사진(또는 팀 전체)을 누르면 그 월간 일정으로 바꿔 본다
   const [userId, setUserId] = useState(firstUser)
+  useEffect(() => { setUserId(firstUser) }, [firstUser])
+  const pickUser = (next: string) => {
+    setUserId(next)
+    if (embedded && monthView) setMonthView({ ...monthView, userId: next })
+  }
   const [moreOpen, setMoreOpen] = useState(false)
   // '+N' 메뉴: 바깥을 누르면 닫는다
   useEffect(() => {
@@ -117,14 +123,23 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
   // 월간 보기: 사진 줄은 위쪽 제목 줄의 왼편 빈자리(#tb-left)에 넣는다
   const [host, setHost] = useState<HTMLElement | null>(null)
   useEffect(() => { if (embedded) setHost(document.getElementById('tb-left')) }, [embedded])
+  const isAll = userId === 'all' && !solo
   const mine = userId === me?.id
+  const nameOf = (id: string) => userOf(id).name
   // 나 → 팀장 → 팀원 순서
   const people = [...tableMembers.filter((x) => x.userId === me?.id), ...tableMembers.filter((x) => x.userId !== me?.id)]
+  const teamIds = useMemo(() => new Set(tableMembers.map((x) => x.userId)), [tableMembers])
 
-  // 다른 사람은 팀에 공유한 일정만, 나는 전부
-  const evs = useMemo(() => db.events.filter((e) => e.ownerId === userId && (mine || e.shared)), [db.events, userId, mine])
-  const spans = evs.filter(isMultiDay)
-  const timed = evs.filter((e) => !isMultiDay(e))
+  // 팀 전체: 팀원 공유 일정(+ 내 일정·초대받은 회의) / 개인: 본인이 주최하거나 참석하는 일정
+  const evs = useMemo(() => {
+    if (isAll) return db.events.filter((e) => teamIds.has(e.ownerId) && (e.ownerId === me?.id || e.shared || (!!e.attendees?.length && inRowOf(e, me?.id))))
+    return db.events.filter((e) => goesTo(e, userId) && (mine || e.shared || (!!e.attendees?.length && inRowOf(e, me?.id))))
+  }, [db.events, isAll, teamIds, userId, mine, me?.id])
+  const spans = useMemo(() => {
+    const raw = evs.filter(isMultiDay)
+    return isAll ? dedupeTeamSpans(raw, teamIds) : raw.map((e) => ({ e, whoIds: [e.ownerId] }))
+  }, [evs, isAll, teamIds])
+  const timed = useMemo(() => evs.filter((e) => !isMultiDay(e)), [evs])
 
   let days = monthGrid(ym.y, ym.m)
   if (parse(days[35]).getMonth() !== ym.m) days = days.slice(0, 35)
@@ -141,14 +156,14 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
   // 일정을 누르면 월간 일정은 그대로 두고 그 위에 상세를 보여 준다
   const openOcc = (o: Occurrence) => open({ type: 'detail', occ: o })
 
-  // 일정 추가: 내 달력은 바로 추가, 팀장 달력은 팀원이 요청, 다른 팀원 달력은 추가 없음
-  const leaderCal = tableMembers.find((x) => x.userId === userId)?.role === 'leader' && myMember?.role === 'member' && !userOf(userId).virtual
-  const manage = canManage(userId) // 가상 팀원: 관리자·팀장이 바로 추가
-  const canAdd = mine || manage || leaderCal
-  const addLabel = mine || manage ? t('일정 추가') : t('일정 요청')
+  // 일정 추가: 팀 전체·내 달력은 내 일정 추가, 가상 팀원은 바로 추가, 팀장 달력은 팀원이 요청
+  const leaderCal = !isAll && tableMembers.find((x) => x.userId === userId)?.role === 'leader' && myMember?.role === 'member' && !userOf(userId).virtual
+  const manage = !isAll && canManage(userId) // 가상 팀원: 관리자·팀장이 바로 추가
+  const canAdd = isAll || mine || manage || leaderCal
+  const addLabel = isAll || mine || manage ? t('일정 추가') : t('일정 요청')
   const add = (d: string) => {
     // 월간 일정은 뒤에 그대로 두고 그 위에 추가 창을 연다 (저장하거나 닫으면 월간 일정만 남는다)
-    if (mine) open({ type: 'event', date: d })
+    if (isAll || mine) open({ type: 'event', date: d })
     else if (manage) open({ type: 'event', date: d, ownerId: userId })
     else open({ type: 'request', mode: 'add', date: d })
   }
@@ -181,7 +196,7 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
         role="tab"
         aria-selected={p.userId === userId}
         className={'mo-person' + (p.userId === userId ? ' on' : '')}
-        onClick={() => { setUserId(p.userId); setMoreOpen(false) }}
+        onClick={() => { pickUser(p.userId); setMoreOpen(false) }}
         title={p.userId === me?.id ? `${name} (${t('나')})` : name}
       >
         <Avatar uid={p.userId} name={name} size={30} />
@@ -190,8 +205,8 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
       </button>
     )
   }
-  // 월간 보기(위쪽 왼편): 사진은 5개까지, 넘치면 '+N' 을 눌러 나머지를 고른다. 고른 사람은 5번째 자리에 보인다
-  const MAX = 5
+  // 월간 보기(위쪽 왼편): 팀 전체 + 사람 4명(총 5개)까지, 넘치면 '+N' 을 눌러 나머지를 고른다
+  const MAX = solo ? 5 : 4
   let shown = people
   let rest: typeof people = []
   if (embedded && people.length > MAX) {
@@ -203,6 +218,18 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
     <span className="mo-title">
       <span className="mo-title-text">{t('월간 일정')}</span>
       <span className="mo-people" role="tablist" aria-label={t('누구의 일정')}>
+        {!solo && (
+          <button
+            role="tab"
+            aria-selected={isAll}
+            className={'mo-person' + (isAll ? ' on' : '')}
+            onClick={() => { pickUser('all'); setMoreOpen(false) }}
+            title={t('팀 전체')}
+          >
+            <span className="avatar mo-all-av"><Icon name="users" size={16} /></span>
+            <span className="mo-tag">{t('팀 전체')}</span>
+          </button>
+        )}
         {shown.map(personBtn)}
         {rest.length > 0 && (
           <span className="mo-more-wrap">
@@ -215,7 +242,7 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
                 {rest.map((p) => {
                   const name = userOf(p.userId).name
                   return (
-                    <button key={p.userId} role="menuitem" className="mo-pop-item" onClick={() => { setUserId(p.userId); setMoreOpen(false) }}>
+                    <button key={p.userId} role="menuitem" className="mo-pop-item" onClick={() => { pickUser(p.userId); setMoreOpen(false) }}>
                       <Avatar uid={p.userId} name={name} size={26} />
                       <span>{name}</span>
                       <small>{p.role === 'leader' ? t('팀장') : p.title || ''}</small>
@@ -232,14 +259,16 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
 
   /* 폰: 달력(점) + 고른 날의 목록 */
   if (isMobile) {
-    const list = occurrencesOn(evs, pick)
+    const rawList = occurrencesOn(evs, pick)
+    const list = isAll ? dedupeTeamOccurrences(rawList, teamIds) : rawList.map((occ) => ({ occ, whoIds: [occ.ownerId] }))
     return (
       <Modal title={title} onClose={closeModal} className="month-modal">
         {head}
         <div className="mo-mgrid">
           {dowHeads().map((d, i) => <span key={i} className={'mo-w' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '')}>{d}</span>)}
           {days.map((d) => {
-            const occ = occurrencesOn(evs, d)
+            const rawOcc = occurrencesOn(evs, d)
+            const occ = isAll ? dedupeTeamOccurrences(rawOcc, teamIds).map((x) => x.occ) : rawOcc
             const red = parse(d).getDay() === 0 || !!holidayName(d)
             const blue = !red && parse(d).getDay() === 6 // 토요일 (공휴일이면 빨강 우선)
             return (
@@ -259,12 +288,14 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
           <p className="m-none">{t('일정 없음')}</p>
         ) : (
           <ul className="mo-list">
-            {list.map((o) => (
+            {list.map(({ occ: o, whoIds }) => (
               <li key={o.id}>
                 <button className="m-item" data-cat={o.category} onClick={() => openOcc(o)}>
                   {isMultiDay(o) ? <span className="m-time allday-time">{t('종일')}</span> : <span className="m-time">{o.start}<small>{o.end}</small></span>}
                   <span className="m-main"><b>{o.title}</b>{o.place && <small>{o.place}</small>}</span>
-                  <span className="cat-tag" data-cat={o.category}>{t(CATEGORY_LABEL[o.category])}</span>
+                  {isAll
+                    ? <span className="mcal-owner">{whoSummary(whoIds, nameOf)}</span>
+                    : <span className="cat-tag" data-cat={o.category}>{t(CATEGORY_LABEL[o.category])}</span>}
                 </button>
               </li>
             ))}
@@ -285,7 +316,8 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
           const bars = barsOfWeek(spans, week)
           const lanes = bars.reduce((a, b) => Math.max(a, b.lane + 1), 0)
           return week.map((d, di) => {
-            const occ = occurrencesOn(timed, d)
+            const rawOcc = occurrencesOn(timed, d)
+            const items = isAll ? dedupeTeamOccurrences(rawOcc, teamIds) : rawOcc.map((occ) => ({ occ, whoIds: [occ.ownerId] }))
             const red = di === 0 || !!holidayName(d)
             const blue = !red && di === 6 // 토요일 (공휴일이면 빨강 우선)
             const room = Math.max(1, 3 - lanes)
@@ -306,25 +338,34 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
                   if (!b) return <div key={'l' + lane} className="mo-bar empty" />
                   const s = b.e.date === d || di === 0
                   const e = b.e.endDate === d || di === 6
+                  const whoTxt = isAll ? whoSummary(b.whoIds, nameOf) : ''
                   return (
                     <button
                       key={'l' + lane}
                       className={'mo-bar' + (s ? ' s' : '') + (e ? ' e' : '')}
                       data-cat={b.e.category}
                       onClick={() => openOcc({ ...b.e, baseId: b.e.id })}
-                      title={b.e.title}
+                      title={isAll ? `${b.e.title} (${b.whoIds.map(nameOf).join(', ')})` : b.e.title}
                     >
-                      {s ? `${b.e.title} · ${t('종일')}` : ' '}
+                      {s ? (isAll ? `${b.e.title} · ${whoTxt}` : `${b.e.title} · ${t('종일')}`) : ' '}
                     </button>
                   )
                 })}
-                {occ.slice(0, room).map((o) => (
-                  <button key={o.id} className="mo-chip" data-cat={o.category} onClick={() => openOcc(o)} title={`${o.start}–${o.end} ${o.title}`}>
-                    <i>{o.start}</i>{o.title}
+                {items.slice(0, room).map(({ occ: o, whoIds }) => (
+                  <button
+                    key={o.id}
+                    className="mo-chip"
+                    data-cat={o.category}
+                    onClick={() => openOcc(o)}
+                    title={isAll ? `${o.start}–${o.end} ${o.title} (${whoIds.map(nameOf).join(', ')})` : `${o.start}–${o.end} ${o.title}`}
+                  >
+                    <i>{o.start}</i>
+                    <span className="mo-chip-t">{o.title}</span>
+                    {isAll && <small className="mo-chip-who">{whoSummary(whoIds, nameOf)}</small>}
                   </button>
                 ))}
-                {occ.length > room && (
-                  <button className="mo-more" onClick={() => goWeek(d)}>{t('+{n}개 더', { n: occ.length - room })}</button>
+                {items.length > room && (
+                  <button className="mo-more" onClick={() => goWeek(d)}>{t('+{n}개 더', { n: items.length - room })}</button>
                 )}
               </div>
             )

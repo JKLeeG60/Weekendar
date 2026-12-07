@@ -40,7 +40,7 @@ import { t as tr } from './i18n'
 import { useTyping, type TypingSignal } from './typing'
 import { TERMS_VERSION } from './legal'
 import { changeOf } from './confirm'
-import { goesTo, respondDemo, syncMeeting } from './attend'
+import { goesTo, isAutoAttend, respondDemo, syncMeeting } from './attend'
 import { fromMd, mdPreview, parentsOf, SHARE_MAX, toMd, treeOf } from './memoShare'
 import { absenceEvent, absenceNoticeText, approversOf, autoCovers, canApprove, cancelNeedsOk, countDays, DEFAULT_LEAVE, deducts, isHalf, leaveSummary, overlaps } from './absence'
 
@@ -117,10 +117,10 @@ function cancelByEvent(p: DB, eventId: string): DB {
   return { ...p, absences: (p.absences ?? []).map((x) => (x.id === a.id ? { ...x, status: 'canceled' as const } : x)), notices: [...cancelNotices(p, a), ...p.notices] }
 }
 
-/** 참석자 목록 정리: 나는 빼고, 이미 있던 사람은 응답을 그대로, 새 사람은 "응답 대기" */
-function cleanAttendees(list: Attendee[] | undefined, ownerId: string | null, prev: Attendee[]): Attendee[] | undefined {
+/** 참석자 목록 정리: 나는 빼고, 이미 있던 사람은 응답을 그대로, 새 사람은 가상 팀원·팀장이면 바로 '참석', 아니면 '응답 대기' */
+function cleanAttendees(p: DB, list: Attendee[] | undefined, ownerId: string | null, prev: Attendee[]): Attendee[] | undefined {
   const out = (list ?? []).filter((a) => a.userId !== ownerId)
-    .map((a) => ({ userId: a.userId, status: prev.find((x) => x.userId === a.userId)?.status ?? ('pending' as const) }))
+    .map((a) => ({ userId: a.userId, status: prev.find((x) => x.userId === a.userId)?.status ?? (isAutoAttend(p, ownerId, a.userId) ? ('accepted' as const) : ('pending' as const)) }))
   return out.length ? out : undefined
 }
 
@@ -993,14 +993,14 @@ export function StoreProvider({ children }: { children: ReactNode }) {
           // 가상 팀원 일정: 그 사람 이름으로, 항상 팀에 공유, 참석자 없음
           const owner = ownerId && canManage(ownerId) ? ownerId : p.currentUserId!
           const virt = owner !== p.currentUserId
-          // 참석자는 모두 "응답 대기"로 시작 (나는 빼고)
-          const ev: EventItem = { ...e, id: uid(), ownerId: owner, ...(virt ? { shared: true, attendees: [] } : { attendees: cleanAttendees(e.attendees, p.currentUserId, []) }) }
+          // 새 참석자는 가상 팀원·팀장이면 바로 "참석", 일반 팀원은 "응답 대기" (나는 빼고)
+          const ev: EventItem = { ...e, id: uid(), ownerId: owner, ...(virt ? { shared: true, attendees: [] } : { attendees: cleanAttendees(p, e.attendees, p.currentUserId, []) }) }
           return syncMeeting({ ...p, events: [...p.events, ev] }, undefined, ev)
         }),
       updateEvent: (id, patch) =>
         set((p) => {
           const before = p.events.find((e) => e.id === id)
-          const fix = (e: EventItem): EventItem => ({ ...e, ...patch, ...('attendees' in patch ? { attendees: cleanAttendees(patch.attendees, e.ownerId, e.attendees ?? []) } : {}) })
+          const fix = (e: EventItem): EventItem => ({ ...e, ...patch, ...('attendees' in patch ? { attendees: cleanAttendees(p, patch.attendees, e.ownerId, e.attendees ?? []) } : {}) })
           const next = flagLeaderChanges(p, p.events, p.events.map((e) => (e.id === id ? fix(e) : e)))
           return syncMeeting(next, before, next.events.find((e) => e.id === id))
         }),
@@ -1078,7 +1078,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
               const multi = !!rest.endDate && rest.endDate >= rest.date
               // 참석자: 팀장과 같은 팀의 활동 중인 사람만 (팀장 본인·여러 날 일정은 제외)
               const ok = new Set(p.members.filter((m) => m.teamId === p.members.find((x) => x.userId === r.leaderId)?.teamId && m.role !== 'pending').map((m) => m.userId))
-              const att = multi ? undefined : cleanAttendees((people ?? []).filter((u) => ok.has(u)).map((u) => ({ userId: u, status: 'pending' as const })), r.leaderId, [])
+              const att = multi ? undefined : cleanAttendees(p, (people ?? []).filter((u) => ok.has(u)).map((u) => ({ userId: u, status: 'pending' as const })), r.leaderId, [])
               added = {
                 id: uid(), ownerId: r.leaderId, category: 'meeting', shared: true, repeat: 'none', ...rest, endDate: rest.endDate ?? undefined, ...(att ? { attendees: att } : {}),
               }

@@ -1,7 +1,8 @@
 // 회의 참석자 · 모두 비는 시간 계산 (체험 모드와 실서비스가 함께 씀)
-import type { AttendStatus, BusyEvent, DB, EventItem, Notice } from './types'
+import type { AttendStatus, BusyEvent, DB, EventItem, Notice, Occurrence } from './types'
 import { isMultiDay, occurrencesOn } from './events'
 import { noticeDate, pad } from './date'
+import { t } from './i18n'
 
 /** 이 사람 줄에 보이는 일정인가 (만든 사람, 또는 초대받은 사람 — 불참도 흐리게 보인다) */
 export const inRowOf = (e: EventItem, userId?: string | null) =>
@@ -14,6 +15,73 @@ export const goesTo = (e: EventItem, userId?: string | null) =>
 /** 이 일정에서 이 사람의 응답 (초대받지 않았으면 없음) */
 export const inviteOf = (e: Pick<EventItem, 'attendees'>, userId?: string | null) =>
   e.attendees?.find((a) => a.userId === userId)
+
+/** 동의 없이 바로 '참석' 확정할 대상인지: 가상 팀원(가상 팀장 포함) 또는 주최자와 같은 팀의 팀장 */
+export function isAutoAttend(p: Pick<DB, 'users' | 'members'>, ownerId: string | null | undefined, userId: string): boolean {
+  if (p.users.find((u) => u.id === userId)?.virtual) return true
+  if (!ownerId) return false
+  const ownerTeams = new Set(p.members.filter((m) => m.userId === ownerId && m.role !== 'pending').map((m) => m.teamId))
+  return p.members.some((m) => m.userId === userId && m.role === 'leader' && ownerTeams.has(m.teamId))
+}
+
+// ───────── 팀 전체 월간 일정: 중복 합치기 ─────────
+/** 이 일정에 참여하는 사람들 (주최자 + 불참 아닌 참석자, 중복 제거) */
+export function peopleOf(e: Pick<EventItem, 'ownerId' | 'attendees'>, teamIds?: Set<string>): string[] {
+  const out: string[] = []
+  const push = (id: string) => {
+    if ((!teamIds || teamIds.has(id)) && !out.includes(id)) out.push(id)
+  }
+  push(e.ownerId)
+  for (const a of e.attendees ?? []) {
+    if (a.status !== 'declined') push(a.userId)
+  }
+  return out
+}
+
+const dedupeKey = (e: Pick<EventItem, 'date' | 'endDate' | 'start' | 'end' | 'title' | 'category'>) =>
+  isMultiDay(e)
+    ? `span|${e.date}|${e.endDate}|${e.title.trim()}|${e.category}`
+    : `time|${e.date}|${e.start}|${e.end}|${e.title.trim()}|${e.category}`
+
+/** 팀 전체 월간표 하루 일정: 날짜·시간·제목·카테고리가 같은 일정은 하나로 묶고 참여자를 합친다 */
+export function dedupeTeamOccurrences(list: Occurrence[], teamIds?: Set<string>): { occ: Occurrence; whoIds: string[] }[] {
+  const map = new Map<string, { occ: Occurrence; whoIds: string[] }>()
+  for (const occ of list) {
+    const k = dedupeKey(occ)
+    const people = peopleOf(occ, teamIds)
+    const hit = map.get(k)
+    if (hit) {
+      for (const id of people) if (!hit.whoIds.includes(id)) hit.whoIds.push(id)
+    } else {
+      map.set(k, { occ, whoIds: people })
+    }
+  }
+  return [...map.values()]
+}
+
+/** 팀 전체 월간표 여러 날(종일) 막대: 기간·제목·카테고리가 같은 막대는 하나로 묶는다 */
+export function dedupeTeamSpans(spans: EventItem[], teamIds?: Set<string>): { e: EventItem; whoIds: string[] }[] {
+  const map = new Map<string, { e: EventItem; whoIds: string[] }>()
+  for (const e of spans) {
+    const k = dedupeKey(e)
+    const people = peopleOf(e, teamIds)
+    const hit = map.get(k)
+    if (hit) {
+      for (const id of people) if (!hit.whoIds.includes(id)) hit.whoIds.push(id)
+    } else {
+      map.set(k, { e, whoIds: people })
+    }
+  }
+  return [...map.values()]
+}
+
+/** 참여자 이름 요약: 1명 "김하늘" · 2명 "김하늘·박서준" · 3명 이상 "김하늘 외 2명" */
+export function whoSummary(whoIds: string[], nameOf: (id: string) => string): string {
+  if (whoIds.length === 0) return ''
+  if (whoIds.length === 1) return nameOf(whoIds[0])
+  if (whoIds.length === 2) return `${nameOf(whoIds[0])}·${nameOf(whoIds[1])}`
+  return t('{name} 외 {n}명', { name: nameOf(whoIds[0]), n: whoIds.length - 1 })
+}
 
 // ───────── 모두 비는 시간 ─────────
 /** 찾는 시간: 9시 ~ 18시, 점심 12~13시는 뺀다 */
@@ -60,31 +128,34 @@ const note = (userId: string, kind: Notice['kind'], text: string, eventId?: stri
 export function syncMeeting(p: DB, before: EventItem | undefined, after: EventItem | undefined): DB {
   const ownerId = (after ?? before)?.ownerId
   const name = p.users.find((u) => u.id === ownerId)?.name ?? ''
+  const isVirt = (u: string) => !!p.users.find((x) => x.id === u)?.virtual
   const fresh: Notice[] = []
   let events = p.events
   if (after) {
     const old = new Set((before?.attendees ?? []).map((a) => a.userId))
     for (const a of after.attendees ?? []) {
-      if (!old.has(a.userId)) fresh.push(note(a.userId, 'invite', `${name}님이 회의에 초대했어요: ${after.title} (${when(after)})`, after.id))
+      if (!old.has(a.userId) && !isVirt(a.userId)) fresh.push(note(a.userId, 'invite', `${name}님이 회의에 초대했어요: ${after.title} (${when(after)})`, after.id))
     }
     const moved = before && (before.date !== after.date || before.start !== after.start || before.end !== after.end || (before.endDate ?? '') !== (after.endDate ?? ''))
     if (moved && after.attendees?.length) {
-      events = events.map((e) => (e.id === after.id ? { ...e, attendees: e.attendees?.map((a) => ({ ...a, status: 'pending' as AttendStatus })) } : e))
-      for (const a of (before!.attendees ?? []).filter((x) => after.attendees!.some((y) => y.userId === x.userId))) {
+      events = events.map((e) => (e.id === after.id
+        ? { ...e, attendees: e.attendees?.map((a) => ({ ...a, status: (isAutoAttend(p, after.ownerId, a.userId) ? 'accepted' : 'pending') as AttendStatus })) }
+        : e))
+      for (const a of (before!.attendees ?? []).filter((x) => !isVirt(x.userId) && after.attendees!.some((y) => y.userId === x.userId))) {
         fresh.push(note(a.userId, 'invite', `${name}님이 회의 시간을 바꿨어요: ${after.title} (${when(before!)} → ${when(after)})`, after.id))
       }
     } else if (before && after.attendees?.length && (before.title !== after.title || (before.place ?? '') !== (after.place ?? ''))) {
-      // 제목·장소만 바뀌면: 응답은 그대로, 바뀐 점만 알린다 (불참한 사람 제외) — 서버 private.on_meeting_moved 와 같음
+      // 제목·장소만 바뀌면: 응답은 그대로, 바뀐 점만 알린다 (불참한 사람·가상 팀원 제외) — 서버 private.on_meeting_moved 와 같음
       const what = [
         before.title !== after.title ? `제목: ${before.title} → ${after.title}` : '',
         (before.place ?? '') !== (after.place ?? '') ? `장소: ${before.place || '없음'} → ${after.place || '없음'}` : '',
       ].filter(Boolean).join(' · ')
-      for (const a of (before.attendees ?? []).filter((x) => x.status !== 'declined' && after.attendees!.some((y) => y.userId === x.userId))) {
+      for (const a of (before.attendees ?? []).filter((x) => x.status !== 'declined' && !isVirt(x.userId) && after.attendees!.some((y) => y.userId === x.userId))) {
         fresh.push(note(a.userId, 'invite', `${name}님이 회의 내용을 바꿨어요: ${after.title} (${what})`, after.id))
       }
     }
   } else if (before) {
-    for (const a of (before.attendees ?? []).filter((x) => x.status !== 'declined')) {
+    for (const a of (before.attendees ?? []).filter((x) => x.status !== 'declined' && !isVirt(x.userId))) {
       fresh.push(note(a.userId, 'invite', `${name}님이 회의를 취소했어요: ${before.title} (${when(before)})`))
     }
   }
