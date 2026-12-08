@@ -2943,3 +2943,73 @@ button.pick { font: inherit; }
 .mo-all-av { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: var(--accent-soft); color: var(--accent); }
 .mo-chip-t { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .mo-chip-who { flex: none; font-size: 0.66rem; color: var(--muted); font-weight: 500; margin-left: auto; }
+
+
+/* 월간 일정: 휴가·반차·출장 강조 및 거울처럼 스치는 반짝임 */
+.mo-bar[data-cat='leave'],
+.mo-bar[data-cat='halfday'],
+.mo-bar[data-cat='trip'],
+.mo-chip[data-cat='leave'],
+.mo-chip[data-cat='halfday'],
+.mo-chip[data-cat='trip'],
+.mcal-chip[data-cat='leave'],
+.mcal-chip[data-cat='halfday'],
+.mcal-chip[data-cat='trip'] {
+  position: relative;
+  overflow: hidden;
+  font-weight: 700;
+  background: linear-gradient(135deg, color-mix(in srgb, var(--cc) 26%, var(--surface)), color-mix(in srgb, var(--cc) 14%, var(--surface)));
+  color: color-mix(in srgb, var(--cc) 90%, var(--text));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--cc) 38%, transparent);
+}
+.mo-chip[data-cat='leave'],
+.mo-chip[data-cat='halfday'],
+.mo-chip[data-cat='trip'] {
+  box-shadow: inset 3px 0 0 var(--cc), inset 0 0 0 1px color-mix(in srgb, var(--cc) 34%, transparent);
+}
+.mo-bar[data-cat='leave']::after,
+.mo-bar[data-cat='halfday']::after,
+.mo-bar[data-cat='trip']::after,
+.mo-chip[data-cat='leave']::after,
+.mo-chip[data-cat='halfday']::after,
+.mo-chip[data-cat='trip']::after,
+.mcal-chip[data-cat='leave']::after,
+.mcal-chip[data-cat='halfday']::after,
+.mcal-chip[data-cat='trip']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 45%;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.72) 50%, transparent 100%);
+  transform: translateX(-160%) skewX(-22deg);
+  animation: mo-glint 4.8s ease-in-out infinite;
+}
+.mo-bar[data-cat='halfday']::after,
+.mo-chip[data-cat='halfday']::after,
+.mcal-chip[data-cat='halfday']::after { animation-delay: 0.9s; }
+.mo-bar[data-cat='trip']::after,
+.mo-chip[data-cat='trip']::after,
+.mcal-chip[data-cat='trip']::after { animation-delay: 1.8s; }
+
+[data-theme='dark'] .mo-bar[data-cat='leave']::after,
+[data-theme='dark'] .mo-bar[data-cat='halfday']::after,
+[data-theme='dark'] .mo-bar[data-cat='trip']::after,
+[data-theme='dark'] .mo-chip[data-cat='leave']::after,
+[data-theme='dark'] .mo-chip[data-cat='halfday']::after,
+[data-theme='dark'] .mo-chip[data-cat='trip']::after,
+[data-theme='dark'] .mcal-chip[data-cat='leave']::after,
+[data-theme='dark'] .mcal-chip[data-cat='halfday']::after,
+[data-theme='dark'] .mcal-chip[data-cat='trip']::after {
+  background: linear-gradient(105deg, transparent 0%, rgba(255, 255, 255, 0.34) 50%, transparent 100%);
+}
+
+@keyframes mo-glint {
+  0%, 72% { transform: translateX(-160%) skewX(-22deg); opacity: 0; }
+  76% { opacity: 1; }
+  94% { opacity: 1; }
+  100% { transform: translateX(340%) skewX(-22deg); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mo-bar::after, .mo-chip::after, .mcal-chip::after { animation: none; display: none; }
+}
