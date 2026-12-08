@@ -9,6 +9,7 @@ import { localize, t as tr, useLang } from './i18n'
 import { useTyping, type TypingSignal } from './typing'
 import { TERMS_VERSION } from './legal'
 import { countDays } from './absence'
+import { isAutoAttend } from './attend'
 import { fromMd, mdPreview, parentsOf, SHARE_MAX, toMd, treeOf, type MdPage } from './memoShare'
 
 const EMPTY: DB = { users: [], teams: [], members: [], events: [], requests: [], todos: [], goals: [], notices: [], messages: [], chatReads: {}, messageReads: {}, currentUserId: null }
@@ -104,6 +105,37 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
   // 다시 불러오기 순서표: 늦게 끝난 옛 불러오기가 새 결과·방금 바꾼 화면을 덮지 않게
   const seqRef = useRef(0)
   const editRef = useRef(0)
+  const evSeqRef = useRef(0)
+  const evEditRef = useRef(0)
+
+  // 일정·참석자·확인만 가볍게 다시 불러온다 (전체 22개 테이블 대신 3개만 조회)
+  const refreshEvents = useCallback(async () => {
+    const uid = uidRef.current
+    if (!uid) return
+    const seq = ++evSeqRef.current
+    const edit0 = evEditRef.current
+    const [e, at, cf] = await Promise.all([
+      supabase.from('events').select('*'),
+      supabase.from('event_attendees').select('event_id, user_id, status'),
+      supabase.from('event_confirms').select('event_id, user_id, changed_at'),
+    ])
+    if (e.error) { console.error(e.error); return }
+    if (seq !== evSeqRef.current || evEditRef.current !== edit0) return
+    const attendeesOf = new Map<string, Attendee[]>()
+    for (const x of (at.data ?? []) as any[]) {
+      const l = attendeesOf.get(x.event_id) ?? []
+      l.push({ userId: x.user_id, status: x.status as AttendStatus })
+      attendeesOf.set(x.event_id, l)
+    }
+    const confirms: EventConfirm[] = ((cf.data ?? []) as any[]).map((x) => ({
+      eventId: x.event_id, userId: x.user_id, changedAt: Date.parse(x.changed_at),
+    }))
+    setDb((p) => ({
+      ...p,
+      events: (e.data ?? []).map((x: any) => { const ev = evFrom(x); const a = attendeesOf.get(ev.id); return a ? { ...ev, attendees: a } : ev }),
+      confirms,
+    }))
+  }, [])
 
   const refresh = useCallback(async () => {
     const uid = uidRef.current
@@ -256,19 +288,25 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
     const teamId = db.members.find((m) => m.userId === me)?.teamId
     if (!me) return
     let timer: number | undefined
+    let evTimer: number | undefined
     const kick = () => {
       window.clearTimeout(timer)
       timer = window.setTimeout(() => refresh(), 350)
     }
+    // 일정 변경은 전체 새로고침 대신 3개 테이블만 빠르게 동기화
+    const kickEv = () => {
+      window.clearTimeout(evTimer)
+      evTimer = window.setTimeout(() => refreshEvents(), 150)
+    }
     const ch = supabase.channel('data-' + me)
-    const on = (table: string, filter?: string) =>
-      ch.on('postgres_changes', { event: '*', schema: 'public', table, ...(filter ? { filter } : {}) }, kick)
+    const on = (table: string, filter?: string, cb = kick) =>
+      ch.on('postgres_changes', { event: '*', schema: 'public', table, ...(filter ? { filter } : {}) }, cb)
     // 일정·참석·확인은 우리 팀 사람의 변경만 받는다 (다른 팀 변경까지 검사하지 않게. 실시간 조건은 100명까지)
     const ppl = teamUsers.split(',').filter(Boolean)
     const inTeam = ppl.length && ppl.length <= 100 ? `=in.(${ppl.join(',')})` : ''
-    on('events', inTeam && 'owner_id' + inTeam)
-    on('event_confirms', inTeam && 'user_id' + inTeam)
-    on('event_attendees', inTeam && 'user_id' + inTeam)
+    on('events', inTeam && 'owner_id' + inTeam, kickEv)
+    on('event_confirms', inTeam && 'user_id' + inTeam, kickEv)
+    on('event_attendees', inTeam && 'user_id' + inTeam, kickEv)
     on('notices', `user_id=eq.${me}`)
     on('todos', `owner_id=eq.${me}`)
     on('todos', `assigned_by=eq.${me}`)
@@ -294,9 +332,9 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
         wasDown = true
       }
     })
-    return () => { window.clearTimeout(timer); supabase.removeChannel(ch) }
+    return () => { window.clearTimeout(timer); window.clearTimeout(evTimer); supabase.removeChannel(ch) }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [db.currentUserId, db.members.find((m) => m.userId === db.currentUserId)?.teamId, teamUsers, refresh])
+  }, [db.currentUserId, db.members.find((m) => m.userId === db.currentUserId)?.teamId, teamUsers, refresh, refreshEvents])
 
   // 화면 언어를 계정에 저장: 휴대폰 푸쉬를 같은 언어로 보내기 위해 (migration_016 전이면 조용히 실패)
   const { lang } = useLang()
@@ -840,20 +878,73 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
         // 가상 팀원 일정: 그 사람 이름으로, 항상 공유 (참석자도 함께 저장)
         const owner = ownerId && canManage(ownerId) ? ownerId : me_id
         const virt = owner !== me_id
-        const who = (e.attendees ?? []).map((a) => a.userId)
-        return run(async () => {
-          const r = await supabase.from('events').insert({ ...evTo(virt ? { ...e, shared: true } : e), id, owner_id: owner })
-          if (r.error || who.length === 0) return r
-          return supabase.rpc('set_attendees', { p_event: id, p_users: who })
-        }) as unknown as void
+        const who = (e.attendees ?? []).map((a) => a.userId).filter((u) => u !== owner)
+        // 화면에 즉시 반영한 뒤 서버에 저장한다 (실패하면 서버 상태로 되돌림)
+        const optAtt: Attendee[] | undefined = who.length
+          ? who.map((u) => ({ userId: u, status: (u === me_id || isAutoAttend(db, owner, u) ? 'accepted' : 'pending') as AttendStatus }))
+          : undefined
+        const optEv: EventItem = { ...e, id, ownerId: owner, shared: virt ? true : e.shared, attendees: optAtt }
+        editRef.current++; evEditRef.current++
+        setDb((p) => ({ ...p, events: [...p.events, optEv] }))
+        void (async () => {
+          try {
+            const r = await supabase.from('events').insert({ ...evTo(virt ? { ...e, shared: true } : e), id, owner_id: owner })
+            if (r.error) throw r.error
+            if (who.length > 0) {
+              const r2 = await supabase.rpc('set_attendees', { p_event: id, p_users: who })
+              if (r2.error) throw r2.error
+            }
+            editRef.current++; evEditRef.current++
+            void refreshEvents()
+          } catch (err) {
+            fail(err)
+            editRef.current++; evEditRef.current++
+            await refreshEvents()
+          }
+        })()
       },
-      updateEvent: (id, patch) =>
-        run(async () => {
-          const body = evTo(patch)
-          const r = Object.keys(body).length ? await supabase.from('events').update(body).eq('id', id) : { error: null }
-          if (r.error || !('attendees' in patch)) return r
-          return supabase.rpc('set_attendees', { p_event: id, p_users: (patch.attendees ?? []).map((a) => a.userId) })
-        }) as unknown as void,
+      updateEvent: (id, patch) => {
+        // 화면에 즉시 반영한 뒤 서버에 저장한다
+        editRef.current++; evEditRef.current++
+        setDb((p) => ({
+          ...p,
+          events: p.events.map((ev) => {
+            if (ev.id !== id) return ev
+            let attendees = ev.attendees
+            if ('attendees' in patch) {
+              const prev = ev.attendees ?? []
+              const next = (patch.attendees ?? [])
+                .filter((a) => a.userId !== ev.ownerId)
+                .map((a) => ({
+                  userId: a.userId,
+                  status: prev.find((x) => x.userId === a.userId)?.status
+                    ?? (a.userId === me_id || isAutoAttend(p, ev.ownerId, a.userId) ? ('accepted' as const) : ('pending' as const)),
+                }))
+              attendees = next.length ? next : undefined
+            }
+            return { ...ev, ...patch, attendees }
+          }),
+        }))
+        void (async () => {
+          try {
+            const body = evTo(patch)
+            if (Object.keys(body).length) {
+              const r = await supabase.from('events').update(body).eq('id', id)
+              if (r.error) throw r.error
+            }
+            if ('attendees' in patch) {
+              const r2 = await supabase.rpc('set_attendees', { p_event: id, p_users: (patch.attendees ?? []).map((a) => a.userId) })
+              if (r2.error) throw r2.error
+            }
+            editRef.current++; evEditRef.current++
+            void refreshEvents()
+          } catch (err) {
+            fail(err)
+            editRef.current++; evEditRef.current++
+            await refreshEvents()
+          }
+        })()
+      },
       meetingRooms: (db.meetingRooms ?? []).filter((r) => r.teamId === team?.id).sort((a, b) => a.position - b.position),
       addMeetingRoom: (r) => {
         if (!team) return
@@ -889,7 +980,23 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
           repeat: x.repeat_rule, until: x.until ?? undefined, category: x.category,
         }))
       },
-      deleteEvent: (id) => run(() => supabase.from('events').delete().eq('id', id)) as unknown as void,
+      deleteEvent: (id) => {
+        // 화면에서 즉시 지우고 서버에 반영한다
+        editRef.current++; evEditRef.current++
+        setDb((p) => ({ ...p, events: p.events.filter((e) => e.id !== id) }))
+        void (async () => {
+          try {
+            const r = await supabase.from('events').delete().eq('id', id)
+            if (r.error) throw r.error
+            editRef.current++; evEditRef.current++
+            void refreshEvents()
+          } catch (err) {
+            fail(err)
+            editRef.current++; evEditRef.current++
+            await refreshEvents()
+          }
+        })()
+      },
       confirmEvent: (id) => {
         // 눌렀을 때 바로 반영하고, 서버에 기록 (실패하면 다시 불러와 원래대로)
         const e = db.events.find((x) => x.id === id)
