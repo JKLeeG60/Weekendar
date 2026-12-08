@@ -1322,7 +1322,7 @@ export const EN: Record<string, string | [string, string]> = {
   "확인했어요. 목록에서 치웠어요": "Got it. Cleared from your list",
   "완료 확인하고 치우기": "Mark as checked and clear",
   "하루 종일": "All-day",
-  "하루 종일 일정은 반복·알림·참석자·회의실이 없어요.": "All-day events have no repeat, reminder, attendees or room.",
+  "하루 종일 일정은 반복·알림·회의실이 없어요.": "All-day events have no repeat, reminder or room.",
   "종료 날짜는 시작 날짜와 같거나 이후여야 해요.": "End date must be on or after the start date.",
   "새 버전이 있어요": "A new version is available",
   "새로고침": "Refresh",

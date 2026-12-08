@@ -173,7 +173,7 @@ export function TeamTable() {
           {tableMembers.map((m) => {
             const u = userOf(m.userId)
             const mine = m.userId === me?.id
-            const { spans, lanes } = spansOf(shared.filter((e) => e.ownerId === m.userId && !isOff(e, m.userId)), days)
+            const { spans, lanes } = spansOf(shared.filter((e) => inRowOf(e, m.userId) && !isOff(e, m.userId)), days)
             return (
               <tr key={m.userId} className={mine && !solo ? 'mine' : ''} style={{ height: `${100 / tableMembers.length}%`, ['--lanes' as string]: lanes }}>
                 <th className="who" scope="row">
@@ -227,12 +227,12 @@ export function TeamTable() {
                         return (
                           <button
                             key={s.e.id}
-                            {...dragProps(o, (e) => {
+                            {...(s.e.ownerId === m.userId ? dragProps(o, (e) => {
                               // 막대의 어느 날을 잡았는지
                               const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
                               return days[di + Math.min(n - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * n)))]
-                            })}
-                            className={'span-bar' + (s.cutL ? ' cut-l' : '') + (s.cutR ? ' cut-r' : '') + (ci?.need ? ' need-confirm' : '')}
+                            }) : {})}
+                            className={'span-bar' + (s.cutL ? ' cut-l' : '') + (s.cutR ? ' cut-r' : '') + (ci?.need ? ' need-confirm' : '') + invClass(o, m.userId)}
                             data-cat={s.e.category}
                             style={{ top: `calc(0.35rem + ${s.lane} * var(--bar-step))`, width: `calc(${n} * 100% + ${n - 1}px - ${0.7 - (s.cutL ? 0.35 : 0) - (s.cutR ? 0.35 : 0)}rem)` }}
                             title={`${spanLabel(s.e)} ${s.e.title}${s.e.place ? ' · ' + s.e.place : ''}`}
@@ -242,6 +242,7 @@ export function TeamTable() {
                             <span className="span-title">{s.e.title}</span>
                             <span className="span-range">{s.e.endDate! > s.e.date ? spanLabel(s.e) : t('종일')}</span>
                             {changeTag(ci)}
+                            {invClass(o, m.userId) === ' inv-wait' && <span className="wait-tag inv">{t('응답 대기')}</span>}
                           </button>
                         )
                       })}

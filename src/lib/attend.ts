@@ -115,7 +115,8 @@ export function freeRanges(blocks: [number, number][], dur: number, notBefore = 
 }
 
 // ───────── 체험 모드: 서버(migration_034)가 하는 알림을 흉내 낸다 ─────────
-const when = (e: Pick<EventItem, 'date' | 'start' | 'end'>) => `${noticeDate(e.date)} ${e.start}–${e.end}`
+const when = (e: Pick<EventItem, 'date' | 'endDate' | 'start' | 'end'>) =>
+  isMultiDay(e) ? `${e.endDate! > e.date ? `${noticeDate(e.date)}–${noticeDate(e.endDate!)}` : noticeDate(e.date)} 종일` : `${noticeDate(e.date)} ${e.start}–${e.end}`
 const note = (userId: string, kind: Notice['kind'], text: string, eventId?: string): Notice =>
   ({ id: 'n_' + Math.random().toString(36).slice(2, 10), userId, kind, text, eventId, read: false, createdAt: Date.now() })
 

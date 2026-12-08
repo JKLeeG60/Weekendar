@@ -186,9 +186,9 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft,
   const [multi, setMulti] = useState(draft ? !!draft.endDate : base ? isMultiDay(base) : false)
   const [endDate, setEndDate] = useState(draft?.endDate ?? base?.endDate ?? base?.date ?? date)
   const badBase = !title.trim() || (multi ? endDate < d : end <= start)
-  // 회의 참석자 (주최자는 빼고). 여러 날 일정·혼자 쓰기에는 없다
+  // 회의 참석자 (주최자는 빼고). 혼자 쓰기에는 없다
   const [att, setAtt] = useState<string[]>((draft?.attendees ?? base?.attendees ?? []).map((a) => a.userId))
-  const withAtt = !solo && !multi
+  const withAtt = !solo
   // 회의실 예약 (여러 날 일정에는 없음)
   const [roomId, setRoomId] = useState<string | undefined>(draft && 'roomId' in draft ? draft.roomId : base?.roomId)
   const useRooms = !solo && !multi && meetingRooms.length > 0
@@ -230,7 +230,7 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft,
   // [연결]: 지금까지 쓴 내용을 잠깐 저장해 두고 구글 동의 화면으로 (돌아오면 토글이 켜진 채로 다시 열림)
   function linkGoogle() {
     const kept: Partial<EventItem> = multi
-      ? { title, date: d, endDate, place, category, shared, gcal: true }
+      ? { title, date: d, endDate, place, category, shared, gcal: true, attendees: att.map((u) => ({ userId: u, status: 'pending' as const })) }
       : { title, date: d, start, end, place, category, repeat, shared, remind, gcal: true, roomId, attendees: att.map((u) => ({ userId: u, status: 'pending' as const })) }
     connectGcal({ type: 'event', date: d, event: occ, draft: kept }, me?.email)
   }
@@ -240,7 +240,7 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft,
     return (
       <Modal
         title={t('모두 비는 시간')}
-        onClose={closeModal}
+        onClose={() => setFinding(false)}
         width={780}
         className="ff-modal"
         footer={
@@ -294,7 +294,7 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft,
             onChange={setAtt}
             ownerId={owner}
             note={virt ? (att.length ? t('{name} 포함 {n}명', { name: userOf(owner).name, n: att.length + 1 }) : '') : undefined}
-            onFind={() => { setPick(null); setFinding(true) }}
+            onFind={!multi ? () => { setPick(null); setFinding(true) } : undefined}
           />
         )}
         <div className="group">
@@ -306,7 +306,7 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft,
             </select>
           </label>}
         </div>
-        {multi && <p className="hint">{t('하루 종일 일정은 반복·알림·참석자·회의실이 없어요.')}</p>}
+        {multi && <p className="hint">{t('하루 종일 일정은 반복·알림·회의실이 없어요.')}</p>}
         <div className="group">
           <PlaceRoomField place={place} setPlace={setPlace} roomId={roomId} setRoomId={setRoomId} slot={slot} people={people} skipId={base?.id} bookings={bookings} />
         </div>
@@ -522,13 +522,13 @@ function RequestModal({ mode, date, occ }: { mode: 'add' | 'edit' | 'delete'; da
   const bad = !del && (!title.trim() || (multi ? endDate < d : end <= start))
   const heading = t(mode === 'add' ? '팀장 일정 요청' : mode === 'edit' ? '팀장 일정 변경 요청' : '팀장 일정 삭제 요청')
 
-  const withAtt = mode === 'add' && !multi
+  const withAtt = mode === 'add'
   function submit() {
     createRequest({
       type: mode,
       eventId: base?.id,
       payload: multi
-        ? { title: title.trim(), date: d, endDate, start: '00:00', end: '23:59', place: place.trim(), category }
+        ? { title: title.trim(), date: d, endDate, start: '00:00', end: '23:59', place: place.trim(), category, ...(withAtt && att.length ? { attendees: att } : {}) }
         : { title: title.trim(), date: d, endDate: null, start, end, place: place.trim(), category, ...(withAtt && att.length ? { attendees: att } : {}) },
     })
     closeModal()
