@@ -906,6 +906,7 @@ export const EN: Record<string, string | [string, string]> = {
   // 회의 참석자 · 모두 비는 시간
   '참석자': 'Attendees',
   '나 포함 {n}명': '{n} incl. me',
+  '{name} 포함 {n}명': '{n} incl. {name}',
   '{name} 빼기': 'Remove {name}',
   '초대할 팀원이 없어요.': 'No teammates to invite.',
   '모두 비는 시간 찾기': 'Find a time everyone is free',
@@ -924,6 +925,7 @@ export const EN: Record<string, string | [string, string]> = {
   '시간을 골라 주세요': 'Pick a time',
   '일정을 저장하고 {n}명에게 초대를 보냈어요.': 'Event saved and {n} invitations sent.',
   "참석으로 답했어요.": "You're attending.",
+  '불참으로 답했어요.': 'You declined.',
   '불참으로 답했어요. {name}님에게 알렸어요.': 'You declined. We let {name} know.',
   '회의에 참석하나요?': 'Will you attend?',
   '참석으로 답했어요': 'Attending',

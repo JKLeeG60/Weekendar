@@ -117,10 +117,14 @@ function cancelByEvent(p: DB, eventId: string): DB {
   return { ...p, absences: (p.absences ?? []).map((x) => (x.id === a.id ? { ...x, status: 'canceled' as const } : x)), notices: [...cancelNotices(p, a), ...p.notices] }
 }
 
-/** 참석자 목록 정리: 나는 빼고, 이미 있던 사람은 응답을 그대로, 새 사람은 가상 팀원·팀장이면 바로 '참석', 아니면 '응답 대기' */
+/** 참석자 목록 정리: 주최자는 빼고, 이미 있던 사람은 응답을 그대로, 새 사람은 나·가상 팀원·팀장이면 바로 '참석', 아니면 '응답 대기' */
 function cleanAttendees(p: DB, list: Attendee[] | undefined, ownerId: string | null, prev: Attendee[]): Attendee[] | undefined {
   const out = (list ?? []).filter((a) => a.userId !== ownerId)
-    .map((a) => ({ userId: a.userId, status: prev.find((x) => x.userId === a.userId)?.status ?? (isAutoAttend(p, ownerId, a.userId) ? ('accepted' as const) : ('pending' as const)) }))
+    .map((a) => ({
+      userId: a.userId,
+      status: prev.find((x) => x.userId === a.userId)?.status
+        ?? (a.userId === p.currentUserId || isAutoAttend(p, ownerId, a.userId) ? ('accepted' as const) : ('pending' as const)),
+    }))
   return out.length ? out : undefined
 }
 
@@ -990,11 +994,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
 
       addEvent: (e, ownerId) =>
         set((p) => {
-          // 가상 팀원 일정: 그 사람 이름으로, 항상 팀에 공유, 참석자 없음
+          // 가상 팀원 일정: 그 사람 이름으로, 항상 팀에 공유 (참석자는 주최자 빼고 그대로 반영)
           const owner = ownerId && canManage(ownerId) ? ownerId : p.currentUserId!
           const virt = owner !== p.currentUserId
-          // 새 참석자는 가상 팀원·팀장이면 바로 "참석", 일반 팀원은 "응답 대기" (나는 빼고)
-          const ev: EventItem = { ...e, id: uid(), ownerId: owner, ...(virt ? { shared: true, attendees: [] } : { attendees: cleanAttendees(p, e.attendees, p.currentUserId, []) }) }
+          // 새 참석자는 나·가상 팀원·팀장이면 바로 "참석", 일반 팀원은 "응답 대기" (주최자는 빼고)
+          const ev: EventItem = { ...e, id: uid(), ownerId: owner, ...(virt ? { shared: true } : {}), attendees: cleanAttendees(p, e.attendees, owner, []) }
           return syncMeeting({ ...p, events: [...p.events, ev] }, undefined, ev)
         }),
       updateEvent: (id, patch) =>

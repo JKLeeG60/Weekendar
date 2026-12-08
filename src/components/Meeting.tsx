@@ -117,7 +117,7 @@ export function FreeFinder({ who, dur, skipId, pick, onPick }: {
   }, [days[0], key])
 
   // 사람별 바쁜 구간 → 30분 칸마다 바쁜 사람 수 (주황이 진할수록 바쁜 사람이 많다)
-  const people = [me?.id ?? '', ...who.filter((x) => x !== me?.id)]
+  const people = [...new Set(who.filter(Boolean))]
   const nameOf = (id: string) => (id === me?.id ? t('나') : userOf(id).name)
   const cols = days.map((d) => {
     const each = people.map((u) => (busy ? busyOn(busy.filter((b) => b.userId === u), d, skipId) : []))
@@ -150,8 +150,12 @@ export function FreeFinder({ who, dur, skipId, pick, onPick }: {
     <div className="ff">
       <div className="ff-top">
         <div className="ff-who">
-          {[me?.id ?? '', ...who.filter((x) => x !== me?.id)].map((id) => (
-            <span key={id} className="att-chip"><Avatar uid={id} name={userOf(id).name} size={22} />{id === me?.id ? t('나') : userOf(id).name}</span>
+          {people.map((id) => (
+            <span key={id} className="att-chip">
+              <Avatar uid={id} name={userOf(id).name} size={22} />
+              {id === me?.id ? t('나') : userOf(id).name}
+              {userOf(id).virtual && <span className="vtag">{t('가상')}</span>}
+            </span>
           ))}
         </div>
         <div className="ff-week">

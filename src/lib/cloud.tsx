@@ -837,10 +837,10 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
       addEvent: (e, ownerId) => {
         // 참석자를 붙이려면 일정 id 가 먼저 있어야 해서, id 를 여기서 만든다
         const id = crypto.randomUUID()
-        // 가상 팀원 일정: 그 사람 이름으로, 항상 공유, 참석자 없음 (서버도 같은 규칙으로 막는다)
+        // 가상 팀원 일정: 그 사람 이름으로, 항상 공유 (참석자도 함께 저장)
         const owner = ownerId && canManage(ownerId) ? ownerId : me_id
         const virt = owner !== me_id
-        const who = virt ? [] : (e.attendees ?? []).map((a) => a.userId)
+        const who = (e.attendees ?? []).map((a) => a.userId)
         return run(async () => {
           const r = await supabase.from('events').insert({ ...evTo(virt ? { ...e, shared: true } : e), id, owner_id: owner })
           if (r.error || who.length === 0) return r

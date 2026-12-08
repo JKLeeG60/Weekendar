@@ -134,28 +134,28 @@ export function syncMeeting(p: DB, before: EventItem | undefined, after: EventIt
   if (after) {
     const old = new Set((before?.attendees ?? []).map((a) => a.userId))
     for (const a of after.attendees ?? []) {
-      if (!old.has(a.userId) && !isVirt(a.userId)) fresh.push(note(a.userId, 'invite', `${name}님이 회의에 초대했어요: ${after.title} (${when(after)})`, after.id))
+      if (!old.has(a.userId) && !isVirt(a.userId) && a.userId !== p.currentUserId) fresh.push(note(a.userId, 'invite', `${name}님이 회의에 초대했어요: ${after.title} (${when(after)})`, after.id))
     }
     const moved = before && (before.date !== after.date || before.start !== after.start || before.end !== after.end || (before.endDate ?? '') !== (after.endDate ?? ''))
     if (moved && after.attendees?.length) {
       events = events.map((e) => (e.id === after.id
-        ? { ...e, attendees: e.attendees?.map((a) => ({ ...a, status: (isAutoAttend(p, after.ownerId, a.userId) ? 'accepted' : 'pending') as AttendStatus })) }
+        ? { ...e, attendees: e.attendees?.map((a) => ({ ...a, status: (a.userId === p.currentUserId || isAutoAttend(p, after.ownerId, a.userId) ? 'accepted' : 'pending') as AttendStatus })) }
         : e))
-      for (const a of (before!.attendees ?? []).filter((x) => !isVirt(x.userId) && after.attendees!.some((y) => y.userId === x.userId))) {
+      for (const a of (before!.attendees ?? []).filter((x) => !isVirt(x.userId) && x.userId !== p.currentUserId && after.attendees!.some((y) => y.userId === x.userId))) {
         fresh.push(note(a.userId, 'invite', `${name}님이 회의 시간을 바꿨어요: ${after.title} (${when(before!)} → ${when(after)})`, after.id))
       }
     } else if (before && after.attendees?.length && (before.title !== after.title || (before.place ?? '') !== (after.place ?? ''))) {
-      // 제목·장소만 바뀌면: 응답은 그대로, 바뀐 점만 알린다 (불참한 사람·가상 팀원 제외) — 서버 private.on_meeting_moved 와 같음
+      // 제목·장소만 바뀌면: 응답은 그대로, 바뀐 점만 알린다 (불참한 사람·가상 팀원·변경한 본인 제외) — 서버 private.on_meeting_moved 와 같음
       const what = [
         before.title !== after.title ? `제목: ${before.title} → ${after.title}` : '',
         (before.place ?? '') !== (after.place ?? '') ? `장소: ${before.place || '없음'} → ${after.place || '없음'}` : '',
       ].filter(Boolean).join(' · ')
-      for (const a of (before.attendees ?? []).filter((x) => x.status !== 'declined' && !isVirt(x.userId) && after.attendees!.some((y) => y.userId === x.userId))) {
+      for (const a of (before.attendees ?? []).filter((x) => x.status !== 'declined' && !isVirt(x.userId) && x.userId !== p.currentUserId && after.attendees!.some((y) => y.userId === x.userId))) {
         fresh.push(note(a.userId, 'invite', `${name}님이 회의 내용을 바꿨어요: ${after.title} (${what})`, after.id))
       }
     }
   } else if (before) {
-    for (const a of (before.attendees ?? []).filter((x) => x.status !== 'declined' && !isVirt(x.userId))) {
+    for (const a of (before.attendees ?? []).filter((x) => x.status !== 'declined' && !isVirt(x.userId) && x.userId !== p.currentUserId)) {
       fresh.push(note(a.userId, 'invite', `${name}님이 회의를 취소했어요: ${before.title} (${when(before)})`))
     }
   }
@@ -174,7 +174,7 @@ export function respondDemo(p: DB, eventId: string, status: 'accepted' | 'declin
   return {
     ...p,
     events: p.events.map((x) => (x.id === eventId ? { ...x, attendees: x.attendees!.map((a) => (a.userId === me ? { ...a, status } : a)) } : x)),
-    notices: status === 'declined' && mine.status !== 'declined'
+    notices: status === 'declined' && mine.status !== 'declined' && !p.users.find((u) => u.id === e.ownerId)?.virtual
       ? [note(e.ownerId, 'decline', `${name}님이 회의에 불참해요: ${e.title} (${when(e)})`, e.id), ...notices]
       : notices,
   }
