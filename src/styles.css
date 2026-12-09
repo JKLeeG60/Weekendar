@@ -3158,7 +3158,7 @@ button.pick { font: inherit; }
 }
 .panel-head.compact { padding-top: 0.65rem; padding-bottom: 0.45rem; }
 
-/* 우측 메모 탭: 패널 전체 높이 + 왼쪽 목록 서랍(14rem) 확장 + 전체화면 */
+/* 우측 메모 탭: 패널 전체 높이 + 왼쪽 목록 서랍(14rem) 확장 + 데스크톱 전체화면(노션/옵시디언형) */
 .memo-pane { position: relative; flex-direction: row; overflow: hidden; }
 .panel-col:has(.memo-pane.side) { overflow: visible; }
 .memo-pane.side { margin-left: -14rem; width: calc(100% + 14rem); z-index: 25; box-shadow: -8px 4px 28px rgba(0, 0, 0, 0.10), 0 0 0 1px var(--line-soft); }
@@ -3173,12 +3173,47 @@ button.pick { font: inherit; }
   background: var(--surface);
   box-shadow: none;
 }
-.memo-pane.full .memo-side { width: 16rem; }
-.memo-pane.full .mp-top,
-.memo-pane.full .memo-tools,
-.memo-pane.full .memo-prose,
-.memo-pane.full .memo-source { max-width: 60rem; width: 100%; margin-inline: auto; }
+.memo-pane.full .memo-side { width: 17.5rem; border-right: 1px solid var(--line-soft); }
+.memo-pane.full .memo-side-top { padding: 0.95rem 0.75rem 0.65rem 1.1rem; border-bottom: 1px solid var(--line-soft); }
+.memo-pane.full .memo-side-scroll { padding: 0.55rem 0.65rem 1.25rem; }
+.memo-pane.full .memo-head { min-height: 3.1rem; padding: 0.55rem 1.4rem; border-bottom: 1px solid var(--line-soft); gap: 0.5rem; }
+.memo-pane.full .memo-tools {
+  margin: 0;
+  padding: 0.35rem 1.4rem;
+  border-radius: 0;
+  background: transparent;
+  border-bottom: 1px solid var(--line-soft);
+  gap: 0.2rem;
+}
+.memo-pane.full .memo-tools .mt-btn { width: 2.1rem; height: 2rem; font-size: 0.94rem; }
+.memo-pane.full .memo-tools .mt-src { margin-left: auto; }
+.memo-pane.full .mp-top { max-width: 52rem; width: 100%; margin-inline: auto; padding: 2rem 3rem 0.45rem; }
+.memo-pane.full .mp-title { font-size: 2rem; font-weight: 800; letter-spacing: -0.025em; }
+.memo-pane.full .memo-prose { max-width: 52rem; width: 100%; margin-inline: auto; padding: 1.8rem 3rem 4rem; font-size: 1.02rem; line-height: 1.75; }
+.memo-pane.full .mp-top + .memo-editor .memo-prose { padding-top: 1.05rem; }
+.memo-pane.full .memo-source { max-width: 52rem; width: 100%; margin-inline: auto; padding: 1.6rem 3rem 3rem; font-size: 0.92rem; line-height: 1.75; }
+.memo-pane.full .memo-prose h1 { font-size: 1.55rem; }
+.memo-pane.full .memo-prose h2 { font-size: 1.3rem; }
+.memo-pane.full .memo-prose h2.report-h2 { margin-left: 1.55rem; }
+.memo-pane.full .memo-prose > ul:not([data-type='taskList']) > li > p { font-size: 1.08rem; }
+.memo-pane.full .memo-prose > ul.report-ul { margin-left: 2.85rem; }
+.memo-pane.full .memo-prose p.report-star { margin-left: 3.8rem; }
+.memo-pane.full .memo-status { padding: 0.45rem 1.4rem; font-size: 0.76rem; background: color-mix(in srgb, var(--bg) 35%, var(--surface)); }
 .memo-fullbtn { color: var(--muted); flex: none; }
+.memo-fullbtn.on {
+  width: auto;
+  height: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.32rem;
+  padding: 0.3rem 0.65rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--line);
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+.memo-fullbtn.on:hover { color: var(--text); background: var(--line-soft); }
 .memo-fullbtn.day { margin-left: auto; }
 .memo-fullbtn.day + .mp-menu-wrap.day { margin-left: 0; }
 .memo-day-label { font-size: 0.94rem; font-weight: 700; color: var(--text); white-space: nowrap; }

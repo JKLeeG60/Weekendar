@@ -120,6 +120,7 @@ export function MemoPane() {
   const [sel, setSel] = useState<MemoSel>({ kind: 'day' })
   const [side, setSideState] = useState(readSide)
   const [full, setFull] = useState(false)
+  const prevSideRef = useRef<boolean | null>(null)
   const [savedN, setSavedN] = useState(0)
   const [edN, setEdN] = useState(0)
   const [clearing, setClearing] = useState(false)
@@ -131,16 +132,36 @@ export function MemoPane() {
     setClearing(false)
     setSavedN((n) => n + 1)
   }
-  const setSide = (v: boolean) => { setSideState(v); try { localStorage.setItem(SIDE_KEY, v ? '1' : '0') } catch { /* 무시 */ } }
+  const setSide = (v: boolean) => {
+    setSideState(v)
+    // 전체화면이 아닐 때만 좁은 패널의 접힘 설정을 저장
+    if (!full) { try { localStorage.setItem(SIDE_KEY, v ? '1' : '0') } catch { /* 무시 */ } }
+  }
+  // 전체화면 진입 시 좌측 메모 목록을 자동으로 펼치고, 복귀 시 이전 접힘 상태를 복원
+  const toggleFull = (next?: boolean) => {
+    const target = next ?? !full
+    if (target === full) return
+    if (target) {
+      prevSideRef.current = side
+      setSideState(true)
+      setFull(true)
+    } else {
+      setFull(false)
+      if (prevSideRef.current !== null) {
+        setSideState(prevSideRef.current)
+        prevSideRef.current = null
+      }
+    }
+  }
   const page = sel.kind === 'page' ? pages.find((p) => p.id === sel.id) : undefined
   useEffect(() => { if (sel.kind === 'page' && !page) setSel({ kind: 'day' }) }, [sel, page])
   // 전체화면일 때 Esc 로 원래 크기로 복귀
   useEffect(() => {
     if (!full) return
-    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]') && !e.defaultPrevented && search === null) setFull(false) }
+    const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !document.querySelector('dialog[open]') && !e.defaultPrevented && search === null) toggleFull(false) }
     window.addEventListener('keydown', k)
     return () => window.removeEventListener('keydown', k)
-  }, [full, search])
+  }, [full, search]) // eslint-disable-line react-hooks/exhaustive-deps
   // 검색 결과에서 일일 메모를 누르면 날짜 메모로 전환
   useEffect(() => {
     const h = () => setSel({ kind: 'day' })
@@ -172,12 +193,13 @@ export function MemoPane() {
             <>
               <MemoCrumb id={page.id} onPage={toPage} />
               <button
-                className="icon-btn memo-fullbtn"
-                onClick={() => setFull((v) => !v)}
+                className={'icon-btn memo-fullbtn' + (full ? ' on' : '')}
+                onClick={() => toggleFull()}
                 aria-label={full ? t('원래 크기로') : t('전체화면')}
                 title={full ? t('원래 크기로 (Esc)') : t('전체화면')}
               >
-                <Icon name={full ? 'shrink' : 'expand'} size={17} />
+                <Icon name={full ? 'shrink' : 'expand'} size={full ? 15 : 17} />
+                {full && <span>{t('원래 크기로')}</span>}
               </button>
               <PageMenu id={page.id} onPage={toPage} onGone={() => setSel({ kind: 'day' })} onSearch={() => setSearch('')} />
             </>
@@ -185,12 +207,13 @@ export function MemoPane() {
             <>
               <span className="memo-day-label">{fmtHead(selected)}</span>
               <button
-                className="icon-btn memo-fullbtn day"
-                onClick={() => setFull((v) => !v)}
+                className={'icon-btn memo-fullbtn day' + (full ? ' on' : '')}
+                onClick={() => toggleFull()}
                 aria-label={full ? t('원래 크기로') : t('전체화면')}
                 title={full ? t('원래 크기로 (Esc)') : t('전체화면')}
               >
-                <Icon name={full ? 'shrink' : 'expand'} size={17} />
+                <Icon name={full ? 'shrink' : 'expand'} size={full ? 15 : 17} />
+                {full && <span>{t('원래 크기로')}</span>}
               </button>
               <DayMenu date={selected} onSearch={() => setSearch('')} onClear={clearDay} />
             </>
