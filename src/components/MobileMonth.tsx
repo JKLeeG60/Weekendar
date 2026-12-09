@@ -51,6 +51,7 @@ export function MobileMonth({ who, dir, toWeek, people, onWho }: {
 
   const mine = who === me?.id
   const ids = useMemo(() => new Set(tableMembers.map((x) => x.userId)), [tableMembers])
+  const leaderIds = useMemo(() => new Set(tableMembers.filter((x) => x.role === 'leader').map((x) => x.userId)), [tableMembers])
   // 팀 전체: 팀원 공유 일정(+ 내 일정·초대받은 회의) / 개인: 주최자 또는 참석자 일정
   const evs = useMemo(() => {
     if (who === 'all') return db.events.filter((e) => ids.has(e.ownerId) && (e.ownerId === me?.id || e.shared || (!!e.attendees?.length && inRowOf(e, me?.id))))
@@ -152,7 +153,7 @@ export function MobileMonth({ who, dir, toWeek, people, onWho }: {
                 {cells.map((d, i) => {
                   if (!d) return <span key={'x' + i} className="mcal-d empty" />
                   const rawOcc = occurrencesOn(evs, d)
-                  const occ = who === 'all' ? dedupeTeamOccurrences(rawOcc, ids).map((x) => x.occ) : rawOcc
+                  const occ = who === 'all' ? dedupeTeamOccurrences(rawOcc, ids) : rawOcc.map((o) => ({ occ: o, whoIds: [o.ownerId] }))
                   return (
                     <button
                       key={d}
@@ -162,7 +163,12 @@ export function MobileMonth({ who, dir, toWeek, people, onWho }: {
                       aria-label={fmtMonthDay(d)}
                     >
                       <span className={'n' + (d === today ? ' today' : '')}>{parse(d).getDate()}</span>
-                      {occ.slice(0, 2).map((o) => <i key={o.id} className="mcal-chip" data-cat={o.category}>{o.title}</i>)}
+                      {occ.slice(0, 2).map(({ occ: o, whoIds }) => (
+                        <i key={o.id} className="mcal-chip" data-cat={o.category}>
+                          {o.category === 'trip' && whoIds.some((id) => leaderIds.has(id)) && <span className="mo-leader-star" aria-label={t('팀장')}>★</span>}
+                          {o.title}
+                        </i>
+                      ))}
                       {occ.length > 2 && <i className="mcal-more">+{occ.length - 2}</i>}
                     </button>
                   )

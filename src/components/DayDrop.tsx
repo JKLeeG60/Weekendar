@@ -218,7 +218,8 @@ export function GestureRow({
       ref={rowRef}
       className={'swipe-row' + (open ? ' open' : '') + (x < 0 ? ' sliding' : '') + (x > 0 ? ' sliding-r' : '') + (lifted ? ' lifted' : '')}
       onPointerDown={(e) => {
-        if (e.button !== 0) return
+        // 스와이프·길게 눌러 끌기는 터치 전용 (PC 마우스에서는 브라우저 기본 끌기·계층 놓기를 가로채지 않게)
+        if (e.button !== 0 || e.pointerType !== 'touch') return
         g.current = { x0: e.clientX, y0: e.clientY, base: x, mode: 'idle', timer: null, moved: false }
         if (drag && e.pointerType === 'touch') {
           const { clientX, clientY } = e

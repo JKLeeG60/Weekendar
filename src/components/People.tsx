@@ -129,6 +129,8 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
   // 나 → 팀장 → 팀원 순서
   const people = [...tableMembers.filter((x) => x.userId === me?.id), ...tableMembers.filter((x) => x.userId !== me?.id)]
   const teamIds = useMemo(() => new Set(tableMembers.map((x) => x.userId)), [tableMembers])
+  const leaderIds = useMemo(() => new Set(tableMembers.filter((x) => x.role === 'leader').map((x) => x.userId)), [tableMembers])
+  const isLeaderTrip = (cat: EventItem['category'], whoIds: string[]) => cat === 'trip' && whoIds.some((id) => leaderIds.has(id))
 
   // 팀 전체: 팀원 공유 일정(+ 내 일정·초대받은 회의) / 개인: 본인이 주최하거나 참석하는 일정
   const evs = useMemo(() => {
@@ -348,7 +350,12 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
                       onClick={() => openOcc({ ...b.e, baseId: b.e.id })}
                       title={isAll ? `${b.e.title} (${b.whoIds.map(nameOf).join(', ')})` : b.e.title}
                     >
-                      {s ? (isAll ? `${b.e.title} · ${whoTxt}` : `${b.e.title} · ${t('종일')}`) : ' '}
+                      {s ? (
+                        <>
+                          {isLeaderTrip(b.e.category, b.whoIds) && <span className="mo-leader-star" aria-label={t('팀장')}>★</span>}
+                          <span className="mo-chip-t">{isAll ? `${b.e.title} · ${whoTxt}` : `${b.e.title} · ${t('종일')}`}</span>
+                        </>
+                      ) : ' '}
                     </button>
                   )
                 })}
@@ -360,6 +367,7 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
                     onClick={() => openOcc(o)}
                     title={isAll ? `${o.start}–${o.end} ${o.title} (${whoIds.map(nameOf).join(', ')})` : `${o.start}–${o.end} ${o.title}`}
                   >
+                    {isLeaderTrip(o.category, whoIds) && <span className="mo-leader-star" aria-label={t('팀장')}>★</span>}
                     <i>{o.start}</i>
                     <span className="mo-chip-t">{o.title}</span>
                     {isAll && <small className="mo-chip-who">{whoSummary(whoIds, nameOf)}</small>}

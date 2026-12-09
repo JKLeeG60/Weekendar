@@ -20,7 +20,7 @@ import java from 'highlight.js/lib/languages/java'
 import yaml from 'highlight.js/lib/languages/yaml'
 import { useStore } from '../lib/store'
 import { t } from '../lib/i18n'
-import { Callout, DateLink, DateMenu, FoldHeadings, SlashMenu, Tags, dateLabel, type MenuItem, type MenuView } from './memoExtensions'
+import { Callout, DateLink, DateMenu, FoldHeadings, ReportHeadings, SlashMenu, Tags, dateLabel, type MenuItem, type MenuView } from './memoExtensions'
 
 /**
  * 날짜별 메모 편집기 (서식이 바로 보이는 방식, 저장은 옵시디언과 같은 마크다운)
@@ -103,6 +103,7 @@ export default function MemoEditor({ date, mobile, onStatus, onChange, onOpenDat
       DateLink,
       Tags,
       FoldHeadings,
+      ReportHeadings,
       SlashMenu(() => view),
       DateMenu(() => view, () => dateRef.current),
       Placeholder.configure({ placeholder: t('메모를 적어 보세요. / 를 치면 메뉴, [[ 는 날짜 링크, #태그') }),

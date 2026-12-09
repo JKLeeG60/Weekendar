@@ -329,3 +329,33 @@ export const SlashMenu = (view: () => MenuView | null) =>
 
 export const DateMenu = (view: () => MenuView | null, base: () => string) =>
   menuSuggestion('memoDate', '[[', (q) => dateItems(q, base()), view, { allowSpaces: true, allowedPrefixes: null })
+
+
+/* ───────── 정부보고서 양식 단축 입력 (ㅁ+스페이스 → # □ , ㅇ+스페이스 → ## ○ ) ───────── */
+export const ReportHeadings = Extension.create({
+  name: 'reportHeadings',
+  addProseMirrorPlugins() {
+    return [
+      new Plugin({
+        key: new PluginKey('reportHeadings'),
+        appendTransaction(transactions, _oldState, newState) {
+          if (!transactions.some((tr) => tr.docChanged)) return null
+          const { selection, schema } = newState
+          if (!selection.empty) return null
+          const $from = selection.$from
+          if ($from.parent.type.name !== 'paragraph' || $from.parentOffset !== 2) return null
+          const txt = $from.parent.textContent
+          const rule = (txt === 'ㅁ ' || txt === '□ ') ? { level: 1, sym: '□ ' }
+            : (txt === 'ㅇ ' || txt === '○ ') ? { level: 2, sym: '○ ' }
+            : null
+          if (!rule || !schema.nodes.heading) return null
+          const start = $from.start()
+          const tr = newState.tr
+            .setBlockType(start, start, schema.nodes.heading, { level: rule.level })
+            .insertText(rule.sym, start, start + 2)
+          return tr
+        },
+      }),
+    ]
+  },
+})
