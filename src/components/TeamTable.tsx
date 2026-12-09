@@ -173,9 +173,9 @@ export function TeamTable() {
           {tableMembers.map((m) => {
             const u = userOf(m.userId)
             const mine = m.userId === me?.id
-            const { spans, lanes } = spansOf(shared.filter((e) => inRowOf(e, m.userId) && !isOff(e, m.userId)), days)
+            const { spans } = spansOf(shared.filter((e) => inRowOf(e, m.userId) && !isOff(e, m.userId)), days)
             return (
-              <tr key={m.userId} className={mine && !solo ? 'mine' : ''} style={{ height: `${100 / tableMembers.length}%`, ['--lanes' as string]: lanes }}>
+              <tr key={m.userId} className={mine && !solo ? 'mine' : ''} style={{ height: `${100 / tableMembers.length}%` }}>
                 <th className="who" scope="row">
                   {/* 이름을 누르면 팀원 메뉴 (월간 일정·1:1 대화·메일) */}
                   <button
@@ -208,10 +208,13 @@ export function TeamTable() {
                   const shown = entries.slice(0, MAX_CHIPS)
                   const rest = entries.length - shown.length
                   const roomy = entries.length <= 2
+                  // 그날 실제로 지나가는 종일·여러 날 막대까지만 위쪽 여백 확보 (막대 없는 날은 첫 줄부터 바로 표시)
+                  const dayLanes = spans.reduce((a, s) => (s.from <= di && di <= s.to ? Math.max(a, s.lane + 1) : a), 0)
                   return (
                     <td
                       key={d}
                       {...dropProps(m, d)}
+                      style={dayLanes ? ({ ['--lanes' as string]: dayLanes } as React.CSSProperties) : undefined}
                       data-drop-label={mine && overDay === d ? t('{date}로 옮기기', { date: fmtHead(d) }) : undefined}
                       className={'cell' + (clickable(m) ? ' clickable' : '') + (d === today ? ' today' : '') + (holidayName(d) ? ' holiday' : '') + (isWeekend(d) ? ' weekend' : '') + (mine && overDay === d ? ' drop-on' : '')
                         + (off?.leave ? ' off-leave' : off?.half ? ' off-' + off.side : '') + (off?.trip ? ' off-trip' : '')}
