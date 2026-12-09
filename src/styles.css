@@ -529,17 +529,17 @@ tr.mine td.today { background: color-mix(in srgb, var(--mine-bg) 60%, var(--toda
 .topbar { border-bottom: 0; padding: 1.25rem 1.5rem 0.85rem; align-items: center; }
 .titles h1 { font-size: 1.55rem; font-weight: 700; letter-spacing: -0.03em; line-height: 1.15; }
 .title-row { gap: 0.85rem; }
-/* 주 이동 줄: (‹) 날짜 (›) 주차 — 회색 칠 대신 얇은 테두리 동그라미 (오른쪽 아이콘 묶음과 같은 느낌) */
-.week-nav { display: flex; align-items: center; justify-content: center; gap: 0.5rem; margin-top: 0.45rem; position: relative; width: fit-content; margin-inline: auto; }
-/* 주차 표시는 묶음 밖 오른쪽에 띄워서, (‹) 날짜 (›) 가 제목과 같은 가운데에 오게 한다 */
+/* 주 이동 줄: ‹ 날짜 › 주차 — 동그라미 테두리 없이 깔끔하게 화살표만 표시 */
+.week-nav { display: flex; align-items: center; justify-content: center; gap: 0.25rem; margin-top: 0.45rem; position: relative; width: fit-content; margin-inline: auto; }
+/* 주차 표시는 묶음 밖 오른쪽에 띄워서, ‹ 날짜 › 가 제목과 같은 가운데에 오게 한다 */
 .week-nav .week-pill { position: absolute; left: 100%; margin-left: 0.55rem; white-space: nowrap; }
 /* 제목 줄이 좁으면(오른쪽 패널이 열린 작은 화면 등) 오른쪽 아이콘과 겹치지 않게 주차 표시를 묶음 안으로 되돌린다 */
 .topbar { container: topbar / inline-size; }
 @container topbar (max-width: 760px) {
   .week-nav .week-pill { position: static; margin-left: 0; }
 }
-.week-arrow { width: 2rem; height: 2rem; border-radius: 50%; border: 1px solid var(--line); background: var(--surface); color: var(--text); }
-.week-arrow svg { width: 1rem; height: 1rem; }
+.week-arrow { width: 1.85rem; height: 1.85rem; border-radius: 0.45rem; border: 0; background: transparent; color: var(--muted); }
+.week-arrow svg { width: 1.05rem; height: 1.05rem; }
 .week-range { font-size: 0.95rem; font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; letter-spacing: -0.01em; white-space: nowrap; }
 .week-pill { font-size: 0.74rem; font-weight: 650; color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, transparent); padding: 0.14rem 0.55rem; border-radius: 99px; letter-spacing: 0; }
 /* 오른쪽 아이콘 묶음: 얇은 테두리 + 진한 아이콘, 조금 더 크게 */
@@ -548,7 +548,8 @@ tr.mine td.today { background: color-mix(in srgb, var(--mine-bg) 60%, var(--toda
 .toolgroup .icon-btn svg { width: 1.5rem; height: 1.5rem; }
 /* 마우스가 있는 기기에서만 올렸을 때 옅게 칠한다 (터치 화면에서 칠이 남지 않게) */
 @media (hover: hover) {
-  .week-arrow:hover:not(:disabled), .toolgroup .icon-btn:hover:not(:disabled) { background: var(--line-soft); }
+  .week-arrow:hover:not(:disabled) { background: var(--line-soft); color: var(--text); }
+  .toolgroup .icon-btn:hover:not(:disabled) { background: var(--line-soft); }
 }
 .week-arrow:active, .toolgroup .icon-btn:active { scale: 0.96; }
 .tools { gap: 0.6rem; }
