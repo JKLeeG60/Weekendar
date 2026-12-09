@@ -11,7 +11,7 @@ import { Avatar, Icon } from './ui'
 import { inRowOf, inviteOf } from '../lib/attend'
 import { AbsencePill } from './AbsencePill'
 import { changedActive, confirmStatus, needsMyConfirm } from '../lib/confirm'
-import { dayOff, KIND_LABEL, leaveName, OFF_CATS, offHides, waitingOn } from '../lib/absence'
+import { dayOff, KIND_LABEL, leaveName, offHides, waitingOn } from '../lib/absence'
 
 const MAX_CHIPS = 5
 
@@ -123,8 +123,8 @@ export function TeamTable() {
     occurrencesOn(shared.filter((e) => inRowOf(e, userId)), day)
   // 칸 안에 넣을 일정 (여러 날 일정은 막대로 따로 그림)
   const dayEventsOf = (userId: string, day: string): Occurrence[] => eventsOf(userId, day).filter((o) => !isMultiDay(o))
-  // 휴가·반차·출장은 칸 맨 위 표시로 보여 주고, 그 일정 자체는 칸·막대에서 뺀다 (혼자 쓸 때는 그대로)
-  const isOff = (o: EventItem, rowUser: string) => !solo && o.ownerId === rowUser && OFF_CATS.includes(o.category)
+  // 휴가·반차는 칸 맨 위 표시로 보여 주고, 출장은 일정 내용을 그대로 막대·칩으로 보여 준다 (혼자 쓸 때는 모두 그대로)
+  const isOff = (o: EventItem, rowUser: string) => !solo && o.ownerId === rowUser && (o.category === 'leave' || o.category === 'halfday')
 
   function onCell(m: Member, day: string) {
     if (m.userId === me?.id) openModal({ type: 'event', date: day })
@@ -247,11 +247,10 @@ export function TeamTable() {
                         )
                       })}
                       <div className="cell-inner">
-                        {(off || wait.length > 0) && (
+                        {(off?.leave || off?.half || wait.length > 0) && (
                           <div className="off-tags">
                             {off?.leave && <button className="off-tag leave" onClick={(ev) => { ev.stopPropagation(); openModal({ type: 'detail', occ: off.leave! }) }}>🌴 {leaveName(off.leave)}</button>}
                             {off?.half && <button className="off-tag half" onClick={(ev) => { ev.stopPropagation(); openModal({ type: 'detail', occ: off.half! }) }}>{t(off.half.title)}</button>}
-                            {off?.trip && <button className="off-tag trip" onClick={(ev) => { ev.stopPropagation(); openModal({ type: 'detail', occ: off.trip! }) }}>✈︎ {t('출장')}{off.trip.place ? ` · ${off.trip.place}` : ''}</button>}
                             {wait.map((a) => (
                               <span key={a.id} className="off-tag wait" data-kind={a.kind === 'trip' ? 'trip' : a.kind === 'am' || a.kind === 'pm' ? 'half' : 'leave'} title={t('승인 대기 중')}>
                                 {a.kind === 'trip' ? t('출장') : t(KIND_LABEL[a.kind])} · {t('대기')}

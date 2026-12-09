@@ -2959,7 +2959,10 @@ button.pick { font: inherit; }
 .mo-chip[data-cat='trip'],
 .mcal-chip[data-cat='leave'],
 .mcal-chip[data-cat='halfday'],
-.mcal-chip[data-cat='trip'] {
+.mcal-chip[data-cat='trip'],
+.team-table .span-bar[data-cat='trip'],
+.team-table .chip[data-cat='trip'],
+.m-item[data-cat='trip'] {
   font-weight: 700;
   color: color-mix(in srgb, var(--cc) 90%, var(--text));
   background:
@@ -2976,6 +2979,10 @@ button.pick { font: inherit; }
   box-shadow: none;
   animation: mo-border-orbit 3.6s linear infinite;
 }
+.team-table .span-bar[data-cat='trip'].cut-l { border-left-width: 0; }
+.team-table .span-bar[data-cat='trip'].cut-r { border-right-width: 0; }
+.team-table .chip[data-cat='trip']:hover,
+.team-table .span-bar[data-cat='trip']:hover { filter: brightness(0.97); }
 /* 여러 날 이어지는 막대는 칸 사이 세로 경계선을 숨겨 자연스럽게 연결 */
 .mo-bar[data-cat='leave']:not(.s),
 .mo-bar[data-cat='halfday']:not(.s),
@@ -3006,7 +3013,10 @@ button.pick { font: inherit; }
   .mo-chip[data-cat='trip'],
   .mcal-chip[data-cat='leave'],
   .mcal-chip[data-cat='halfday'],
-  .mcal-chip[data-cat='trip'] {
+  .mcal-chip[data-cat='trip'],
+  .team-table .span-bar[data-cat='trip'],
+  .team-table .chip[data-cat='trip'],
+  .m-item[data-cat='trip'] {
     animation: none;
     border-color: color-mix(in srgb, var(--cc) 55%, transparent);
     background: color-mix(in srgb, var(--cc) 14%, var(--surface));
