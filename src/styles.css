@@ -3172,3 +3172,6 @@ button.pick { font: inherit; }
   color: color-mix(in srgb, var(--c-halfday) 85%, var(--text));
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-halfday) 42%, transparent);
 }
+
+/* 부재자 묶음 말풍선 안 인원별 구분선 */
+.abs-entry { margin-top: 0.45rem; padding-top: 0.45rem; border-top: 1px solid var(--line-soft); }

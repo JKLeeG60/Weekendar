@@ -9,7 +9,7 @@ import { useEventActions } from './DayDrop'
 import { CATEGORY_LABEL, isAbsence, type ChangeRequest, type EventItem, type Member, type Occurrence } from '../lib/types'
 import { Avatar, Icon } from './ui'
 import { inRowOf, inviteOf } from '../lib/attend'
-import { AbsencePill } from './AbsencePill'
+import { AbsenceGroupPill, groupAbsences } from './AbsencePill'
 import { changedActive, confirmStatus, needsMyConfirm } from '../lib/confirm'
 import { dayOff, KIND_LABEL, leaveName, offHides, waitingOn } from '../lib/absence'
 
@@ -345,13 +345,14 @@ export function TeamTable() {
                 const o = eventsOf(m.userId, d).find((x) => isAbsence(x.category))
                 return o ? [{ m, o }] : []
               })
+              const absGroups = groupAbsences(absent.map(({ m, o }) => ({ name: userOf(m.userId).name, o })))
               const waits = tableMembers.flatMap((m) => waitingOn(absences, m.userId, d).filter(() => !absent.some((x) => x.m.userId === m.userId)))
               return (
                 <td key={d} className={'cell absent' + (d === today ? ' today' : '') + (holidayName(d) ? ' holiday' : '')}>
                   <div className="cell-inner row">
                     {absent.length === 0 && waits.length === 0 && <span className="none">–</span>}
-                    {absent.map(({ m, o }) => (
-                      <AbsencePill key={m.userId} name={userOf(m.userId).name} o={o} />
+                    {absGroups.map((g) => (
+                      <AbsenceGroupPill key={g.category} category={g.category} entries={g.entries} />
                     ))}
                     {/* 승인 대기 중인 휴가·출장 (점선) */}
                     {waits.map((a) => (

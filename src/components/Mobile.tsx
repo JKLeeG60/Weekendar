@@ -15,7 +15,7 @@ import { TipLayer } from './Meeting'
 import { ChatPanel } from './Chat'
 import { Reminders } from './Reminders'
 import { Avatar, Icon } from './ui'
-import { AbsencePill } from './AbsencePill'
+import { AbsenceGroupPill, groupAbsences } from './AbsencePill'
 import { dayOff, KIND_LABEL, leaveName, OFF_CATS, offHides, waitingOn } from '../lib/absence'
 import { SearchSheet } from './Search'
 import { ReqGhost } from './TeamTable'
@@ -273,8 +273,8 @@ function MobileTeam() {
             {!solo && absent.length + waits.length > 0 && <section className="m-absent slim">
               <h3>{t('부재자')}</h3>
               <div className="m-pills">
-                {absent.map(({ m, o }) => (
-                  <AbsencePill key={m.userId} name={userOf(m.userId).name} o={o} />
+                {groupAbsences(absent.map(({ m, o }) => ({ name: userOf(m.userId).name, o }))).map((g) => (
+                  <AbsenceGroupPill key={g.category} category={g.category} entries={g.entries} />
                 ))}
                 {waits.map((a) => (
                   <span key={a.id} className="pill abs-pill wait" data-cat={a.kind === 'trip' ? 'trip' : a.kind === 'am' || a.kind === 'pm' ? 'halfday' : 'leave'}>
