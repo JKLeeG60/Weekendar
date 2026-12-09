@@ -3158,10 +3158,29 @@ button.pick { font: inherit; }
 }
 .panel-head.compact { padding-top: 0.65rem; padding-bottom: 0.45rem; }
 
-/* 우측 메모 탭: 패널 전체 높이 + 왼쪽 목록 서랍(14rem) 확장 */
+/* 우측 메모 탭: 패널 전체 높이 + 왼쪽 목록 서랍(14rem) 확장 + 전체화면 */
 .memo-pane { position: relative; flex-direction: row; overflow: hidden; }
 .panel-col:has(.memo-pane.side) { overflow: visible; }
 .memo-pane.side { margin-left: -14rem; width: calc(100% + 14rem); z-index: 25; box-shadow: -8px 4px 28px rgba(0, 0, 0, 0.10), 0 0 0 1px var(--line-soft); }
+.memo-pane.full, .memo-pane.side.full {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  margin: 0;
+  border-radius: 0;
+  z-index: 60;
+  background: var(--surface);
+  box-shadow: none;
+}
+.memo-pane.full .memo-side { width: 16rem; }
+.memo-pane.full .mp-top,
+.memo-pane.full .memo-tools,
+.memo-pane.full .memo-prose,
+.memo-pane.full .memo-source { max-width: 60rem; width: 100%; margin-inline: auto; }
+.memo-fullbtn { color: var(--muted); flex: none; }
+.memo-fullbtn.day { margin-left: auto; }
+.memo-fullbtn.day + .mp-menu-wrap.day { margin-left: 0; }
 .memo-day-label { font-size: 0.94rem; font-weight: 700; color: var(--text); white-space: nowrap; }
 
 /* 일정 창: 반차 오전·오후 선택 세그먼트 */
