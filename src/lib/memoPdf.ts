@@ -65,6 +65,14 @@ export async function memoPdf(parts: PdfPart[], docTitle: string, fileName: stri
     const flow = host.firstElementChild as HTMLElement
     // 체크박스는 그림에 그대로 나오게 (편집기 밖이라 눌리지 않는다)
     flow.querySelectorAll('input[type=checkbox]').forEach((c) => c.setAttribute('disabled', ''))
+    // 정부보고서 계층(□ → ○ → -) 들여쓰기도 PDF에 그대로 반영
+    let inReport = false
+    for (const el of [...flow.children] as HTMLElement[]) {
+      const txt = el.textContent ?? ''
+      if (el.tagName === 'H1' && txt.startsWith('□')) inReport = true
+      else if (el.tagName === 'H2' && txt.startsWith('○')) { inReport = true; el.classList.add('report-h2') }
+      else if (inReport && el.tagName === 'UL' && el.dataset.type !== 'taskList') el.classList.add('report-ul')
+    }
     // 2) 덩어리 사이에서 쪽을 나눈다
     //    긴 목록·표는 항목(줄) 단위로 나눌 수 있게 한 조각씩 따로 센다
     type Unit = { el: HTMLElement; top: number; bottom: number; list?: HTMLElement; head?: HTMLElement | null }

@@ -331,7 +331,7 @@ export const DateMenu = (view: () => MenuView | null, base: () => string) =>
   menuSuggestion('memoDate', '[[', (q) => dateItems(q, base()), view, { allowSpaces: true, allowedPrefixes: null })
 
 
-/* ───────── 정부보고서 양식 단축 입력 (ㅁ+스페이스 → # □ , ㅇ+스페이스 → ## ○ ) ───────── */
+/* ───────── 정부보고서 양식 단축 입력 (ㅁ+스페이스 → # □ , ㅇ+스페이스 → ## ○ ) 및 계층 들여쓰기 ───────── */
 export const ReportHeadings = Extension.create({
   name: 'reportHeadings',
   addProseMirrorPlugins() {
@@ -354,6 +354,27 @@ export const ReportHeadings = Extension.create({
             .setBlockType(start, start, schema.nodes.heading, { level: rule.level })
             .insertText(rule.sym, start, start + 2)
           return tr
+        },
+        props: {
+          decorations(state) {
+            const decos: Decoration[] = []
+            let inReport = false
+            state.doc.forEach((node, pos) => {
+              if (node.type.name === 'heading') {
+                const lv = node.attrs.level as number
+                const txt = node.textContent
+                if (lv === 1 && txt.startsWith('□')) {
+                  inReport = true
+                } else if (lv === 2 && txt.startsWith('○')) {
+                  inReport = true
+                  decos.push(Decoration.node(pos, pos + node.nodeSize, { class: 'report-h2' }))
+                }
+              } else if (inReport && node.type.name === 'bulletList') {
+                decos.push(Decoration.node(pos, pos + node.nodeSize, { class: 'report-ul' }))
+              }
+            })
+            return decos.length ? DecorationSet.create(state.doc, decos) : null
+          },
         },
       }),
     ]
