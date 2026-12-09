@@ -67,11 +67,14 @@ function barsOfWeek(spans: { e: EventItem; whoIds: string[] }[], week: string[],
   const inWeek = spans
     .filter(({ e }) => e.date <= week[6] && e.endDate! >= week[0])
     .sort((a, b) => (priority?.(b) ?? 0) - (priority?.(a) ?? 0) || a.e.date.localeCompare(b.e.date) || b.e.endDate!.localeCompare(a.e.endDate!))
-  const laneEnd: string[] = []
+  // 각 줄이 차지한 날짜 구간 목록을 관리해, 우선 배치된 뒤쪽 날짜 막대와 겹치지 않는 앞쪽 막대도 첫 줄(0번)에 바로 배치
+  const lanes: [string, string][][] = []
   return inWeek.map(({ e, whoIds }) => {
-    let lane = laneEnd.findIndex((end) => end < e.date)
-    if (lane < 0) lane = laneEnd.length
-    laneEnd[lane] = e.endDate!
+    const s = e.date < week[0] ? week[0] : e.date
+    const end = e.endDate! > week[6] ? week[6] : e.endDate!
+    let lane = lanes.findIndex((segs) => segs.every(([a, b]) => b < s || a > end))
+    if (lane < 0) { lane = lanes.length; lanes.push([]) }
+    lanes[lane].push([s, end])
     return { e, whoIds, lane }
   })
 }
