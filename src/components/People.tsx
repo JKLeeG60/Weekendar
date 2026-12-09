@@ -314,13 +314,14 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
         {dowHeads().map((d, i) => <span key={i} className={'mo-w' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '')}>{d}</span>)}
         {weeks.map((week) => {
           const bars = barsOfWeek(spans, week)
-          const lanes = bars.reduce((a, b) => Math.max(a, b.lane + 1), 0)
           return week.map((d, di) => {
             const rawOcc = occurrencesOn(timed, d)
             const items = isAll ? dedupeTeamOccurrences(rawOcc, teamIds) : rawOcc.map((occ) => ({ occ, whoIds: [occ.ownerId] }))
             const red = di === 0 || !!holidayName(d)
             const blue = !red && di === 6 // 토요일 (공휴일이면 빨강 우선)
-            const room = Math.max(1, 3 - lanes)
+            // 그날 실제로 표시되는 종일·여러 날 막대의 마지막 줄까지만 빈 칸을 채워, 막대가 없는 날은 첫 줄부터 바로 표시
+            const dayLanes = bars.filter((x) => x.e.date <= d && x.e.endDate! >= d).reduce((a, b) => Math.max(a, b.lane + 1), 0)
+            const room = Math.max(1, 3 - dayLanes)
             return (
               <div
                 key={d}
@@ -333,7 +334,7 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
                   {parse(d).getDate() === 1 || !inMonth(d) ? fmtShort(d) : parse(d).getDate()}
                 </button>
                 {holidayName(d) && <small className="mo-hol">{holidayLabel(d)}</small>}
-                {Array.from({ length: lanes }, (_, lane) => {
+                {Array.from({ length: dayLanes }, (_, lane) => {
                   const b = bars.find((x) => x.lane === lane && x.e.date <= d && x.e.endDate! >= d)
                   if (!b) return <div key={'l' + lane} className="mo-bar empty" />
                   const s = b.e.date === d || di === 0
