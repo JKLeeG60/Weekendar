@@ -2966,15 +2966,21 @@ button.pick { font: inherit; }
 .mo-bar[data-cat='leave'],
 .mo-bar[data-cat='halfday'],
 .mo-bar[data-cat='trip'],
+.mo-bar[data-cat='training'],
 .mo-chip[data-cat='leave'],
 .mo-chip[data-cat='halfday'],
 .mo-chip[data-cat='trip'],
+.mo-chip[data-cat='training'],
 .mcal-chip[data-cat='leave'],
 .mcal-chip[data-cat='halfday'],
 .mcal-chip[data-cat='trip'],
+.mcal-chip[data-cat='training'],
 .team-table .span-bar[data-cat='trip'],
+.team-table .span-bar[data-cat='training'],
 .team-table .chip[data-cat='trip'],
-.m-item[data-cat='trip'] {
+.team-table .chip[data-cat='training'],
+.m-item[data-cat='trip'],
+.m-item[data-cat='training'] {
   font-weight: 700;
   color: color-mix(in srgb, var(--cc) 90%, var(--text));
   background:
@@ -2991,24 +2997,37 @@ button.pick { font: inherit; }
   box-shadow: none;
   animation: mo-border-orbit 3.6s linear infinite;
 }
-.team-table .span-bar[data-cat='trip'].cut-l { border-left-width: 0; }
-.team-table .span-bar[data-cat='trip'].cut-r { border-right-width: 0; }
+.team-table .span-bar[data-cat='trip'].cut-l,
+.team-table .span-bar[data-cat='training'].cut-l { border-left-width: 0; }
+.team-table .span-bar[data-cat='trip'].cut-r,
+.team-table .span-bar[data-cat='training'].cut-r { border-right-width: 0; }
 .team-table .chip[data-cat='trip']:hover,
-.team-table .span-bar[data-cat='trip']:hover { filter: brightness(0.97); }
+.team-table .chip[data-cat='training']:hover,
+.team-table .span-bar[data-cat='trip']:hover,
+.team-table .span-bar[data-cat='training']:hover { filter: brightness(0.97); }
 /* 여러 날 이어지는 막대는 칸 사이 세로 경계선을 숨겨 자연스럽게 연결 */
 .mo-bar[data-cat='leave']:not(.s),
 .mo-bar[data-cat='halfday']:not(.s),
-.mo-bar[data-cat='trip']:not(.s) { border-left-width: 0; }
+.mo-bar[data-cat='trip']:not(.s),
+.mo-bar[data-cat='training']:not(.s) { border-left-width: 0; }
 .mo-bar[data-cat='leave']:not(.e),
 .mo-bar[data-cat='halfday']:not(.e),
-.mo-bar[data-cat='trip']:not(.e) { border-right-width: 0; }
+.mo-bar[data-cat='trip']:not(.e),
+.mo-bar[data-cat='training']:not(.e) { border-right-width: 0; }
 .mcal-chip[data-cat='leave'],
 .mcal-chip[data-cat='halfday'],
-.mcal-chip[data-cat='trip'] { border-width: 1.2px; }
+.mcal-chip[data-cat='trip'],
+.mcal-chip[data-cat='training'] { border-width: 1.2px; }
 
 .mo-bar[data-cat='trip'],
 .mo-chip[data-cat='trip'],
 .mcal-chip[data-cat='trip'] { animation-delay: -1.2s; }
+.mo-bar[data-cat='training'],
+.mo-chip[data-cat='training'],
+.mcal-chip[data-cat='training'],
+.team-table .span-bar[data-cat='training'],
+.team-table .chip[data-cat='training'],
+.m-item[data-cat='training'] { animation-delay: -1.8s; }
 .mo-bar[data-cat='halfday'],
 .mo-chip[data-cat='halfday'],
 .mcal-chip[data-cat='halfday'] { animation-delay: -2.4s; }
@@ -3020,19 +3039,39 @@ button.pick { font: inherit; }
   .mo-bar[data-cat='leave'],
   .mo-bar[data-cat='halfday'],
   .mo-bar[data-cat='trip'],
+  .mo-bar[data-cat='training'],
   .mo-chip[data-cat='leave'],
   .mo-chip[data-cat='halfday'],
   .mo-chip[data-cat='trip'],
+  .mo-chip[data-cat='training'],
   .mcal-chip[data-cat='leave'],
   .mcal-chip[data-cat='halfday'],
   .mcal-chip[data-cat='trip'],
+  .mcal-chip[data-cat='training'],
   .team-table .span-bar[data-cat='trip'],
+  .team-table .span-bar[data-cat='training'],
   .team-table .chip[data-cat='trip'],
-  .m-item[data-cat='trip'] {
+  .team-table .chip[data-cat='training'],
+  .m-item[data-cat='trip'],
+  .m-item[data-cat='training'] {
     animation: none;
     border-color: color-mix(in srgb, var(--cc) 55%, transparent);
     background: color-mix(in srgb, var(--cc) 14%, var(--surface));
   }
+}
+
+/* 월간 일정: 휴가·반차를 날짜 칸 맨 아래쪽에 정렬 */
+.mo-leave-bottom {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 0.15rem;
+}
+.mcal-leave-bottom {
+  margin-top: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.12rem;
 }
 
 /* 월간 일정: 팀장 출장 맨 앞 아주 작은 윗첨자 별표 */
@@ -3116,3 +3155,18 @@ button.pick { font: inherit; }
 .panel-col:has(.memo-pane.side) { overflow: visible; }
 .memo-pane.side { margin-left: -14rem; width: calc(100% + 14rem); z-index: 25; box-shadow: -8px 4px 28px rgba(0, 0, 0, 0.10), 0 0 0 1px var(--line-soft); }
 .memo-day-label { font-size: 0.94rem; font-weight: 700; color: var(--text); white-space: nowrap; }
+
+/* 일정 창: 반차 오전·오후 선택 세그먼트 */
+.half-seg { display: inline-flex; gap: 0.2rem; padding: 0.18rem; border-radius: 0.65rem; background: var(--surface-2); }
+.half-btn {
+  display: inline-flex; align-items: center; gap: 0.28rem; padding: 0.3rem 0.65rem; border-radius: 0.5rem;
+  font-size: 0.82rem; font-weight: 650; color: var(--muted); white-space: nowrap;
+  transition: background 0.14s, color 0.14s, box-shadow 0.14s;
+}
+.half-btn small { font-size: 0.72rem; font-weight: 600; opacity: 0.7; font-variant-numeric: tabular-nums; }
+.half-btn:hover { color: var(--text); }
+.half-btn.on {
+  background: color-mix(in srgb, var(--c-halfday) 18%, var(--surface));
+  color: color-mix(in srgb, var(--c-halfday) 85%, var(--text));
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--c-halfday) 42%, transparent);
+}

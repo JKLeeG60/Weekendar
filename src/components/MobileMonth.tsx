@@ -154,6 +154,13 @@ export function MobileMonth({ who, dir, toWeek, people, onWho }: {
                   if (!d) return <span key={'x' + i} className="mcal-d empty" />
                   const rawOcc = occurrencesOn(evs, d)
                   const occ = who === 'all' ? dedupeTeamOccurrences(rawOcc, ids) : rawOcc.map((o) => ({ occ: o, whoIds: [o.ownerId] }))
+                  const isLeaderTrip = (cat: string, whoIds: string[]) => cat === 'trip' && whoIds.some((id) => leaderIds.has(id))
+                  const mainOcc = occ
+                    .filter(({ occ: o }) => o.category !== 'leave' && o.category !== 'halfday')
+                    .sort((a, b) => Number(isLeaderTrip(b.occ.category, b.whoIds)) - Number(isLeaderTrip(a.occ.category, a.whoIds)))
+                  const leaveOcc = occ.filter(({ occ: o }) => o.category === 'leave' || o.category === 'halfday')
+                  const mainRoom = leaveOcc.length ? 1 : 2
+                  const rest = Math.max(0, mainOcc.length - mainRoom) + Math.max(0, leaveOcc.length - 1)
                   return (
                     <button
                       key={d}
@@ -163,13 +170,20 @@ export function MobileMonth({ who, dir, toWeek, people, onWho }: {
                       aria-label={fmtMonthDay(d)}
                     >
                       <span className={'n' + (d === today ? ' today' : '')}>{parse(d).getDate()}</span>
-                      {occ.slice(0, 2).map(({ occ: o, whoIds }) => (
+                      {mainOcc.slice(0, mainRoom).map(({ occ: o, whoIds }) => (
                         <i key={o.id} className="mcal-chip" data-cat={o.category}>
                           {o.category === 'trip' && whoIds.some((id) => leaderIds.has(id)) && <span className="mo-leader-star" aria-label={t('팀장')}>★</span>}
                           {o.title}
                         </i>
                       ))}
-                      {occ.length > 2 && <i className="mcal-more">+{occ.length - 2}</i>}
+                      {rest > 0 && <i className="mcal-more">+{rest}</i>}
+                      {leaveOcc.length > 0 && (
+                        <span className="mcal-leave-bottom">
+                          {leaveOcc.slice(0, 1).map(({ occ: o }) => (
+                            <i key={o.id} className="mcal-chip" data-cat={o.category}>{o.title}</i>
+                          ))}
+                        </span>
+                      )}
                     </button>
                   )
                 })}

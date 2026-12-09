@@ -34,9 +34,6 @@ import { roomClash } from '../lib/rooms'
 import { cancelNeedsOk } from '../lib/absence'
 
 const CATS = Object.keys(CATEGORY_LABEL) as Category[]
-/** 휴가·반차·출장은 부재 관리에서 신청한다 (이미 그 분류인 일정을 고칠 때만 보인다) */
-const ABS_CATS: Category[] = ['leave', 'halfday', 'trip']
-const catsFor = (cur?: Category) => CATS.filter((c) => !ABS_CATS.includes(c) || c === cur)
 const REPEAT_LABEL: Record<Repeat, string> = { none: '반복 안 함', daily: '매일', weekly: '매주', monthly: '매월' }
 export const REMIND_OPTIONS: [number | undefined, string][] = [
   [undefined, '없음'], [0, '정각'], [5, '5분 전'], [10, '10분 전'], [15, '15분 전'], [30, '30분 전'],
@@ -106,12 +103,15 @@ const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.p
  * - 하루 종일: 시간 알약이 사라지고, 하루(같은 날)도 여러 날도 된다
  * - 시간 일정에서 종료 날짜를 다른 날로 고르면 하루 종일로 바뀐다 (여러 날 일정은 종일만 되므로)
  */
-function WhenFields({ allDay, setAllDay, d, setD, endDate, setEndDate, start, setStart, end, setEnd }: {
+function WhenFields({ allDay, setAllDay, d, setD, endDate, setEndDate, start, setStart, end, setEnd, halfday, onHalfPick }: {
   allDay: boolean; setAllDay: (v: boolean) => void
   d: string; setD: (v: string) => void
   endDate: string; setEndDate: (v: string) => void
   start: string; setStart: (v: string) => void
   end: string; setEnd: (v: string) => void
+  /** 반차 분류일 때는 하루 종일 대신 오전·오후 반차 버튼으로 전환 */
+  halfday?: boolean
+  onHalfPick?: (side: 'am' | 'pm') => void
 }) {
   const [cal, setCal] = useState<'start' | 'end' | null>(null)
   const endDay = allDay ? endDate : d
@@ -151,10 +151,24 @@ function WhenFields({ allDay, setAllDay, d, setD, endDate, setEndDate, start, se
         </span>
       </div>
       {cal === 'end' && <div className="gr-cal"><MiniCalendar inline selected={endDay} min={d} onPick={pickEnd} onClose={() => setCal(null)} /></div>}
-      <div className="gr">
-        <span>{t('하루 종일')}</span>
-        <Switch on={allDay} onChange={(v) => { setAllDay(v); if (v && endDate < d) setEndDate(d); if (!v) setEndDate(d) }} label={t('하루 종일')} />
-      </div>
+      {halfday ? (
+        <div className="gr">
+          <span>{t('반차 시간')}</span>
+          <div className="half-seg" role="group" aria-label={t('반차 시간')}>
+            <button type="button" className={'half-btn' + (start < '12:00' ? ' on' : '')} onClick={() => { setStart('09:00'); setEnd('14:00'); onHalfPick?.('am') }}>
+              {t('오전 반차')} <small>09–14</small>
+            </button>
+            <button type="button" className={'half-btn' + (start >= '12:00' ? ' on' : '')} onClick={() => { setStart('14:00'); setEnd('18:00'); onHalfPick?.('pm') }}>
+              {t('오후 반차')} <small>14–18</small>
+            </button>
+          </div>
+        </div>
+      ) : (
+        <div className="gr">
+          <span>{t('하루 종일')}</span>
+          <Switch on={allDay} onChange={(v) => { setAllDay(v); if (v && endDate < d) setEndDate(d); if (!v) setEndDate(d) }} label={t('하루 종일')} />
+        </div>
+      )}
     </>
   )
 }
@@ -201,8 +215,27 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft,
   const [pick, setPick] = useState<{ date: string; start: number } | null>(null)
   const dur = Math.max(30, toMin(end) - toMin(start))
 
+  const isAutoTitle = (s: string) => !s.trim() || [t('휴가'), t('오전 반차'), t('오후 반차')].includes(s.trim())
   function pickCategory(c: Category) {
+    const prev = category
     setCategory(c)
+    if (c === 'leave') {
+      // 휴가: 하루 종일 자동 선택 (종료 날짜 보정) + 제목이 비어 있으면 '휴가'
+      setMulti(true)
+      if (endDate < d) setEndDate(d)
+      if (isAutoTitle(title)) setTitle(t('휴가'))
+    } else if (c === 'halfday') {
+      // 반차: 하루 종일 해제 + 오전(09–14) / 오후(14–18) 자동 세팅
+      setMulti(false)
+      setEndDate(d)
+      const pm = !multi && start >= '12:00'
+      setStart(pm ? '14:00' : '09:00')
+      setEnd(pm ? '18:00' : '14:00')
+      if (isAutoTitle(title)) setTitle(pm ? t('오후 반차') : t('오전 반차'))
+    } else {
+      if (prev === 'leave' && !base && endDate === d) setMulti(false)
+      if (isAutoTitle(title)) setTitle('')
+    }
   }
 
   const bad = badBase || clash
@@ -287,6 +320,32 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft,
           </div>
         )}
         <input className="title-input" autoFocus data-autofocus value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('제목 (예: 주간회의)')} />
+        <div className="group">
+          <div className="gr col">
+            <span>{t('카테고리')}</span>
+            <div className="seg">
+              {CATS.map((c) => (
+                <button key={c} type="button" data-cat={c} className={'seg-item' + (category === c ? ' on' : '')} onClick={() => pickCategory(c)}>
+                  {t(CATEGORY_LABEL[c])}
+                </button>
+              ))}
+            </div>
+          </div>
+        </div>
+        <div className="group">
+          <WhenFields
+            allDay={multi} setAllDay={setMulti} d={d} setD={setD} endDate={endDate} setEndDate={setEndDate} start={start} setStart={setStart} end={end} setEnd={setEnd}
+            halfday={category === 'halfday'}
+            onHalfPick={(side) => { if (isAutoTitle(title)) setTitle(side === 'am' ? t('오전 반차') : t('오후 반차')) }}
+          />
+          {!multi && <label className="gr">
+            <span>{t('반복')}</span>
+            <select value={repeat} onChange={(e) => setRepeat(e.target.value as Repeat)}>
+              {(Object.keys(REPEAT_LABEL) as Repeat[]).map((r) => <option key={r} value={r}>{t(REPEAT_LABEL[r])}</option>)}
+            </select>
+          </label>}
+        </div>
+        {multi && <p className="hint">{t('하루 종일 일정은 반복·알림·회의실이 없어요.')}</p>}
         {withAtt && (
           <AttendeeField
             includeVirtual
@@ -297,16 +356,6 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft,
             onFind={!multi ? () => { setPick(null); setFinding(true) } : undefined}
           />
         )}
-        <div className="group">
-          <WhenFields allDay={multi} setAllDay={setMulti} d={d} setD={setD} endDate={endDate} setEndDate={setEndDate} start={start} setStart={setStart} end={end} setEnd={setEnd} />
-          {!multi && <label className="gr">
-            <span>{t('반복')}</span>
-            <select value={repeat} onChange={(e) => setRepeat(e.target.value as Repeat)}>
-              {(Object.keys(REPEAT_LABEL) as Repeat[]).map((r) => <option key={r} value={r}>{t(REPEAT_LABEL[r])}</option>)}
-            </select>
-          </label>}
-        </div>
-        {multi && <p className="hint">{t('하루 종일 일정은 반복·알림·회의실이 없어요.')}</p>}
         <div className="group">
           <PlaceRoomField place={place} setPlace={setPlace} roomId={roomId} setRoomId={setRoomId} slot={slot} people={people} skipId={base?.id} bookings={bookings} />
         </div>
@@ -319,33 +368,22 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft,
             onStart={(a, b) => { setStart(a); setEnd(b) }}
           />
         )}
-        <div className="group">
-          <div className="gr col">
-            <span>{t('카테고리')}</span>
-            <div className="seg">
-              {(virt ? CATS : catsFor(base?.category)).map((c) => (
-                <button key={c} type="button" data-cat={c} className={'seg-item' + (category === c ? ' on' : '')} onClick={() => pickCategory(c)}>
-                  {t(CATEGORY_LABEL[c])}
-                </button>
-              ))}
-            </div>
-            {!virt && <AbsHint />}
-          </div>
-          {!multi && !virt && <label className="gr">
+        {!virt && <div className="group">
+          {!multi && <label className="gr">
             <span>{t('알림')}</span>
             <select value={remind === undefined ? '' : String(remind)} onChange={(e) => setRemind(e.target.value === '' ? undefined : Number(e.target.value))} aria-label={t('미리 알림')}>
               {REMIND_OPTIONS.map(([v, l]) => <option key={l} value={v === undefined ? '' : String(v)}>{t(l)}</option>)}
             </select>
           </label>}
           {/* 혼자 쓸 때는 공유할 팀이 없어 숨긴다 (나중에 팀이 되면 그대로 팀 표에 보이도록 켜 둔 채 저장) */}
-          {!solo && !virt && <div className="gr">
+          {!solo && <div className="gr">
             <div className="gr-text">
               <span>{t('팀에 공유')}</span>
               <small>{shared ? t('팀 주간표에 표시됩니다') : t('내 패널에만 표시됩니다')}</small>
             </div>
             <Switch on={shared} onChange={(v) => setShared(v)} label={t('팀에 공유')} />
           </div>}
-          {virt ? null : mode === 'cloud' && linked !== true ? (
+          {mode === 'cloud' && linked !== true ? (
             <div className="gr">
               <div className="gr-text gcal-text">
                 <span className="gcal-label"><GcalIcon />{t('구글 캘린더')}</span>
@@ -361,7 +399,7 @@ function EventModal({ date, start: startHint, occ, titleHint, sharedHint, draft,
               <Switch on={gcal} onChange={(v) => setGcal(v)} label={t('구글 캘린더에 추가')} />
             </div>
           )}
-        </div>
+        </div>}
         {base && base.repeat !== 'none' && <p className="hint">{t('반복 일정은 수정·삭제 시 모든 날짜에 적용됩니다.')}</p>}
       </div>
     </Modal>
@@ -579,7 +617,7 @@ function RequestModal({ mode, date, occ }: { mode: 'add' | 'edit' | 'delete'; da
               <div className="gr col">
                 <span>{t('카테고리')}</span>
                 <div className="seg">
-                  {catsFor(occ?.category).map((c) => (
+                  {CATS.map((c) => (
                     <button key={c} type="button" data-cat={c} className={'seg-item' + (category === c ? ' on' : '')} onClick={() => setCategory(c)}>
                       {t(CATEGORY_LABEL[c])}
                     </button>
@@ -1226,17 +1264,5 @@ function TodoEditModal({ id }: { id: string }) {
         )}
       </div>
     </Modal>
-  )
-}
-
-/** 일정 분류 아래 안내: 휴가·출장은 부재 관리에서 */
-function AbsHint() {
-  const { solo } = useStore()
-  const { openModal } = useUI()
-  if (solo) return null
-  return (
-    <p className="abs-hint">
-      {t('휴가·출장은')} <button type="button" className="link-btn" onClick={() => openModal({ type: 'absence' })}>{t('내 목록 → 부재 관리')}</button>{t('에서 신청해요')}
-    </p>
   )
 }

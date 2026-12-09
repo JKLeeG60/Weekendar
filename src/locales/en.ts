@@ -1041,6 +1041,7 @@ export const EN: Record<string, string | [string, string]> = {
   '예정된 출장이 없어요.': 'No upcoming trips.',
   '오전 반차': 'Morning off',
   '오후 반차': 'Afternoon off',
+  '반차 시간': 'Half-day',
   '올해 출장': 'Trips this year',
   '이미 신청한 기간과 겹쳐요': 'Overlaps a request you already made',
   '이미 처리된 신청이에요': 'This request was already handled',
