@@ -3052,3 +3052,67 @@ button.pick { font: inherit; }
   margin-top: 0;
   font-size: 0.42rem;
 }
+
+/* 데스크탑 우측 1/4 패널: 상단 한 줄 (날짜 + | 일정 | 할 일 | 메모 | 탭) */
+.panel-tabbed { gap: 0.6rem; }
+.panel-topbar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 0.45rem 0.6rem;
+  background: var(--surface);
+  border-radius: 1.05rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.05), 0 0 0 1px var(--line-soft);
+  position: relative;
+}
+.panel-date { flex: none; gap: 0; }
+.panel-date .icon-btn { width: 1.7rem; height: 1.7rem; }
+.panel-date .datebtn { font-size: 0.96rem; padding: 0.16rem 0.28rem; }
+.panel-tabs {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: 58%;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.18rem;
+  padding: 0.18rem;
+  border-radius: 0.7rem;
+  background: var(--surface-2);
+}
+.panel-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.24rem;
+  height: 2rem;
+  border-radius: 0.55rem;
+  font-size: 0.84rem;
+  font-weight: 650;
+  color: var(--muted);
+  white-space: nowrap;
+  transition: background 0.14s, color 0.14s, box-shadow 0.14s;
+}
+.panel-tab:hover { color: var(--text); }
+.panel-tab.on {
+  background: var(--surface);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.09), 0 0 0 0.5px var(--line-soft);
+}
+.panel-tab-badge {
+  font-size: 0.66rem;
+  font-weight: 700;
+  line-height: 1.15;
+  padding: 0.05rem 0.34rem;
+  border-radius: 99px;
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+.panel-head.compact { padding-top: 0.65rem; padding-bottom: 0.45rem; }
+
+/* 우측 메모 탭: 패널 전체 높이 + 왼쪽 목록 서랍(14rem) 확장 */
+.memo-pane { position: relative; flex-direction: row; overflow: hidden; }
+.panel-col:has(.memo-pane.side) { overflow: visible; }
+.memo-pane.side { margin-left: -14rem; width: calc(100% + 14rem); z-index: 25; box-shadow: -8px 4px 28px rgba(0, 0, 0, 0.10), 0 0 0 1px var(--line-soft); }
+.memo-day-label { font-size: 0.94rem; font-weight: 700; color: var(--text); white-space: nowrap; }

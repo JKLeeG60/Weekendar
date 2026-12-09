@@ -110,6 +110,88 @@ function StatusLine({ s, at }: { s: MemoStatus; at?: Date }) {
   return <div className={'memo-status' + (s === 'error' ? ' err' : '')} role="status">{text}</div>
 }
 
+/** 데스크탑: 우측 패널 '메모' 탭 안에 바로 열리는 메모 화면 (왼쪽으로 목록 서랍 펼침 지원) */
+export function MemoPane() {
+  const { saveMemo, pages } = useStore()
+  const { selected, setSelected } = useUI()
+  const [search, setSearch] = useState<string | null>(null)
+  const [status, setStatus] = useState<MemoStatus>('idle')
+  const [at, setAt] = useState<Date>()
+  const [sel, setSel] = useState<MemoSel>({ kind: 'day' })
+  const [side, setSideState] = useState(readSide)
+  const [savedN, setSavedN] = useState(0)
+  const [edN, setEdN] = useState(0)
+  const [clearing, setClearing] = useState(false)
+  const clearDay = async () => {
+    setClearing(true)
+    await new Promise((r) => setTimeout(r, 400))
+    await saveMemo(selected, '')
+    setEdN((n) => n + 1)
+    setClearing(false)
+    setSavedN((n) => n + 1)
+  }
+  const setSide = (v: boolean) => { setSideState(v); try { localStorage.setItem(SIDE_KEY, v ? '1' : '0') } catch { /* 무시 */ } }
+  const page = sel.kind === 'page' ? pages.find((p) => p.id === sel.id) : undefined
+  useEffect(() => { if (sel.kind === 'page' && !page) setSel({ kind: 'day' }) }, [sel, page])
+  // 검색 결과에서 일일 메모를 누르면 날짜 메모로 전환
+  useEffect(() => {
+    const h = () => setSel({ kind: 'day' })
+    window.addEventListener('wk:memo-open', h)
+    return () => window.removeEventListener('wk:memo-open', h)
+  }, [])
+
+  const toDay = (d: string) => { setSelected(d); setSel({ kind: 'day' }) }
+  const toPage = (id: string, fresh?: boolean) => setSel({ kind: 'page', id, fresh })
+  const onStatus = (s: MemoStatus, d?: Date) => { setStatus(s); if (d) setAt(d); if (s === 'saved') setSavedN((n) => n + 1) }
+
+  return (
+    <section className={'panel-half memo-pane' + (side ? ' side' : '')} aria-label={t('메모')}>
+      {side && (
+        <aside className="memo-side" aria-label={t('메모 목록')}>
+          <div className="memo-side-top">
+            <b>{t('메모')}</b>
+            <button className="icon-btn" onClick={() => setSide(false)} aria-label={t('목록 접기')} title={t('목록 접기')}><Icon name="chevL" size={15} /></button>
+          </div>
+          <div className="memo-side-scroll">
+            <MemoTree variant="side" sel={sel} day={selected} onDay={toDay} onPage={toPage} daysKey={savedN} />
+          </div>
+        </aside>
+      )}
+      <div className="memo-main">
+        <div className="memo-head">
+          {!side && <button className="icon-btn memo-sidebtn" onClick={() => setSide(true)} aria-label={t('메모 목록')} title={t('메모 목록')}><Icon name="panel" size={17} /></button>}
+          {page ? (
+            <>
+              <MemoCrumb id={page.id} onPage={toPage} />
+              <PageMenu id={page.id} onPage={toPage} onGone={() => setSel({ kind: 'day' })} onSearch={() => setSearch('')} />
+            </>
+          ) : (
+            <>
+              <span className="memo-day-label">{fmtHead(selected)}</span>
+              <DayMenu date={selected} onSearch={() => setSearch('')} onClear={clearDay} />
+            </>
+          )}
+        </div>
+        {page && sel.kind === 'page' && <PageTop id={page.id} fresh={sel.fresh} onPage={toPage} />}
+        {!clearing && (
+          <Suspense fallback={<div className="memo-loading">{t('불러오는 중…')}</div>}>
+            <MemoEditor
+              key={edN}
+              date={page ? todayStr() : selected}
+              pageId={page?.id}
+              onStatus={onStatus}
+              onOpenDate={toDay}
+              onTag={(tag) => setSearch(tag)}
+            />
+          </Suspense>
+        )}
+        <StatusLine s={status} at={at} />
+      </div>
+      {search !== null && <MemoSearch key={search} initial={search} onPick={(d) => { toDay(d); setSearch(null) }} onClose={() => setSearch(null)} />}
+    </section>
+  )
+}
+
 /** 데스크탑: 할 일 아래 "메모" 줄 + 올라오는 메모 창 (왼쪽에 목록) */
 export function MemoDock() {
   const { loadMemo, saveMemo, pages } = useStore()

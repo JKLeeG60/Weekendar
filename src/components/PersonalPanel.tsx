@@ -1,6 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { useLayout, clampTop, TOP_DEFAULT } from '../lib/layout'
-import { Resizer } from './Resizer'
 import { popup } from '../lib/bus'
 import { useStore } from '../lib/store'
 import { dueState, goesTo } from '../lib/attend'
@@ -10,7 +8,7 @@ import { addDays, fmtHead, parse, todayStr } from '../lib/date'
 import type { Occurrence, Todo } from '../lib/types'
 import { Rich, t } from '../lib/i18n'
 import { WeekGoalSection } from './WeekGoals'
-import { MemoDock } from './Memo'
+import { MemoPane } from './Memo'
 /** 할 일 목록 안에서는 변수 이름 t(할 일)와 겹치므로 tr 로 부른다 */
 const tr = t
 import { MiniCalendar } from './MiniCalendar'
@@ -18,7 +16,7 @@ import { Avatar, Icon } from './ui'
 import { GestureRow, useEventActions } from './DayDrop'
 import { endDayDrag, moveDayDrag, startDayDrag } from '../lib/dayDrag'
 
-export function DayAgenda() {
+export function DayAgenda({ embedded }: { embedded?: boolean } = {}) {
   const { db, me, updateEvent, addEvent, absences } = useStore()
   const { selected, setSelected, openModal, showToast } = useUI()
   const act = useEventActions()
@@ -32,6 +30,14 @@ export function DayAgenda() {
 
   return (
       <section className="panel-half">
+        {embedded ? (
+          <div className="panel-head compact">
+            <h3 className="section-label big">{t('내 일정')}</h3>
+            <button className="icon-btn accent" onClick={() => openModal({ type: 'event', date: selected })} aria-label={t('일정 추가')} title={t('일정 추가 (N)')}>
+              <Icon name="plus" />
+            </button>
+          </div>
+        ) : (
         <div className="panel-head">
           <div className="datenav">
             <button className="icon-btn" onClick={() => setSelected(addDays(selected, -1))} aria-label={t('전날')}><Icon name="chevL" /></button>
@@ -61,6 +67,7 @@ export function DayAgenda() {
             <Icon name="plus" />
           </button>
         </div>
+        )}
         {allDay.length > 0 && (
           <div className="allday">
             <span className="allday-label">{t('종일')}</span>
@@ -98,31 +105,82 @@ export function DayAgenda() {
   )
 }
 
+type PanelTab = 'agenda' | 'todo' | 'memo'
+const TAB_KEY = 'weekendar-panel-tab'
+const readTab = (): PanelTab => {
+  try {
+    const v = localStorage.getItem(TAB_KEY)
+    return v === 'agenda' || v === 'todo' || v === 'memo' ? v : 'agenda'
+  } catch { return 'agenda' }
+}
+
 export function PersonalPanel() {
-  // 일정과 할 일 사이를 끌어서 높이 비율을 바꾼다 (이 브라우저에 기억)
-  const lay = useLayout()
-  const ref = useRef<HTMLElement>(null)
-  const toTop = (y: number) => {
-    const halves = ref.current?.querySelectorAll<HTMLElement>(':scope > .panel-half')
-    if (!halves || halves.length < 2) return lay.top
-    const a = halves[0].getBoundingClientRect(), b = halves[1].getBoundingClientRect()
-    return clampTop(((y - a.top) / (b.bottom - a.top)) * 100)
+  const { db, me } = useStore()
+  const { selected, setSelected } = useUI()
+  const [tab, setTabState] = useState<PanelTab>(readTab)
+  const [cal, setCal] = useState(false)
+  const setTab = (v: PanelTab) => {
+    setTabState(v)
+    try { localStorage.setItem(TAB_KEY, v) } catch { /* 무시 */ }
   }
+  // 검색 결과 등에서 메모를 열면 자동으로 메모 탭으로 전환
+  useEffect(() => {
+    const h = () => setTab('memo')
+    window.addEventListener('wk:memo-open', h)
+    return () => window.removeEventListener('wk:memo-open', h)
+  }, [])
+
+  const today = todayStr()
+  const isToday = selected === today
+  const carry = me?.todoCarry !== false
+  const todoLeft = db.todos.filter((x) => {
+    if (x.ownerId !== me?.id || x.done) return false
+    if (x.assignedBy && x.assignedBy !== me?.id) return true
+    return x.date === selected || (carry && x.date < selected)
+  }).length
+
   return (
-    <aside ref={ref} className="panel memo-host" style={{ '--top': lay.top } as React.CSSProperties}>
-      <DayAgenda />
-      <Resizer
-        dir="row"
-        label={t('일정과 할 일 높이')}
-        value={lay.top}
-        min={25}
-        max={75}
-        onMove={(y, done) => lay.set({ top: toTop(y) }, done)}
-        onStep={(d) => lay.set({ top: clampTop(lay.top + d) })}
-        onReset={() => lay.set({ top: TOP_DEFAULT })}
-      />
-      <Todos />
-      <MemoDock />
+    <aside className="panel panel-tabbed">
+      <div className="panel-topbar">
+        <div className="datenav panel-date">
+          <button className="icon-btn" onClick={() => setSelected(addDays(selected, -1))} aria-label={t('전날')}><Icon name="chevL" size={16} /></button>
+          <div className="datebtn-wrap">
+            <button className="datebtn" onClick={() => setCal((v) => !v)} aria-haspopup="dialog" aria-expanded={cal}>
+              {fmtHead(selected)}
+            </button>
+            {cal && (
+              <MiniCalendar
+                selected={selected}
+                onPick={(d) => { setSelected(d); setCal(false) }}
+                onClose={() => setCal(false)}
+              />
+            )}
+          </div>
+          <button className="icon-btn" onClick={() => setSelected(addDays(selected, 1))} aria-label={t('다음날')}><Icon name="chevR" size={16} /></button>
+          {isToday ? (
+            <span className="today-tag">{t('오늘')}</span>
+          ) : (
+            <button type="button" className="today-go" onClick={() => setSelected(today)} title={t('오늘로 이동')}>
+              {selected < today ? `${t('오늘')} →` : `← ${t('오늘')}`}
+            </button>
+          )}
+        </div>
+        <div className="panel-tabs" role="tablist" aria-label={t('개인 패널 메뉴')}>
+          <button type="button" role="tab" aria-selected={tab === 'agenda'} className={'panel-tab' + (tab === 'agenda' ? ' on' : '')} onClick={() => setTab('agenda')}>
+            {t('일정')}
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'todo'} className={'panel-tab' + (tab === 'todo' ? ' on' : '')} onClick={() => setTab('todo')}>
+            {t('할 일')}
+            {todoLeft > 0 && <span className="panel-tab-badge">{todoLeft}</span>}
+          </button>
+          <button type="button" role="tab" aria-selected={tab === 'memo'} className={'panel-tab' + (tab === 'memo' ? ' on' : '')} onClick={() => setTab('memo')}>
+            {t('메모')}
+          </button>
+        </div>
+      </div>
+      {tab === 'agenda' && <DayAgenda embedded />}
+      {tab === 'todo' && <Todos />}
+      {tab === 'memo' && <MemoPane />}
     </aside>
   )
 }
