@@ -60,22 +60,22 @@ export function MemberMenu({ userId, x, y }: { userId: string; x?: number; y?: n
 }
 
 /* ─────────── 월간 일정 ─────────── */
-type Bar = { e: EventItem; whoIds: string[]; lane: number }
+type Bar = { e: EventItem; whoIds: string[]; lane: number; timed?: Occurrence }
 
 /** 한 주(7칸) 안에서 여러 날 일정이 겹치지 않게 줄(lane)을 나눈다 */
-function barsOfWeek(spans: { e: EventItem; whoIds: string[] }[], week: string[], priority?: (x: { e: EventItem; whoIds: string[] }) => number): Bar[] {
+function barsOfWeek(spans: { e: EventItem; whoIds: string[]; timed?: Occurrence }[], week: string[], priority?: (x: { e: EventItem; whoIds: string[]; timed?: Occurrence }) => number): Bar[] {
   const inWeek = spans
     .filter(({ e }) => e.date <= week[6] && e.endDate! >= week[0])
-    .sort((a, b) => (priority?.(b) ?? 0) - (priority?.(a) ?? 0) || a.e.date.localeCompare(b.e.date) || b.e.endDate!.localeCompare(a.e.endDate!))
+    .sort((a, b) => (priority?.(b) ?? 0) - (priority?.(a) ?? 0) || a.e.date.localeCompare(b.e.date) || b.e.endDate!.localeCompare(a.e.endDate!) || a.e.start.localeCompare(b.e.start))
   // 각 줄이 차지한 날짜 구간 목록을 관리해, 우선 배치된 뒤쪽 날짜 막대와 겹치지 않는 앞쪽 막대도 첫 줄(0번)에 바로 배치
   const lanes: [string, string][][] = []
-  return inWeek.map(({ e, whoIds }) => {
+  return inWeek.map(({ e, whoIds, timed }) => {
     const s = e.date < week[0] ? week[0] : e.date
     const end = e.endDate! > week[6] ? week[6] : e.endDate!
     let lane = lanes.findIndex((segs) => segs.every(([a, b]) => b < s || a > end))
     if (lane < 0) { lane = lanes.length; lanes.push([]) }
     lanes[lane].push([s, end])
-    return { e, whoIds, lane }
+    return { e, whoIds, lane, timed }
   })
 }
 
@@ -319,15 +319,26 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
         {dowHeads().map((d, i) => <span key={i} className={'mo-w' + (i === 0 ? ' sun' : i === 6 ? ' sat' : '')}>{d}</span>)}
         {weeks.map((week) => {
           const isLeaveCat = (c: EventItem['category']) => c === 'leave' || c === 'halfday'
-          // 팀장 출장(★)은 항상 가장 윗줄(lane 0)에 우선 배치
-          const bars = barsOfWeek(spans.filter((x) => !isLeaveCat(x.e.category)), week, (x) => (isLeaderTrip(x.e.category, x.whoIds) ? 1 : 0))
+          // 시간 지정 팀장 출장(★)도 종일 막대와 함께 최상단 레인(lane 0)에 우선 배치
+          const dayItemsMap = new Map(week.map((d) => {
+            const rawOcc = occurrencesOn(timed, d)
+            const list = isAll ? dedupeTeamOccurrences(rawOcc, teamIds) : rawOcc.map((occ) => ({ occ, whoIds: [occ.ownerId] }))
+            return [d, list] as const
+          }))
+          const weekLeaderTimed = week.flatMap((d) =>
+            (dayItemsMap.get(d) ?? [])
+              .filter(({ occ, whoIds }) => isLeaderTrip(occ.category, whoIds))
+              .map(({ occ, whoIds }) => ({ e: { ...occ, date: d, endDate: d } as EventItem, whoIds, timed: occ })),
+          )
+          const bars = barsOfWeek(
+            [...spans.filter((x) => !isLeaveCat(x.e.category)), ...weekLeaderTimed],
+            week,
+            (x) => (isLeaderTrip(x.e.category, x.whoIds) ? 1 : 0),
+          )
           const leaveBars = barsOfWeek(spans.filter((x) => isLeaveCat(x.e.category)), week)
           return week.map((d, di) => {
-            const rawOcc = occurrencesOn(timed, d)
-            const allItems = isAll ? dedupeTeamOccurrences(rawOcc, teamIds) : rawOcc.map((occ) => ({ occ, whoIds: [occ.ownerId] }))
-            const items = allItems
-              .filter(({ occ }) => !isLeaveCat(occ.category))
-              .sort((a, b) => Number(isLeaderTrip(b.occ.category, b.whoIds)) - Number(isLeaderTrip(a.occ.category, a.whoIds)))
+            const allItems = dayItemsMap.get(d) ?? []
+            const items = allItems.filter(({ occ, whoIds }) => !isLeaveCat(occ.category) && !isLeaderTrip(occ.category, whoIds))
             const leaveItems = allItems.filter(({ occ }) => isLeaveCat(occ.category))
             const red = di === 0 || !!holidayName(d)
             const blue = !red && di === 6 // 토요일 (공휴일이면 빨강 우선)
@@ -351,24 +362,45 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
                 {Array.from({ length: dayLanes }, (_, lane) => {
                   const b = bars.find((x) => x.lane === lane && x.e.date <= d && x.e.endDate! >= d)
                   if (!b) return <div key={'l' + lane} className="mo-bar empty" />
-                  const s = b.e.date === d || di === 0
-                  const e = b.e.endDate === d || di === 6
+                  if (b.timed) {
+                    const o = b.timed
+                    return (
+                      <button
+                        key={'lt' + o.id}
+                        className="mo-chip"
+                        data-cat={o.category}
+                        onClick={() => openOcc(o)}
+                        title={isAll ? `${o.start}–${o.end} ${o.title} (${b.whoIds.map(nameOf).join(', ')})` : `${o.start}–${o.end} ${o.title}`}
+                      >
+                        <span className="mo-leader-star" aria-label={t('팀장')}>★</span>
+                        <i>{o.start}</i>
+                        <span className="mo-chip-t">{o.title}</span>
+                        {isAll && <small className="mo-chip-who">{whoSummary(b.whoIds, nameOf)}</small>}
+                      </button>
+                    )
+                  }
+                  const startInWeek = b.e.date === d || di === 0
+                  if (!startInWeek) return <div key={'l' + lane} className="mo-bar empty" />
+                  const endDay = b.e.endDate! > week[6] ? week[6] : b.e.endDate!
+                  const endDi = week.indexOf(endDay)
+                  const spanN = Math.max(1, endDi - di + 1)
+                  const cutL = b.e.date < week[0]
+                  const cutR = b.e.endDate! > week[6]
                   const whoTxt = isAll ? whoSummary(b.whoIds, nameOf) : ''
+                  const inset = (cutL ? 0 : 0.3) + (cutR ? 0 : 0.3)
                   return (
-                    <button
-                      key={'l' + lane}
-                      className={'mo-bar' + (s ? ' s' : '') + (e ? ' e' : '')}
-                      data-cat={b.e.category}
-                      onClick={() => openOcc({ ...b.e, baseId: b.e.id })}
-                      title={isAll ? `${b.e.title} (${b.whoIds.map(nameOf).join(', ')})` : b.e.title}
-                    >
-                      {s ? (
-                        <>
-                          {isLeaderTrip(b.e.category, b.whoIds) && <span className="mo-leader-star" aria-label={t('팀장')}>★</span>}
-                          <span className="mo-chip-t">{isAll ? `${b.e.title} · ${whoTxt}` : `${b.e.title} · ${t('종일')}`}</span>
-                        </>
-                      ) : ' '}
-                    </button>
+                    <div key={'l' + lane} className="mo-bar-slot">
+                      <button
+                        className={'mo-bar' + (cutL ? '' : ' s') + (cutR ? '' : ' e')}
+                        data-cat={b.e.category}
+                        style={{ left: cutL ? 0 : '0.3rem', width: `calc(${spanN} * 100% + ${spanN - 1}px - ${inset}rem)` }}
+                        onClick={() => openOcc({ ...b.e, baseId: b.e.id })}
+                        title={isAll ? `${b.e.title} (${b.whoIds.map(nameOf).join(', ')})` : b.e.title}
+                      >
+                        {isLeaderTrip(b.e.category, b.whoIds) && <span className="mo-leader-star" aria-label={t('팀장')}>★</span>}
+                        <span className="mo-chip-t">{isAll ? `${b.e.title} · ${whoTxt}` : `${b.e.title} · ${t('종일')}`}</span>
+                      </button>
+                    </div>
                   )
                 })}
                 {items.slice(0, room).map(({ occ: o, whoIds }) => (
@@ -393,19 +425,27 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
                     {Array.from({ length: leaveLanes }, (_, lane) => {
                       const b = leaveBars.find((x) => x.lane === lane && x.e.date <= d && x.e.endDate! >= d)
                       if (!b) return <div key={'lv' + lane} className="mo-bar empty" />
-                      const s = b.e.date === d || di === 0
-                      const e = b.e.endDate === d || di === 6
+                      const startInWeek = b.e.date === d || di === 0
+                      if (!startInWeek) return <div key={'lv' + lane} className="mo-bar empty" />
+                      const endDay = b.e.endDate! > week[6] ? week[6] : b.e.endDate!
+                      const endDi = week.indexOf(endDay)
+                      const spanN = Math.max(1, endDi - di + 1)
+                      const cutL = b.e.date < week[0]
+                      const cutR = b.e.endDate! > week[6]
                       const whoTxt = isAll ? whoSummary(b.whoIds, nameOf) : ''
+                      const inset = (cutL ? 0 : 0.3) + (cutR ? 0 : 0.3)
                       return (
-                        <button
-                          key={'lv' + lane}
-                          className={'mo-bar' + (s ? ' s' : '') + (e ? ' e' : '')}
-                          data-cat={b.e.category}
-                          onClick={() => openOcc({ ...b.e, baseId: b.e.id })}
-                          title={isAll ? `${b.e.title} (${b.whoIds.map(nameOf).join(', ')})` : b.e.title}
-                        >
-                          {s ? <span className="mo-chip-t">{isAll ? `${b.e.title} · ${whoTxt}` : `${b.e.title} · ${t('종일')}`}</span> : ' '}
-                        </button>
+                        <div key={'lv' + lane} className="mo-bar-slot">
+                          <button
+                            className={'mo-bar' + (cutL ? '' : ' s') + (cutR ? '' : ' e')}
+                            data-cat={b.e.category}
+                            style={{ left: cutL ? 0 : '0.3rem', width: `calc(${spanN} * 100% + ${spanN - 1}px - ${inset}rem)` }}
+                            onClick={() => openOcc({ ...b.e, baseId: b.e.id })}
+                            title={isAll ? `${b.e.title} (${b.whoIds.map(nameOf).join(', ')})` : b.e.title}
+                          >
+                            <span className="mo-chip-t">{isAll ? `${b.e.title} · ${whoTxt}` : `${b.e.title} · ${t('종일')}`}</span>
+                          </button>
+                        </div>
                       )
                     })}
                     {leaveItems.map(({ occ: o, whoIds }) => (
