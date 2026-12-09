@@ -1542,11 +1542,12 @@ button.ccal-d.busy { animation: ccal-busy 0.8s ease infinite alternate; }
 .memo-sheet.open { transform: none; visibility: visible; transition: transform 0.32s cubic-bezier(0.32, 0.72, 0, 1), visibility 0s; }
 @media (prefers-reduced-motion: reduce) { .memo-sheet, .memo-sheet.open { transition: none; } }
 .memo-head { flex: none; display: flex; align-items: center; gap: 0.35rem; padding: 0.75rem 0.85rem 0.55rem 1rem; }
-.memo-title { font-size: 1.1rem; font-weight: 800; color: var(--text); padding: 0.1rem 0.2rem; border-radius: 0.4rem; }
-.memo-datenav { min-width: 0; }
-.memo-datenav .datebtn { font-size: 0.95rem; min-width: 0; padding: 0.2rem 0.35rem; }
+.memo-title { flex: none; white-space: nowrap; font-size: 1.1rem; font-weight: 800; color: var(--text); padding: 0.1rem 0.2rem; border-radius: 0.4rem; }
+.memo-datenav { flex: none; flex-wrap: nowrap; min-width: 0; }
+.memo-datenav .datebtn { font-size: 0.95rem; min-width: 0; padding: 0.2rem 0.35rem; white-space: nowrap; }
+.memo-datenav .today-tag { flex: none; white-space: nowrap; }
 .memo-samedate { color: var(--faint); font-size: 0.72rem; margin-left: 0.3rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.memo-hide { margin-left: auto; flex: none; display: inline-flex; align-items: center; gap: 0.2rem; color: var(--accent); font-size: 0.85rem; font-weight: 600; background: color-mix(in srgb, var(--accent) 9%, transparent); border-radius: 99px; padding: 0.3rem 0.65rem; }
+.memo-hide { margin-left: auto; flex: none; white-space: nowrap; display: inline-flex; align-items: center; gap: 0.2rem; color: var(--accent); font-size: 0.85rem; font-weight: 600; background: color-mix(in srgb, var(--accent) 9%, transparent); border-radius: 99px; padding: 0.3rem 0.65rem; }
 .memo-hide:hover { background: color-mix(in srgb, var(--accent) 15%, transparent); }
 .memo-loading { flex: 1; display: grid; place-items: center; color: var(--faint); font-size: 0.85rem; }
 .memo-status { flex: none; padding: 0.5rem 1.05rem; color: var(--faint); font-size: 0.75rem; border-top: 1px solid var(--line-soft); }

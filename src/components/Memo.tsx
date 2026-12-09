@@ -25,7 +25,7 @@ const readSide = () => { try { return localStorage.getItem(SIDE_KEY) !== '0' } c
 const MemoEditor = lazy(() => import('./MemoEditor'))
 
 /** 일정·할 일과 같은 날짜를 움직이는 줄 (메모 창 머리에 쓴다) */
-function MemoDateNav({ hint }: { hint?: boolean }) {
+function MemoDateNav() {
   const { selected, setSelected } = useUI()
   const [cal, setCal] = useState(false)
   return (
@@ -37,7 +37,6 @@ function MemoDateNav({ hint }: { hint?: boolean }) {
       </div>
       <button className="icon-btn" onClick={() => setSelected(addDays(selected, 1))} aria-label={t('다음날')}><Icon name="chevR" /></button>
       {selected === todayStr() && <span className="today-tag">{t('오늘')}</span>}
-      {hint && <small className="memo-samedate">{t('일정·할 일과 같은 날짜')}</small>}
     </div>
   )
 }
@@ -192,7 +191,7 @@ export function MemoDock() {
             ) : (
               <>
                 {!side && <button className="memo-title" onClick={hide} title={t('메모 숨기기')}>{t('메모')}</button>}
-                <MemoDateNav hint={!side} />
+                <MemoDateNav />
                 <DayMenu date={selected} onSearch={() => setSearch('')} onClear={clearDay} />
               </>
             )}
