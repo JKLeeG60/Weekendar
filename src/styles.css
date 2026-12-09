@@ -3187,11 +3187,11 @@ button.pick { font: inherit; }
 }
 .memo-pane.full .memo-tools .mt-btn { width: 2.1rem; height: 2rem; font-size: 0.94rem; }
 .memo-pane.full .memo-tools .mt-src { margin-left: auto; }
-.memo-pane.full .mp-top { max-width: 52rem; width: 100%; margin-inline: auto; padding: 2rem 3rem 0.45rem; }
+.memo-pane.full .mp-top { width: 100%; margin: 0; padding: 1.6rem 2.2rem 0.45rem; }
 .memo-pane.full .mp-title { font-size: 2rem; font-weight: 800; letter-spacing: -0.025em; }
-.memo-pane.full .memo-prose { max-width: 52rem; width: 100%; margin-inline: auto; padding: 1.8rem 3rem 4rem; font-size: 1.02rem; line-height: 1.75; }
-.memo-pane.full .mp-top + .memo-editor .memo-prose { padding-top: 1.05rem; }
-.memo-pane.full .memo-source { max-width: 52rem; width: 100%; margin-inline: auto; padding: 1.6rem 3rem 3rem; font-size: 0.92rem; line-height: 1.75; }
+.memo-pane.full .memo-prose { width: 100%; margin: 0; padding: 1.5rem 2.2rem 4rem; font-size: 1.02rem; line-height: 1.75; }
+.memo-pane.full .mp-top + .memo-editor .memo-prose { padding-top: 0.9rem; }
+.memo-pane.full .memo-source { width: 100%; margin: 0; padding: 1.4rem 2.2rem 3rem; font-size: 0.92rem; line-height: 1.75; }
 .memo-pane.full .memo-prose h1 { font-size: 1.55rem; }
 .memo-pane.full .memo-prose h2 { font-size: 1.3rem; }
 .memo-pane.full .memo-prose h2.report-h2 { margin-left: 1.55rem; }
