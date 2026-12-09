@@ -185,13 +185,14 @@ export function Todos() {
 
   // ── 끌어 놓기: 할 일 위에 놓으면 그 하위로, 위·아래 가장자리에 놓으면 순서만 ──
   const [dragId, setDragId] = useState<string | null>(null)
+  const dragRef = useRef<string | null>(null)
   const [hint, setHint] = useState<{ id: string; zone: 'before' | 'after' | 'into' } | null>(null)
-  const zoneOf = (el: HTMLElement, clientY: number, target: Todo): 'before' | 'after' | 'into' => {
+  const zoneOf = (el: HTMLElement, clientY: number, target: Todo, srcId = dragRef.current ?? dragId): 'before' | 'after' | 'into' => {
     const r = el.getBoundingClientRect()
     const y = clientY - r.top
     // 위·아래 끝 8px 만 '사이에 놓기', 나머지는 '하위로 넣기' (가운데만 되면 너무 좁아 순서만 바뀌기 쉽다)
     const edge = Math.min(8, r.height * 0.25)
-    const d = db.todos.find((x) => x.id === dragId)
+    const d = db.todos.find((x) => x.id === srcId)
     // 하위로 넣을 수 있는 경우: 대상이 맨 위 단계, 끄는 것은 하위가 없는 것 (한 단계까지)
     const canInto = !!d && !target.parentId && target.id !== d.id && !db.todos.some((x) => x.parentId === d.id)
     if (canInto && y > edge && y < r.height - edge) return 'into'
@@ -199,14 +200,15 @@ export function Todos() {
   }
   /** 손가락 아래의 할 일과 놓을 자리 (휴대폰에서 꾹 눌러 끌 때) */
   const fingerOver = (x: number, y: number) => {
+    const srcId = dragRef.current ?? dragId
     const li = document.elementFromPoint(x, y)?.closest('.todos .todo-li') as HTMLElement | null
     const target = li && list.find((v) => v.id === li.dataset.tid)
-    if (!li || !target || target.id === dragId) { if (hint) setHint(null); return }
-    const zone = zoneOf(li, y, target)
+    if (!li || !target || target.id === srcId) { if (hint) setHint(null); return }
+    const zone = zoneOf(li, y, target, srcId)
     if (hint?.id !== target.id || hint.zone !== zone) setHint({ id: target.id, zone })
   }
-  function drop(target: Todo, zone: 'before' | 'after' | 'into') {
-    const d = db.todos.find((x) => x.id === dragId)
+  function drop(target: Todo, zone: 'before' | 'after' | 'into', srcId = dragRef.current ?? dragId) {
+    const d = db.todos.find((x) => x.id === srcId)
     if (!d || d.id === target.id) return
     const hasKids = db.todos.some((x) => x.parentId === d.id)
     let parent: string | null
@@ -322,16 +324,20 @@ export function Todos() {
               className={'todo-li' + (isChild ? ' child' + (isLast ? ' last' : '') : '') + (h ? ' drop-' + h : '') + (dragId === t.id ? ' drag-src' : '')}
               data-tid={t.id}
               onDragOver={(e) => {
-                if (!dragId || !e.dataTransfer.types.includes('text/weekendar-todo')) return
+                const srcId = dragRef.current
+                if (!srcId || srcId === t.id) return
                 e.preventDefault()
-                const z = zoneOf(e.currentTarget, e.clientY, t)
+                e.dataTransfer.dropEffect = 'move'
+                const z = zoneOf(e.currentTarget, e.clientY, t, srcId)
                 if (hint?.id !== t.id || hint.zone !== z) setHint({ id: t.id, zone: z })
               }}
               onDragLeave={(e) => { if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setHint((x) => (x?.id === t.id ? null : x)) }}
               onDrop={(e) => {
-                if (!dragId) return
+                const srcId = dragRef.current || e.dataTransfer.getData('text/weekendar-todo')
+                if (!srcId) return
                 e.preventDefault()
-                drop(t, zoneOf(e.currentTarget, e.clientY, t))
+                drop(t, zoneOf(e.currentTarget, e.clientY, t, srcId), srcId)
+                dragRef.current = null
                 setHint(null)
                 setDragId(null)
                 endDayDrag(false)
@@ -349,11 +355,12 @@ export function Todos() {
                 label: t.text,
                 onDrop: (d) => act.moveTodo(t.id, d),
                 // 휴대폰: 꾹 눌러 끌다가 다른 할 일 위에 놓으면 하위로, 사이에 놓으면 순서 바꾸기
-                onStart: () => setDragId(t.id),
+                onStart: () => { dragRef.current = t.id; setDragId(t.id) },
                 onMove: fingerOver,
                 onEnd: (dropped) => {
                   const target = hint && list.find((x) => x.id === hint.id)
-                  if (dropped && target) drop(target, hint.zone)
+                  if (dropped && target) drop(target, hint.zone, dragRef.current)
+                  dragRef.current = null
                   setHint(null)
                   setDragId(null)
                 },
@@ -361,13 +368,16 @@ export function Todos() {
               bodyProps={{
                 draggable: !t.done && !isMobile,
                 onDragStart: (e) => {
+                  dragRef.current = t.id
                   e.dataTransfer.setData('text/weekendar-todo', t.id)
+                  e.dataTransfer.setData('text/plain', t.id)
                   e.dataTransfer.effectAllowed = 'copyMove'
-                  setDragId(t.id)
+                  // dragstart 도중 DOM 스타일이 즉시 바뀌면 일부 브라우저에서 드래그가 취소되므로 다음 프레임에 반영
+                  requestAnimationFrame(() => { if (dragRef.current === t.id) setDragId(t.id) })
                   // 위쪽에 날짜 띠: 날짜에 놓으면 그날로 옮기기, 타임라인에 놓으면 일정으로
                   startDayDrag({ label: t.text, native: true, anchor: document.querySelector('.timeline-scroll'), onDrop: (d) => act.moveTodo(t.id, d) })
                 },
-                onDragEnd: () => { setDragId(null); setHint(null); endDayDrag(false) },
+                onDragEnd: () => { dragRef.current = null; setDragId(null); setHint(null); endDayDrag(false) },
                 title: !t.done && !isMobile ? tr('다른 할 일 위에 놓으면 하위 할 일, 사이에 놓으면 순서 바꾸기 · 타임라인에 놓으면 일정, 위 날짜에 놓으면 그날로 옮겨져요') : undefined,
               }}
             >

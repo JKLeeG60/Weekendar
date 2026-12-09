@@ -772,7 +772,7 @@ button.ref-card:hover { background: color-mix(in srgb, var(--accent) 6%, var(--s
 .tl-title svg { flex: none; }
 .drop-ghost { position: absolute; left: 3.6rem; right: 0.2rem; border-radius: 0.6rem; border: 1.5px dashed var(--accent); background: color-mix(in srgb, var(--accent) 8%, transparent); z-index: 5; pointer-events: none; display: flex; align-items: flex-start; padding: 0.35rem 0.6rem; }
 .drop-ghost span { font-size: 0.78rem; font-weight: 650; color: var(--accent); }
-.todo-item[draggable='true'] { cursor: grab; }
+.todo-item[draggable='true'] { cursor: grab; -webkit-user-drag: element; }
 .todo-item[draggable='true']:active { cursor: grabbing; }
 .icon-btn.to-event { color: var(--faint); opacity: 0; }
 .todo-item:hover .to-event { opacity: 1; }

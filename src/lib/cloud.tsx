@@ -1117,6 +1117,7 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
           return supabase.from('todos').insert(children.map((c) => ({ ...row(c), parent_id: r.data.id })))
         }) as unknown as void,
       arrangeTodos: (updates) => {
+        editRef.current++
         setDb((p) => ({
           ...p,
           todos: p.todos.map((t) => {
@@ -1128,13 +1129,19 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
         }))
         // 상위에서 빠지는 것을 먼저 저장해야 '한 단계까지' 검사에 걸리지 않는다
         const order = [...updates].sort((a, b) => Number(!!a.parentId) - Number(!!b.parentId))
-        run(async () => {
-          for (const u of order) {
-            const r = await supabase.from('todos').update({ parent_id: u.parentId, position: u.position }).eq('id', u.id)
-            if (r.error) return r
+        void (async () => {
+          try {
+            for (const u of order) {
+              const r = await supabase.from('todos').update({ parent_id: u.parentId, position: u.position }).eq('id', u.id)
+              if (r.error) throw r.error
+            }
+            editRef.current++
+          } catch (e) {
+            fail(e)
+            editRef.current++
+            await refresh()
           }
-          return { error: null }
-        })
+        })()
       },
 
       sendMessage: async (body, ref, toId, opts) => {
