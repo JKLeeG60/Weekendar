@@ -168,10 +168,13 @@ export function Todos() {
   // 지난 날에서 넘어온 (못 끝낸) 할 일은 아래에 따로 묶는다
   const carried = (x: Todo) => !x.done && x.date < selected
   // 상위가 안 보이는 하위 할 일은 맨 위 단계에 보여 준다
+  // 순서: 오늘 미완료 → 지난 할 일(미완료) → 완료한 할 일
   const topAll = list.filter((x) => !x.parentId || !shown.has(x.parentId)).sort(byOrder)
-  const top = [...topAll.filter((x) => !carried(x)), ...topAll.filter(carried)]
+  const top = [...topAll.filter((x) => !x.done && !carried(x)), ...topAll.filter(carried), ...topAll.filter((x) => x.done)]
   const firstCarried = top.find(carried)?.id
   const carriedN = top.filter(carried).length
+  const firstDone = top.find((x) => x.done)?.id
+  const doneN = top.filter((x) => x.done).length
   // 지난 할 일 날짜: 어제 · 그제 · 그 전은 날짜 (아이폰 미리 알림처럼)
   const sinceLabel = (d: string) => { const n = Math.round((parse(selected).getTime() - parse(d).getTime()) / 86400000); return n === 1 ? tr('어제') : n === 2 ? tr('그제') : fmtHead(d) }
   const kidsOf = (id: string) => list.filter((x) => x.parentId === id && shown.has(id)).sort(byOrder)
@@ -320,6 +323,7 @@ export function Todos() {
             return (
             <React.Fragment key={t.id}>
             {t.id === firstCarried && <li className="todo-carried-h" aria-hidden>{tr('지난 할 일 · {n}', { n: carriedN })}</li>}
+            {t.id === firstDone && <li className="todo-carried-h" aria-hidden>{tr('완료 · {n}', { n: doneN })}</li>}
             <li
               className={'todo-li' + (isChild ? ' child' + (isLast ? ' last' : '') : '') + (h ? ' drop-' + h : '') + (dragId === t.id ? ' drag-src' : '')}
               data-tid={t.id}
