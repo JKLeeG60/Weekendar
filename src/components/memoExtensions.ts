@@ -331,10 +331,13 @@ export const DateMenu = (view: () => MenuView | null, base: () => string) =>
   menuSuggestion('memoDate', '[[', (q) => dateItems(q, base()), view, { allowSpaces: true, allowedPrefixes: null })
 
 
-/* ───────── 정부보고서 양식 단축 입력 (ㅁ+스페이스 → # □ , ㅇ+스페이스 → ## ○ ) 및 계층 들여쓰기 ───────── */
+/* ───────── 정부보고서 양식 단축 입력 (ㅁ+스페이스 → # □ , ㅇ+스페이스 → ## ○ , *+스페이스 → * ) 및 계층 들여쓰기 ───────── */
 export const ReportHeadings = Extension.create({
   name: 'reportHeadings',
+  // StarterKit(기본 100)보다 먼저 실행해 *+스페이스가 점 목록(•)으로 바뀌는 것을 막는다
+  priority: 200,
   addProseMirrorPlugins() {
+    const ed = this.editor
     return [
       new Plugin({
         key: new PluginKey('reportHeadings'),
@@ -356,6 +359,16 @@ export const ReportHeadings = Extension.create({
           return tr
         },
         props: {
+          // *+스페이스: 점(•) 목록으로 바꾸지 않고 * 표기 유지 (목록 안에서 입력 시 한 단계 밖의 하위 * 문단으로 꺼냄)
+          handleTextInput(view, from, to, text) {
+            if (text !== ' ' || from !== to) return false
+            const $from = view.state.doc.resolve(from)
+            if ($from.parent.type.name !== 'paragraph' || $from.parentOffset !== 1 || $from.parent.textContent !== '*') return false
+            const inList = $from.depth >= 2 && $from.node(-1).type.name === 'listItem'
+            view.dispatch(view.state.tr.insertText(' ', from, to))
+            if (inList) ed.commands.liftListItem('listItem')
+            return true
+          },
           decorations(state) {
             const decos: Decoration[] = []
             let inReport = false
@@ -371,6 +384,8 @@ export const ReportHeadings = Extension.create({
                 }
               } else if (inReport && node.type.name === 'bulletList') {
                 decos.push(Decoration.node(pos, pos + node.nodeSize, { class: 'report-ul' }))
+              } else if (node.type.name === 'paragraph' && node.textContent.startsWith('* ')) {
+                decos.push(Decoration.node(pos, pos + node.nodeSize, { class: inReport ? 'report-star' : 'report-star-plain' }))
               }
             })
             return decos.length ? DecorationSet.create(state.doc, decos) : null

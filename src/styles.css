@@ -1577,7 +1577,10 @@ button.ccal-d.busy { animation: ccal-busy 0.8s ease infinite alternate; }
 .memo-prose h3 { font-size: 1.02rem; font-weight: 750; margin: 0.5rem 0 0.1rem; }
 .memo-prose > :first-child { margin-top: 0; }
 .memo-prose ul, .memo-prose ol { margin: 0.2rem 0; padding-left: 1.3rem; }
+.memo-prose > ul:not([data-type='taskList']) > li > p { font-size: 1.02rem; font-weight: 750; }
 .memo-prose > ul.report-ul { margin-left: 2.6rem; padding-left: 0.95rem; }
+.memo-prose p.report-star { margin-left: 3.55rem; padding-left: 0.8rem; text-indent: -0.8rem; }
+.memo-prose p.report-star-plain { margin-left: 1.3rem; padding-left: 0.8rem; text-indent: -0.8rem; }
 .memo-prose li p { margin: 0; }
 .memo-prose blockquote { margin: 0.4rem 0; padding: 0.05rem 0.8rem; border-left: 3px solid var(--line); color: var(--muted); }
 .memo-prose a { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; }
