@@ -233,9 +233,19 @@ tr.mine td.today { background: color-mix(in srgb, var(--mine-bg) 60%, var(--toda
 .datenav { display: flex; align-items: center; gap: 0.1rem; }
 .datebtn-wrap { position: static; }
 .panel-head { position: relative; }
-.datebtn { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.03em; padding: 0.25rem 0.6rem; border-radius: 0.6rem; display: inline-flex; align-items: center; gap: 0.5rem; min-width: 10.5rem; justify-content: center; }
+.datebtn { font-size: 1.3rem; font-weight: 800; letter-spacing: -0.03em; padding: 0.22rem 0.45rem; border-radius: 0.6rem; display: inline-flex; align-items: center; gap: 0.4rem; min-width: 0; white-space: nowrap; justify-content: center; }
 .datebtn:hover { background: var(--line-soft); }
-.today-tag { font-size: 0.68rem; font-weight: 700; color: #fff; background: var(--red); padding: 0.12rem 0.45rem; border-radius: 99px; letter-spacing: 0; }
+.today-tag { flex: none; white-space: nowrap; font-size: 0.68rem; font-weight: 700; color: #fff; background: var(--red); padding: 0.12rem 0.45rem; border-radius: 99px; letter-spacing: 0; margin-left: 0.15rem; }
+.today-go {
+  display: inline-flex; align-items: center; gap: 0.15rem; flex: none; white-space: nowrap;
+  font-size: 0.68rem; font-weight: 700; color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 11%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 26%, transparent);
+  padding: 0.12rem 0.48rem; border-radius: 99px; margin-left: 0.15rem;
+  transition: background 0.14s, transform 0.08s;
+}
+.today-go:hover { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+.today-go:active { transform: scale(0.96); }
 .section-label { font-size: 0.8rem; font-weight: 650; color: var(--muted); margin: 0.2rem 0 0.5rem; letter-spacing: 0; }
 .section-label small { font-weight: 400; color: var(--faint); margin-left: 0.5rem; }
 .section-label.big { font-size: 1.3rem; font-weight: 800; color: var(--text); margin: 0; letter-spacing: -0.03em; }
@@ -2567,6 +2577,7 @@ button.mp-twisty:hover { background: color-mix(in srgb, var(--text) 8%, transpar
 .m-app .datenav .datebtn { min-width: 0; }
 /* '오늘' 표시는 날짜 옆에 띄워서 가운데 정렬을 흔들지 않게 */
 .m-app .datenav .today-tag { width: 2.7rem; padding-left: 0; padding-right: 0; text-align: center; margin-left: 0.1rem; margin-right: -2.8rem; } /* 자리를 차지하지 않는 만큼 음수 여백 → 달력 위치는 그대로 */
+.m-app .datenav .today-go { margin-left: 0.1rem; margin-right: -3.5rem; }
 .m-app .todo-datebar { padding-bottom: 0.95rem; }
 /* 메모 목록을 펼친 동안엔 오른쪽 칸 접기 손잡이를 숨긴다 (메모 창 위에 겹치지 않게) */
 body:has(.memo-sheet.open.side) .panel-handle { opacity: 0; pointer-events: none; }

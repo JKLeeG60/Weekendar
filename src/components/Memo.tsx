@@ -28,6 +28,7 @@ const MemoEditor = lazy(() => import('./MemoEditor'))
 function MemoDateNav() {
   const { selected, setSelected } = useUI()
   const [cal, setCal] = useState(false)
+  const today = todayStr()
   return (
     <div className="datenav memo-datenav">
       <button className="icon-btn" onClick={() => setSelected(addDays(selected, -1))} aria-label={t('전날')}><Icon name="chevL" /></button>
@@ -36,7 +37,13 @@ function MemoDateNav() {
         {cal && <MiniCalendar selected={selected} onPick={(d) => { setSelected(d); setCal(false) }} onClose={() => setCal(false)} />}
       </div>
       <button className="icon-btn" onClick={() => setSelected(addDays(selected, 1))} aria-label={t('다음날')}><Icon name="chevR" /></button>
-      {selected === todayStr() && <span className="today-tag">{t('오늘')}</span>}
+      {selected === today ? (
+        <span className="today-tag">{t('오늘')}</span>
+      ) : (
+        <button type="button" className="today-go" onClick={() => setSelected(today)} title={t('오늘로 이동')}>
+          {selected < today ? `${t('오늘')} →` : `← ${t('오늘')}`}
+        </button>
+      )}
     </div>
   )
 }

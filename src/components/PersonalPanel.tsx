@@ -27,7 +27,8 @@ export function DayAgenda() {
   const all = occurrencesOn(db.events.filter((e) => goesTo(e, me?.id)), selected)
   const allDay = all.filter((o) => isMultiDay(o))
   const mine = all.filter((o) => !isMultiDay(o))
-  const isToday = selected === todayStr()
+  const today = todayStr()
+  const isToday = selected === today
 
   return (
       <section className="panel-half">
@@ -47,8 +48,14 @@ export function DayAgenda() {
               )}
             </div>
             <button className="icon-btn" onClick={() => setSelected(addDays(selected, 1))} aria-label={t('다음날')}><Icon name="chevR" /></button>
-            {/* 오늘 표시는 화살표 바깥 오른쪽에 (날짜 글자 길이가 바뀌어도 화살표가 흔들리지 않게) */}
-            {isToday && <span className="today-tag">{t('오늘')}</span>}
+            {/* 오늘이면 빨간 뱃지, 다른 날이면 오늘 방향 화살표 버튼(누르면 바로 오늘로 이동) */}
+            {isToday ? (
+              <span className="today-tag">{t('오늘')}</span>
+            ) : (
+              <button type="button" className="today-go" onClick={() => setSelected(today)} title={t('오늘로 이동')}>
+                {selected < today ? `${t('오늘')} →` : `← ${t('오늘')}`}
+              </button>
+            )}
           </div>
           <button className="icon-btn accent" onClick={() => openModal({ type: 'event', date: selected })} aria-label={t('일정 추가')} title={t('일정 추가 (N)')}>
             <Icon name="plus" />
@@ -452,7 +459,13 @@ function TodoDateBar() {
           {cal && <MiniCalendar selected={selected} onPick={(d) => { setSelected(d); setCal(false) }} onClose={() => setCal(false)} />}
         </div>
         <button className="icon-btn" onClick={() => setSelected(addDays(selected, 1))} aria-label={t('다음날')}><Icon name="chevR" /></button>
-        {selected === today && <span className="today-tag">{t('오늘')}</span>}
+        {selected === today ? (
+          <span className="today-tag">{t('오늘')}</span>
+        ) : (
+          <button type="button" className="today-go" onClick={() => setSelected(today)} title={t('오늘로 이동')}>
+            {selected < today ? `${t('오늘')} →` : `← ${t('오늘')}`}
+          </button>
+        )}
       </div>
     </div>
   )
