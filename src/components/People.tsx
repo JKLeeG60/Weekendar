@@ -456,7 +456,6 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
                         onClick={() => openOcc(o)}
                         title={isAll ? `${o.start}–${o.end} ${o.title} (${whoIds.map(nameOf).join(', ')})` : `${o.start}–${o.end} ${o.title}`}
                       >
-                        <i>{o.start}</i>
                         <span className="mo-chip-t">{o.title}</span>
                         {isAll && <small className="mo-chip-who">{whoSummary(whoIds, nameOf)}</small>}
                       </button>

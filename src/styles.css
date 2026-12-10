@@ -284,7 +284,7 @@ tr.mine td.today { background: color-mix(in srgb, var(--mine-bg) 60%, var(--toda
 .minical-grid.dow { font-size: 0.74rem; color: var(--muted); margin-bottom: 0.2rem; }
 .minical-grid .sun { color: var(--red); }
 .minical-grid .sat { color: var(--accent); }
-.mc-day { height: 2.3rem; border-radius: 50%; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.mc-day { width: 2.25rem; height: 2.25rem; margin: 0 auto; display: grid; place-items: center; border-radius: 50%; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
 .mc-day:hover { background: var(--line-soft); }
 .mc-day.out { opacity: 0.35; }
 .mc-day.red { color: var(--red); }
@@ -2936,7 +2936,7 @@ button.pick { font: inherit; }
 .pick.bad .pick-text { color: var(--red); text-decoration: line-through; }
 .gr-cal { padding: 0.2rem 0.4rem 0.6rem; border-top: 1px solid var(--line-soft); }
 .minical.inline { position: static; left: auto; transform: none; width: auto; max-width: 21rem; margin: 0 auto; box-shadow: none; border: 0; background: transparent; padding: 0.4rem 0 0; animation: rrin 0.15s ease; }
-.minical.inline .mc-day { height: 2.4rem; }
+.minical.inline .mc-day { width: 2.35rem; height: 2.35rem; }
 .mc-day:disabled { opacity: 0.25; cursor: default; background: none; }
 
 /* 새 버전 알림 (입력 중일 때만 뜬다) */
