@@ -3295,3 +3295,16 @@ button.pick { font: inherit; }
   margin: 0 -0.1rem;
   pointer-events: none;
 }
+
+/* 데스크톱 팀 주간 표: 좌우 스와이프 시 브라우저 뒤로가기 차단 + 주 전환 슬라이드 */
+.table-wrap { overscroll-behavior-x: contain; }
+.team-table.wk-slide-next { animation: wk-slide-next 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+.team-table.wk-slide-prev { animation: wk-slide-prev 0.2s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes wk-slide-next {
+  from { opacity: 0.72; transform: translateX(18px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes wk-slide-prev {
+  from { opacity: 0.72; transform: translateX(-18px); }
+  to { opacity: 1; transform: translateX(0); }
+}

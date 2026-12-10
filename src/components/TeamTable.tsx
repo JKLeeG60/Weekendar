@@ -40,7 +40,74 @@ function spansOf(events: EventItem[], days: string[]): { spans: Span[]; lanes: n
 
 export function TeamTable() {
   const { db, me, myMember, tableMembers, userOf, solo, online, absences, canManage } = useStore()
-  const { selected, openModal } = useUI()
+  const { selected, setSelected, openModal } = useUI()
+  const wrapRef = useRef<HTMLDivElement>(null)
+  const selectedRef = useRef(selected)
+  selectedRef.current = selected
+  const [slide, setSlide] = useState<'prev' | 'next' | null>(null)
+  const slideTimer = useRef<number | undefined>(undefined)
+
+  // 데스크톱 트랙패드·매직마우스 좌우 스와이프(wheel deltaX) 및 터치 스와이프로 지난주/다음 주 이동
+  useEffect(() => {
+    const el = wrapRef.current
+    if (!el) return
+    let accX = 0
+    let lockUntil = 0
+    let resetH: number | undefined
+    const goWeek = (dir: 1 | -1) => {
+      setSelected(addDays(selectedRef.current, dir * 7))
+      setSlide(dir > 0 ? 'next' : 'prev')
+      window.clearTimeout(slideTimer.current)
+      slideTimer.current = window.setTimeout(() => setSlide(null), 220)
+    }
+    const onWheel = (e: WheelEvent) => {
+      // 세로 스크롤이나 미세한 흔들림은 그대로 둔다
+      if (Math.abs(e.deltaX) <= Math.abs(e.deltaY) * 1.4 || Math.abs(e.deltaX) < 2) return
+      // 표가 가로로 넘쳐 스크롤 중이면 양 끝에 닿았을 때만 주 이동
+      const scrollable = el.scrollWidth > el.clientWidth + 4
+      if (scrollable) {
+        const atLeft = el.scrollLeft <= 1
+        const atRight = el.scrollLeft + el.clientWidth >= el.scrollWidth - 1
+        if ((e.deltaX < 0 && !atLeft) || (e.deltaX > 0 && !atRight)) return
+      }
+      // 맥 브라우저 뒤로/앞으로 가기 제스처 차단
+      e.preventDefault()
+      const now = Date.now()
+      if (now < lockUntil) return
+      accX += e.deltaX
+      window.clearTimeout(resetH)
+      resetH = window.setTimeout(() => { accX = 0 }, 180)
+      if (Math.abs(accX) >= 70) {
+        const dir: 1 | -1 = accX > 0 ? 1 : -1
+        accX = 0
+        lockUntil = now + 520
+        goWeek(dir)
+      }
+    }
+    let touchX = 0, touchY = 0
+    const onTouchStart = (e: TouchEvent) => {
+      if (e.touches.length !== 1) return
+      touchX = e.touches[0].clientX
+      touchY = e.touches[0].clientY
+    }
+    const onTouchEnd = (e: TouchEvent) => {
+      if (!touchX || e.changedTouches.length !== 1) return
+      const dx = e.changedTouches[0].clientX - touchX
+      const dy = e.changedTouches[0].clientY - touchY
+      touchX = 0
+      if (Math.abs(dx) >= 60 && Math.abs(dx) > Math.abs(dy) * 1.5) goWeek(dx < 0 ? 1 : -1)
+    }
+    el.addEventListener('wheel', onWheel, { passive: false })
+    el.addEventListener('touchstart', onTouchStart, { passive: true })
+    el.addEventListener('touchend', onTouchEnd, { passive: true })
+    return () => {
+      window.clearTimeout(resetH)
+      window.clearTimeout(slideTimer.current)
+      el.removeEventListener('wheel', onWheel)
+      el.removeEventListener('touchstart', onTouchStart)
+      el.removeEventListener('touchend', onTouchEnd)
+    }
+  }, [setSelected])
   // 토·일 접기 (나만): 팀이 토·일을 표시할 때만 쓸 수 있다
   const fold = useWeekendFold()
   const canFold = weekendShown() && !solo
@@ -139,8 +206,8 @@ export function TeamTable() {
   }
 
   return (
-    <div className="table-wrap">
-      <table className="team-table">
+    <div className="table-wrap" ref={wrapRef}>
+      <table className={'team-table' + (slide ? ' wk-slide-' + slide : '')}>
         <colgroup>
           <col style={{ width: '11rem' }} />
           {days.map((d) => <col key={d} />)}
