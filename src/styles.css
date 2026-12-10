@@ -3235,3 +3235,63 @@ button.pick { font: inherit; }
 
 /* 부재자 묶음 말풍선 안 인원별 구분선 */
 .abs-entry { margin-top: 0.45rem; padding-top: 0.45rem; border-top: 1px solid var(--line-soft); }
+
+/* 데스크톱 일정 시간 슬라이드 휠 피커 */
+.time-wheel {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.25rem;
+  height: 180px;
+  padding: 0 0.8rem;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.tw-band {
+  position: absolute;
+  left: 0.6rem;
+  right: 0.6rem;
+  top: 50%;
+  height: 36px;
+  transform: translateY(-50%);
+  border-radius: 0.55rem;
+  background: var(--line-soft);
+  pointer-events: none;
+}
+.tw-col {
+  position: relative;
+  height: 180px;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  cursor: grab;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, black 28%, black 72%, transparent);
+  mask-image: linear-gradient(to bottom, transparent, black 28%, black 72%, transparent);
+}
+.tw-col::-webkit-scrollbar { display: none; }
+.tw-col.dragging { scroll-snap-type: none; cursor: grabbing; }
+.tw-pad { height: 72px; flex: none; }
+.tw-item {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 36px;
+  scroll-snap-align: center;
+  font-size: 0.94rem;
+  font-weight: 500;
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  transition: color 0.12s, font-size 0.12s;
+}
+.tw-item:hover { color: var(--text); }
+.tw-item.on { font-size: 1.04rem; font-weight: 700; color: var(--text); }
+.tw-colon {
+  position: relative;
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--muted);
+  margin: 0 -0.1rem;
+  pointer-events: none;
+}

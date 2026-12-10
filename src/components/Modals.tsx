@@ -22,6 +22,7 @@ import { MonthTipModal, TutorialModal } from './Tutorial'
 import { WeekStartModal } from './WeekGoals'
 import { SettingsModal } from './Settings'
 import { MiniCalendar } from './MiniCalendar'
+import { TimeWheel } from './TimeWheel'
 import { MyProfileModal, ProfileModal } from './Profile'
 import { QuickAddModal } from './QuickAdd'
 import { ShortcutsModal } from './Shortcuts'
@@ -113,44 +114,64 @@ function WhenFields({ allDay, setAllDay, d, setD, endDate, setEndDate, start, se
   halfday?: boolean
   onHalfPick?: (side: 'am' | 'pm') => void
 }) {
-  const [cal, setCal] = useState<'start' | 'end' | null>(null)
+  const { isMobile } = useUI()
+  const [open, setOpen] = useState<'startDate' | 'endDate' | 'startTime' | 'endTime' | null>(null)
   const endDay = allDay ? endDate : d
   const pickStart = (v: string) => {
     // 하루 종일이면 기간 길이는 그대로 두고 함께 옮긴다
     if (allDay) setEndDate(addDays(v, Math.max(0, daysBetween(d, endDate))))
     setD(v)
-    setCal(null)
+    setOpen(null)
   }
   const pickEnd = (v: string) => {
     if (v < d) return
     if (!allDay && v > d) setAllDay(true)
     setEndDate(v)
-    setCal(null)
+    setOpen(null)
   }
-  const dateBtn = (which: 'start' | 'end', v: string, bad?: boolean) => (
-    <button type="button" className={'pick' + (cal === which ? ' on' : '') + (bad ? ' bad' : '')} onClick={() => setCal((c) => (c === which ? null : which))}
-      aria-label={which === 'start' ? t('시작 날짜') : t('종료 날짜')} aria-expanded={cal === which}>
-      <span className="pick-text">{fmtDate(v)}</span>
-    </button>
-  )
+  const dateBtn = (which: 'start' | 'end', v: string, bad?: boolean) => {
+    const key = which === 'start' ? 'startDate' : 'endDate'
+    return (
+      <button type="button" className={'pick' + (open === key ? ' on' : '') + (bad ? ' bad' : '')} onClick={() => setOpen((c) => (c === key ? null : key))}
+        aria-label={which === 'start' ? t('시작 날짜') : t('종료 날짜')} aria-expanded={open === key}>
+        <span className="pick-text">{fmtDate(v)}</span>
+      </button>
+    )
+  }
+  const timeBtn = (which: 'start' | 'end', v: string, bad?: boolean) => {
+    if (isMobile) {
+      return which === 'start'
+        ? <PickerField kind="time" value={v} onChange={(nv) => { setStart(nv); setEnd(addHour(nv)) }} label={t('시작 시간')} />
+        : <PickerField kind="time" value={v} onChange={setEnd} label={t('종료 시간')} bad={bad} />
+    }
+    const key = which === 'start' ? 'startTime' : 'endTime'
+    return (
+      <button type="button" className={'pick' + (open === key ? ' on' : '') + (bad ? ' bad' : '')} onClick={() => setOpen((c) => (c === key ? null : key))}
+        aria-label={which === 'start' ? t('시작 시간') : t('종료 시간')} aria-expanded={open === key}>
+        <span className="pick-text">{fmtTime(v)}</span>
+      </button>
+    )
+  }
   return (
     <>
       <div className="gr">
         <span>{t('시작')}</span>
         <span className="pills">
           {dateBtn('start', d)}
-          {!allDay && <PickerField kind="time" value={start} onChange={(v) => { setStart(v); setEnd(addHour(v)) }} label={t('시작 시간')} />}
+          {!allDay && timeBtn('start', start)}
         </span>
       </div>
-      {cal === 'start' && <div className="gr-cal"><MiniCalendar inline selected={d} onPick={pickStart} onClose={() => setCal(null)} /></div>}
+      {open === 'startDate' && <div className="gr-cal"><MiniCalendar inline selected={d} onPick={pickStart} onClose={() => setOpen(null)} /></div>}
+      {open === 'startTime' && !allDay && <div className="gr-cal"><TimeWheel value={start} onChange={(v) => { setStart(v); setEnd(addHour(v)) }} /></div>}
       <div className="gr">
         <span>{t('종료')}</span>
         <span className="pills">
           {dateBtn('end', endDay, allDay && endDate < d)}
-          {!allDay && <PickerField kind="time" value={end} onChange={setEnd} label={t('종료 시간')} bad={end <= start} />}
+          {!allDay && timeBtn('end', end, end <= start)}
         </span>
       </div>
-      {cal === 'end' && <div className="gr-cal"><MiniCalendar inline selected={endDay} min={d} onPick={pickEnd} onClose={() => setCal(null)} /></div>}
+      {open === 'endDate' && <div className="gr-cal"><MiniCalendar inline selected={endDay} min={d} onPick={pickEnd} onClose={() => setOpen(null)} /></div>}
+      {open === 'endTime' && !allDay && <div className="gr-cal"><TimeWheel value={end} onChange={setEnd} /></div>}
       {halfday ? (
         <div className="gr">
           <span>{t('반차 시간')}</span>
