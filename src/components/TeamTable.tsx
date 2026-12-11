@@ -40,14 +40,16 @@ function spansOf(events: EventItem[], days: string[]): { spans: Span[]; lanes: n
 
 export function TeamTable() {
   const { db, me, myMember, tableMembers, userOf, solo, online, absences, canManage } = useStore()
-  const { selected, setSelected, openModal } = useUI()
+  const { selected, setSelected, openModal, dayFocus, setDayFocus } = useUI()
   const wrapRef = useRef<HTMLDivElement>(null)
   const selectedRef = useRef(selected)
   selectedRef.current = selected
+  const dayFocusRef = useRef(dayFocus)
+  dayFocusRef.current = dayFocus
   const [slide, setSlide] = useState<'prev' | 'next' | null>(null)
   const slideTimer = useRef<number | undefined>(undefined)
 
-  // 데스크톱 트랙패드·매직마우스 좌우 스와이프(wheel deltaX) 및 터치 스와이프로 지난주/다음 주 이동
+  // 데스크톱 트랙패드·매직마우스 좌우 스와이프(wheel deltaX) 및 터치 스와이프로 지난주/다음 주(일일 보기에서는 전날/다음날) 이동
   useEffect(() => {
     const el = wrapRef.current
     if (!el) return
@@ -55,7 +57,13 @@ export function TeamTable() {
     let lockUntil = 0
     let resetH: number | undefined
     const goWeek = (dir: 1 | -1) => {
-      setSelected(addDays(selectedRef.current, dir * 7))
+      if (dayFocusRef.current) {
+        const next = addDays(dayFocusRef.current, dir)
+        setDayFocus(next)
+        setSelected(next)
+      } else {
+        setSelected(addDays(selectedRef.current, dir * 7))
+      }
       setSlide(dir > 0 ? 'next' : 'prev')
       window.clearTimeout(slideTimer.current)
       slideTimer.current = window.setTimeout(() => setSlide(null), 220)
@@ -107,12 +115,12 @@ export function TeamTable() {
       el.removeEventListener('touchstart', onTouchStart)
       el.removeEventListener('touchend', onTouchEnd)
     }
-  }, [setSelected])
-  // 토·일 접기 (나만): 팀이 토·일을 표시할 때만 쓸 수 있다
+  }, [setSelected, setDayFocus])
+  // 토·일 접기 (나만): 팀이 토·일을 표시할 때만 쓸 수 있다 (일일 보기에서는 숨김)
   const fold = useWeekendFold()
-  const canFold = weekendShown() && !solo
+  const canFold = !dayFocus && weekendShown() && !solo
   const folded = canFold && fold
-  const days = weekDays(selected)
+  const days = dayFocus ? [dayFocus] : weekDays(selected)
   const weekend = [5, 6].map((i) => addDays(mondayOf(selected), i))
   const act = useEventActions()
   // 내 일정 끌어서 다른 요일로: 끌고 있는 일정과 놓을 칸
@@ -207,7 +215,7 @@ export function TeamTable() {
 
   return (
     <div className="table-wrap" ref={wrapRef}>
-      <table className={'team-table' + (slide ? ' wk-slide-' + slide : '')}>
+      <table className={'team-table' + (dayFocus ? ' day-focus' : '') + (slide ? ' wk-slide-' + slide : '')}>
         <colgroup>
           <col style={{ width: '11rem' }} />
           {days.map((d) => <col key={d} />)}
@@ -217,12 +225,21 @@ export function TeamTable() {
           <tr>
             <th className="corner">{solo ? '' : t('구성원')}</th>
             {days.map((d) => (
-              <th key={d} className={'day' + (d === today ? ' today' : '') + (holidayName(d) ? ' holiday' : '') + (parse(d).getDay() === 6 ? ' sat' : parse(d).getDay() === 0 ? ' sun' : '')}>
+              <th
+                key={d}
+                className={'day day-btn' + (d === today ? ' today' : '') + (holidayName(d) ? ' holiday' : '') + (parse(d).getDay() === 6 ? ' sat' : parse(d).getDay() === 0 ? ' sun' : '')}
+                onClick={() => {
+                  if (dayFocus === d) setDayFocus(null)
+                  else { setDayFocus(d); setSelected(d) }
+                }}
+                title={dayFocus === d ? t('다시 누르면 주간 일정으로 돌아가요') : t('누르면 이 날 일정만 크게 봐요')}
+              >
                 <span>{fmtHead(d)}</span>
                 {holidayName(d) && <small className="hol-name">{holidayLabel(d)}</small>}
+                {dayFocus === d && <small className="day-focus-hint">{t('다시 누르면 주간 일정으로')}</small>}
                 {/* 금·토 사이: 토·일 접기 (나만) */}
                 {canFold && parse(d).getDay() === 6 && (
-                  <button className="wk-handle" onClick={() => setWeekendFolded(true)} aria-label={t('토·일 접기')} title={t('토·일 접기 (내 화면만)')}><Icon name="chevL" size={14} /></button>
+                  <button className="wk-handle" onClick={(e) => { e.stopPropagation(); setWeekendFolded(true) }} aria-label={t('토·일 접기')} title={t('토·일 접기 (내 화면만)')}><Icon name="chevL" size={14} /></button>
                 )}
               </th>
             ))}
@@ -272,9 +289,9 @@ export function TeamTable() {
                     ...evs.map((ev) => ({ start: ev.start, ev })),
                     ...reqs.map((req) => ({ start: req.payload.start, req })),
                   ].sort((a, b) => a.start.localeCompare(b.start))
-                  const shown = entries.slice(0, MAX_CHIPS)
+                  const shown = dayFocus ? entries : entries.slice(0, MAX_CHIPS)
                   const rest = entries.length - shown.length
-                  const roomy = entries.length <= 2
+                  const roomy = !!dayFocus || entries.length <= 2
                   // 그날 실제로 지나가는 종일·여러 날 막대까지만 위쪽 여백 확보 (막대 없는 날은 첫 줄부터 바로 표시)
                   const dayLanes = spans.reduce((a, s) => (s.from <= di && di <= s.to ? Math.max(a, s.lane + 1) : a), 0)
                   return (

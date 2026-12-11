@@ -89,6 +89,9 @@ interface UI {
   /** 데스크탑: 팀 표 자리에 회의실 주간표 (월간 보기와 함께 켜지지 않음) */
   roomView: boolean
   setRoomView: (v: boolean) => void
+  /** 데스크탑: 주간 표에서 특정 날짜를 눌러 하루치 일정만 넓게 보는 일일 보기 (YYYY-MM-DD | null) */
+  dayFocus: string | null
+  setDayFocus: (d: string | null) => void
 }
 
 export type ThemePref = 'system' | 'light' | 'dark'
@@ -122,9 +125,10 @@ export function UIProvider({ children }: { children: ReactNode }) {
   const [layer, setLayer] = useState<ModalState>(null)
   const [monthView, setMonthViewRaw] = useState<{ userId: string; date?: string; ym?: { y: number; m: number } } | null>(null)
   const [roomView, setRoomViewRaw] = useState(false)
-  // 월간 보기와 회의실 보기는 한쪽을 켜면 다른 쪽은 꺼진다
-  const setMonthView = useCallback((v: { userId: string; date?: string; ym?: { y: number; m: number } } | null) => { setMonthViewRaw(v); if (v) setRoomViewRaw(false) }, [])
-  const setRoomView = useCallback((v: boolean) => { setRoomViewRaw(v); if (v) setMonthViewRaw(null) }, [])
+  const [dayFocus, setDayFocus] = useState<string | null>(null)
+  // 월간 보기와 회의실 보기는 한쪽을 켜면 다른 쪽(및 일일 보기)은 꺼진다
+  const setMonthView = useCallback((v: { userId: string; date?: string; ym?: { y: number; m: number } } | null) => { setMonthViewRaw(v); if (v) { setRoomViewRaw(false); setDayFocus(null) } }, [])
+  const setRoomView = useCallback((v: boolean) => { setRoomViewRaw(v); if (v) { setMonthViewRaw(null); setDayFocus(null) } }, [])
   const [toast, setToast] = useState<string | null>(null)
   const [toastAction, setToastAction] = useState<{ label: string; run: () => void } | null>(null)
   const showToast = (t: string, action?: { label: string; run: () => void }) => {
@@ -245,6 +249,8 @@ export function UIProvider({ children }: { children: ReactNode }) {
         setMonthView,
         roomView,
         setRoomView,
+        dayFocus,
+        setDayFocus,
       }}
     >
       {children}

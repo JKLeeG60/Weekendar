@@ -3308,3 +3308,18 @@ button.pick { font: inherit; }
   from { opacity: 0.72; transform: translateX(-18px); }
   to { opacity: 1; transform: translateX(0); }
 }
+
+/* 데스크톱 주간 표 날짜 클릭 → 일일 보기(넓은 1일 표) */
+.team-table thead th.day.day-btn { cursor: pointer; transition: background 0.14s; }
+.team-table thead th.day.day-btn:hover { background: color-mix(in srgb, var(--accent) 8%, transparent); }
+.day-focus-title { padding: 0.15rem 0.45rem; border-radius: 0.45rem; transition: background 0.14s; }
+.day-focus-title:hover { background: var(--line-soft); }
+.day-back-pill { cursor: pointer; transition: background 0.14s; }
+.day-back-pill:hover { background: color-mix(in srgb, var(--accent) 20%, transparent); }
+.day-focus-hint { margin-left: 0.6rem; font-size: 0.74rem; font-weight: 500; color: var(--faint); }
+.team-table.day-focus thead th.day { text-align: left; padding-left: 1rem; }
+.team-table.day-focus .cell { padding: 0.55rem 0.85rem; }
+.team-table.day-focus .chips { gap: 0.4rem; }
+.team-table.day-focus .chip { padding: 0.5rem 0.75rem; }
+.team-table.day-focus .chip-title { white-space: normal; overflow: visible; text-overflow: unset; font-size: 0.92rem; }
+.team-table.day-focus .chip-meta { font-size: 0.78rem; }

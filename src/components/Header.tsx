@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui'
-import { addDays, isoWeek, mondayOf, monthTitle, parse, weekPill, weekRangeLabel } from '../lib/date'
+import { addDays, fmtHead, isoWeek, mondayOf, monthTitle, parse, weekPill, weekRangeLabel } from '../lib/date'
 import { t } from '../lib/i18n'
 import { Avatar, Icon } from './ui'
 import { PrintShareItems } from './PrintShare'
@@ -18,7 +18,7 @@ export function Header({ mobileTitle, eyebrow, teamMenu }: { mobileTitle?: strin
   // 두 팀에 속해 있으면 팀 전환 (데스크탑: 왼쪽 끝 버튼, 휴대폰: 제목을 눌러 목록)
   const multi = myTeams.length > 1
   const [teamOpen, setTeamOpen] = useState(false)
-  const { selected, setSelected, openModal, monthView, setMonthView, roomView, setRoomView, searchOpen, setSearchOpen, isMobile } = useUI()
+  const { selected, setSelected, openModal, monthView, setMonthView, roomView, setRoomView, dayFocus, setDayFocus, searchOpen, setSearchOpen, isMobile } = useUI()
   const [pop, setPop] = useState<'bell' | 'menu' | null>(null)
   // 단축키(알림)로 알림 목록 열고 닫기
   useEffect(() => {
@@ -32,10 +32,10 @@ export function Header({ mobileTitle, eyebrow, teamMenu }: { mobileTitle?: strin
     <header className="topbar">
       {/* 월간 보기일 때 팀원 사진 줄이 이 자리에 들어온다 (People.tsx) */}
       <div className="tb-side" id={mobileTitle === undefined ? 'tb-left' : undefined} aria-hidden={monthView || mobileTitle === undefined ? undefined : true}>
-        {/* 데스크탑: 보기 전환 (팀 일정 | 월간 일정 | 회의실) */}
+        {/* 데스크탑: 보기 전환 (주간 일정 | 월간 일정 | 회의실) */}
         {!isMobile && mobileTitle === undefined && (
           <div className="view-seg" role="tablist" aria-label={t('보기')}>
-            <button role="tab" aria-selected={!monthView && !roomView} className={!monthView && !roomView ? 'on' : ''} onClick={() => { setMonthView(null); setRoomView(false) }}>{solo ? t('주간 일정') : t('팀 일정')}</button>
+            <button role="tab" aria-selected={!monthView && !roomView} className={!monthView && !roomView ? 'on' : ''} onClick={() => { setMonthView(null); setRoomView(false); setDayFocus(null) }}>{t('주간 일정')}</button>
             <button role="tab" aria-selected={!!monthView} className={monthView ? 'on' : ''} onClick={() => { if (!monthView && me) openModal({ type: 'month', userId: solo ? me.id : 'all' }) }}>{t('월간 일정')}</button>
             {!solo && <button role="tab" aria-selected={roomView} className={roomView ? 'on' : ''} onClick={() => setRoomView(true)}>{t('회의실')}</button>}
           </div>
@@ -78,12 +78,21 @@ export function Header({ mobileTitle, eyebrow, teamMenu }: { mobileTitle?: strin
             </div>
           )
         })()}
-        {!monthView && <div className="week-nav">
-          <button className="icon-btn week-arrow" onClick={() => setSelected(addDays(selected, -7))} aria-label={t('이전 주')} title={t('이전 주 (←)')}><Icon name="chevL" /></button>
-          <span className="week-range">{weekRangeLabel(mon)}</span>
-          <button className="icon-btn week-arrow" onClick={() => setSelected(addDays(selected, 7))} aria-label={t('다음 주')} title={t('다음 주 (→) · 이번 주로 돌아가기: T')}><Icon name="chevR" /></button>
-          <span className="week-pill">{weekPill(isoWeek(mon))}</span>
-        </div>}
+        {!monthView && !roomView && dayFocus ? (
+          <div className="week-nav">
+            <button className="icon-btn week-arrow" onClick={() => { const prev = addDays(dayFocus, -1); setDayFocus(prev); setSelected(prev) }} aria-label={t('전날')} title={t('전날')}><Icon name="chevL" /></button>
+            <button type="button" className="week-range day-focus-title" onClick={() => setDayFocus(null)} title={t('다시 누르면 주간 일정으로')}>{fmtHead(dayFocus)}</button>
+            <button className="icon-btn week-arrow" onClick={() => { const next = addDays(dayFocus, 1); setDayFocus(next); setSelected(next) }} aria-label={t('다음날')} title={t('다음날')}><Icon name="chevR" /></button>
+            <button type="button" className="week-pill day-back-pill" onClick={() => setDayFocus(null)}>← {t('주간 보기')}</button>
+          </div>
+        ) : !monthView && (
+          <div className="week-nav">
+            <button className="icon-btn week-arrow" onClick={() => setSelected(addDays(selected, -7))} aria-label={t('이전 주')} title={t('이전 주 (←)')}><Icon name="chevL" /></button>
+            <span className="week-range">{weekRangeLabel(mon)}</span>
+            <button className="icon-btn week-arrow" onClick={() => setSelected(addDays(selected, 7))} aria-label={t('다음 주')} title={t('다음 주 (→) · 이번 주로 돌아가기: T')}><Icon name="chevR" /></button>
+            <span className="week-pill">{weekPill(isoWeek(mon))}</span>
+          </div>
+        )}
       </div>
       <div className="tools">
         <div className="toolgroup">
