@@ -92,6 +92,13 @@ export function SettingsModal() {
         {installable && (
           <Row icon="addBox" color="#34c759" label={t('홈 화면에 추가')} sub={t('앱처럼 쓰기')} onClick={() => startInstall(() => openLayer({ type: 'install' }), showToast)} />
         )}
+        <Row
+          icon="cal"
+          color="#0a84ff"
+          label={t('캘린더 구독 · 아이폰 위젯')}
+          sub={t('캘린더 앱 연동 · Scriptable 홈 화면 위젯')}
+          onClick={() => openLayer({ type: 'calendar' })}
+        />
         <GcalRow />
       </Group>
 
