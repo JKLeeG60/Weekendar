@@ -971,9 +971,9 @@ function CalendarModal() {
                 <Icon name="copy" size={15} /> {t('Scriptable 위젯 코드 복사')}
               </button>
               <ul className="cal-steps">
-                <li><Rich text={t('1. App Store에서 무료 앱 <b>Scriptable</b> 설치')} /></li>
-                <li><Rich text={t('2. Scriptable에서 <b>＋</b> → 복사한 코드 붙여넣기 → 이름(Weekendar) 저장')} /></li>
-                <li><Rich text={t('3. 아이폰 홈 화면 길게 누르기 → <b>＋ → Scriptable 위젯</b>(소·중·대) 추가 후 방금 만든 스크립트 선택')} /></li>
+                <li><Rich text={t('1. App Store에서 무료 앱 <b>Scriptable</b> 설치 후 <b>＋</b> → 코드 붙여넣기 → <b>Weekendar</b>로 저장')} /></li>
+                <li><Rich text={t('2. 홈 화면 길게 누르기 → <b>＋ → Scriptable 위젯</b> 추가 후 방금 만든 스크립트 선택')} /></li>
+                <li><Rich text={t('3. <b>슬라이드로 넘겨 보기(스택)</b>: 같은 크기 위젯을 3개 겹쳐 놓고 각 위젯 편집의 <b>Parameter</b>에 <b>today</b>(오늘) · <b>week</b>(주간) · <b>todo</b>(할일) 입력')} /></li>
               </ul>
             </>
           ) : null}
