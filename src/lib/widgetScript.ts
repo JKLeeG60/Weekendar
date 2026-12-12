@@ -35,6 +35,8 @@ const ACCENT  = Color.dynamic(new Color('#007aff'), new Color('#0a84ff'));
 const RED     = Color.dynamic(new Color('#ff3b30'), new Color('#ff453a'));
 const RED_BG  = Color.dynamic(new Color('#ffeceb'), new Color('#3a1816'));
 const STAR_C  = Color.dynamic(new Color('#ff9f0a'), new Color('#ffd60a'));
+const CARRY_C = Color.dynamic(new Color('#cc7700'), new Color('#ff9f0a'));
+const CARRY_BG = Color.dynamic(new Color('#fff3e0'), new Color('#362612'));
 const LINE    = Color.dynamic(new Color('#e5e5ea'), new Color('#38383a'));
 const PILL_BG = Color.dynamic(new Color('#edf4ff'), new Color('#172a45'));
 
@@ -46,9 +48,13 @@ function parseISO(iso) {
   const w = new Date(y, m - 1, d).getDay();
   return { y, m, d, dow: DOW[w], dowFull: DOW_FULL[w] };
 }
-function fmtShortMD(iso) {
+function fmtHead(iso) {
+  const p = parseISO(iso);
+  return \`\${p.m}. \${p.d}.(\${p.dow})\`;
+}
+function fmtDotMD(iso) {
   const [, m, d] = iso.split('-').map(Number);
-  return \`\${m}/\${d}\`;
+  return \`\${m}. \${d}.\`;
 }
 function catOf(c) { return CAT[c] || CAT.meeting; }
 function dynColor(l, d) { return Color.dynamic(new Color(l), new Color(d)); }
@@ -192,24 +198,25 @@ function addEventChip(parent, ev, style, allowTwoLines) {
   chip.addSpacer();
 }
 
-/** SF Symbol 체크박스 할 일 행 (탭하면 완료 토글) */
+/** Weekendar 스타일 둥근 네모 체크박스 할 일 행 (탭하면 완료 토글) */
 function addTodoRow(parent, td, compact, modeParam) {
   const row = parent.addStack();
   row.layoutHorizontally();
   row.centerAlignContent();
-  row.spacing = compact ? 6 : 9;
-  row.setPadding(compact ? 3 : 5, 0, compact ? 3 : 5, 0);
+  row.spacing = compact ? 7 : 9;
+  row.setPadding(compact ? 3.5 : 5.5, 0, compact ? 3.5 : 5.5, 0);
 
   if (td.id) {
     const q = \`toggle=\${encodeURIComponent(td.id)}&mode=\${encodeURIComponent(modeParam || '')}\`;
     row.url = \`scriptable:///run/\${encodeURIComponent(SCRIPT_NAME)}?\${q}\`;
   }
 
-  const sym = SFSymbol.named(td.done ? 'checkmark.circle.fill' : 'circle');
+  // Weekendar .check 와 동일한 둥근 네모 체크박스 (미완료: 빈 둥근 네모, 완료: 회색 채워진 네모 체크)
+  const sym = SFSymbol.named(td.done ? 'checkmark.square.fill' : 'square');
   sym.applyFont(Font.systemFont(compact ? 14 : 17));
   const ic = row.addImage(sym.image);
   ic.imageSize = new Size(compact ? 15 : 18, compact ? 15 : 18);
-  ic.tintColor = td.done ? ACCENT : (td.overdue ? RED : FAINT);
+  ic.tintColor = FAINT;
 
   if (td.stars > 0 && !td.done) {
     const st = row.addText('★'.repeat(td.stars));
@@ -224,14 +231,15 @@ function addTodoRow(parent, td, compact, modeParam) {
 
   row.addSpacer();
 
+  // Weekendar .carry 와 동일한 주황 알약 이월 배지
   if (td.overdue && !td.done) {
     const tag = row.addStack();
-    tag.backgroundColor = RED_BG;
-    tag.cornerRadius = 5;
-    tag.setPadding(1.5, 5, 1.5, 5);
-    const dt = tag.addText(fmtShortMD(td.dueDate));
+    tag.backgroundColor = CARRY_BG;
+    tag.cornerRadius = 99;
+    tag.setPadding(1.5, 6, 1.5, 6);
+    const dt = tag.addText(fmtHead(td.dueDate));
     dt.font = Font.semiboldMonospacedSystemFont(compact ? 8.5 : 9.5);
-    dt.textColor = RED;
+    dt.textColor = CARRY_C;
   }
 }
 
@@ -320,7 +328,7 @@ function renderWeek(w, data, family) {
   const totalEv = days.reduce((s, d) => s + (d.events ? d.events.length : 0), 0);
 
   const rangeLabel = days.length >= 2
-    ? \`\${fmtShortMD(days[0].date)} – \${fmtShortMD(days[days.length - 1].date)}\`
+    ? \`\${fmtDotMD(days[0].date)} – \${fmtDotMD(days[days.length - 1].date)}\`
     : '';
   addAppleHeader(
     w,
@@ -449,7 +457,8 @@ function renderTodo(w, data, family, modeParam) {
   const medium = family === 'medium';
   const max = small ? 4 : medium ? 4 : 9;
 
-  addAppleHeader(w, 'REMINDERS', '할 일', \`\${openList.length}개 남음\`, ACCENT, family);
+  const p = parseISO(data.date);
+  addAppleHeader(w, \`\${p.m}. \${p.d}.(\${p.dow})\`, '할 일', \`\${openList.length}개 남음\`, ACCENT, family);
 
   if (todos.length === 0) {
     w.addSpacer();
