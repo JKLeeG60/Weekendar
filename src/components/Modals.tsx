@@ -913,13 +913,13 @@ function CalendarModal() {
     if (!url) return
     try { await navigator.clipboard.writeText(url); showToast(t('구독 주소를 복사했어요')) } catch { showToast(t('복사하지 못했어요. 주소를 길게 눌러 복사해주세요')) }
   }
-  const widgetUrl = url ? url.replace('/cal/', '/widget/').replace(/\.ics$/, '.json') : null
+  const widgetCodeUrl = url ? url.replace('/cal/', '/widget/').replace(/\.ics$/, '.js') : null
   const copyWidget = async () => {
-    if (!widgetUrl) return
-    const code = buildScriptableCode(widgetUrl, window.location.origin)
+    if (!widgetCodeUrl) return
+    const code = buildScriptableCode(widgetCodeUrl)
     try {
       await navigator.clipboard.writeText(code)
-      showToast(t('아이폰 위젯 코드를 복사했어요. Scriptable 앱에 붙여넣으세요!'))
+      showToast(t('자동 업데이트 위젯 코드를 복사했어요. Scriptable에 한 번만 붙여넣으세요!'))
     } catch {
       showToast(t('복사하지 못했어요. 잠시 후 다시 시도해 주세요'))
     }
@@ -960,12 +960,12 @@ function CalendarModal() {
           )}
         </section>
         <section>
-          <h4>{t('아이폰 홈 화면 위젯 (Scriptable)')} <small>{t('오늘 일정과 할 일을 홈 화면에 바로 띄워요')}</small></h4>
+          <h4>{t('아이폰 홈 화면 위젯 (Scriptable)')} <small>{t('한 번만 붙여넣으면 앞으로 위젯 디자인이 자동으로 업데이트돼요')}</small></h4>
           {mode !== 'cloud' ? (
             <p className="hint">{t('로그인 후 위젯 코드를 복사할 수 있어요.')}</p>
           ) : busy ? (
             <p className="hint">{t('준비하는 중…')}</p>
-          ) : widgetUrl ? (
+          ) : widgetCodeUrl ? (
             <>
               <button className="btn primary" onClick={copyWidget}>
                 <Icon name="copy" size={15} /> {t('Scriptable 위젯 코드 복사')}
