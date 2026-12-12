@@ -1,55 +1,54 @@
 /**
- * 아이폰·아이패드 Scriptable 홈 화면 위젯 생성기 (Weekendar 디자인 통일 + 크기별 UX/UI 최적화)
+ * 아이폰·아이패드 Scriptable 홈 화면 위젯 생성기 (Apple Native 캘린더·미리알림 스타일)
+ * - 풀블리드 단일 배경 + 0.5pt 풀폭 구분선 + 정중앙 날짜 배지 + SF Symbol 체크박스
  * - 지원 크기: small(2×2) · medium(4×2) · large(4×4) · extraLarge(iPad)
- * - 지원 모드(Parameter): today(오늘 일정) · week(주간 일정, 주말엔 자동으로 다음 주) · todo(할 일) · 비움(통합)
- * - 할 일 행을 누르면 DB에서 완료 상태를 바로 토글하고 위젯을 갱신
+ * - 지원 모드(Parameter): today(오늘 일정) · week(주간 일정, 주말엔 다음 주) · todo(할 일) · 비움(통합)
+ * - 할 일 행 탭 → DB 완료 토글 후 위젯 즉시 갱신
  */
 export function buildScriptableCode(widgetUrl: string, appUrl: string): string {
-  return `// Weekendar 아이폰·아이패드 홈 화면 위젯 (Scriptable)
+  return `// Weekendar 아이폰·아이패드 홈 화면 위젯 (Apple Native Style)
 // ★ 위젯 스택(위아래 슬라이드):
 //   같은 크기 위젯 3개를 겹쳐 놓고 Parameter 에 today / week / todo 입력
-// ★ 할 일 체크: 위젯에서 할 일을 누르면 바로 완료 체크/해제됩니다!
+// ★ 할 일 체크: 위젯에서 할 일 항목을 누르면 바로 완료 체크/해제됩니다!
 
 const FEED_URL = ${JSON.stringify(widgetUrl)};
 const APP_URL = ${JSON.stringify(appUrl)};
 const SCRIPT_NAME = Script.name();
 
 const CAT = {
-  meeting:  { bar: '#0a84ff', bgL: '#eef5ff', bgD: '#172840', txtL: '#0066d6', txtD: '#6cb4ff' },
-  work:     { bar: '#5e5ce6', bgL: '#f1f0ff', bgD: '#222140', txtL: '#4846c9', txtD: '#a5a4ff' },
-  personal: { bar: '#30d158', bgL: '#edfbf1', bgD: '#162f1e', txtL: '#1f8a3c', txtD: '#6be38a' },
-  leave:    { bar: '#ff9f0a', bgL: '#fff6e6', bgD: '#352712', txtL: '#b86800', txtD: '#ffc25c' },
-  halfday:  { bar: '#ff9f0a', bgL: '#fff6e6', bgD: '#352712', txtL: '#b86800', txtD: '#ffc25c' },
-  outside:  { bar: '#32ade6', bgL: '#ebf8ff', bgD: '#142c38', txtL: '#0e78a8', txtD: '#7cd4ff' },
-  trip:     { bar: '#bf5af2', bgL: '#f8eeff', bgD: '#2f1c3d', txtL: '#8b2fc9', txtD: '#d99bff' },
-  training: { bar: '#30b0c7', bgL: '#eaf8fb', bgD: '#142e34', txtL: '#167a8c', txtD: '#70d6e8' },
+  meeting:  { bar: '#0a84ff', bgL: '#eef5ff', bgD: '#16273d', txtL: '#0062cc', txtD: '#70b8ff' },
+  work:     { bar: '#5e5ce6', bgL: '#f1f0ff', bgD: '#21203e', txtL: '#4846c9', txtD: '#a8a7ff' },
+  personal: { bar: '#30d158', bgL: '#edfbf1', bgD: '#152d1d', txtL: '#1d8338', txtD: '#6ce38a' },
+  leave:    { bar: '#ff9f0a', bgL: '#fff6e6', bgD: '#342611', txtL: '#b26500', txtD: '#ffc462' },
+  halfday:  { bar: '#ff9f0a', bgL: '#fff6e6', bgD: '#342611', txtL: '#b26500', txtD: '#ffc462' },
+  outside:  { bar: '#32ade6', bgL: '#ebf8ff', bgD: '#132b36', txtL: '#0e74a3', txtD: '#7ed5ff' },
+  trip:     { bar: '#bf5af2', bgL: '#f8eeff', bgD: '#2d1a3b', txtL: '#892cc7', txtD: '#dc9fff' },
+  training: { bar: '#30b0c7', bgL: '#eaf8fb', bgD: '#132d33', txtL: '#157688', txtD: '#72d8ea' },
 };
 
-const CANVAS = Color.dynamic(new Color('#f5f5f7'), new Color('#000000'));
-const CARD   = Color.dynamic(new Color('#ffffff'), new Color('#1c1c1e'));
-const TEXT   = Color.dynamic(new Color('#1d1d1f'), new Color('#f5f5f7'));
-const MUTED  = Color.dynamic(new Color('#6e6e73'), new Color('#98989d'));
-const FAINT  = Color.dynamic(new Color('#a1a1a6'), new Color('#636366'));
-const ACCENT = Color.dynamic(new Color('#007aff'), new Color('#0a84ff'));
-const RED    = Color.dynamic(new Color('#ff3b30'), new Color('#ff453a'));
-const RED_BG = Color.dynamic(new Color('#ffeceb'), new Color('#3a1816'));
-const STAR_C = Color.dynamic(new Color('#ff9f0a'), new Color('#ffd60a'));
-const LINE   = Color.dynamic(new Color('#e8e8ed'), new Color('#2c2c2e'));
-const PILL   = Color.dynamic(new Color('#e8f2ff'), new Color('#162a45'));
+const BG      = Color.dynamic(new Color('#ffffff'), new Color('#1c1c1e'));
+const SUB_BG  = Color.dynamic(new Color('#f2f2f7'), new Color('#2c2c2e'));
+const TEXT    = Color.dynamic(new Color('#1d1d1f'), new Color('#f5f5f7'));
+const MUTED   = Color.dynamic(new Color('#6e6e73'), new Color('#98989d'));
+const FAINT   = Color.dynamic(new Color('#aeaeb2'), new Color('#636366'));
+const ACCENT  = Color.dynamic(new Color('#007aff'), new Color('#0a84ff'));
+const RED     = Color.dynamic(new Color('#ff3b30'), new Color('#ff453a'));
+const RED_BG  = Color.dynamic(new Color('#ffeceb'), new Color('#3a1816'));
+const STAR_C  = Color.dynamic(new Color('#ff9f0a'), new Color('#ffd60a'));
+const LINE    = Color.dynamic(new Color('#e5e5ea'), new Color('#38383a'));
+const PILL_BG = Color.dynamic(new Color('#edf4ff'), new Color('#172a45'));
 
 const DOW = ['일', '월', '화', '수', '목', '금', '토'];
+const DOW_FULL = ['일요일', '월요일', '화요일', '수요일', '목요일', '금요일', '토요일'];
 
-function fmtHead(iso) {
+function parseISO(iso) {
   const [y, m, d] = iso.split('-').map(Number);
-  return \`\${m}. \${d}.(\${DOW[new Date(y, m - 1, d).getDay()]})\`;
+  const w = new Date(y, m - 1, d).getDay();
+  return { y, m, d, dow: DOW[w], dowFull: DOW_FULL[w] };
 }
 function fmtShortMD(iso) {
   const [, m, d] = iso.split('-').map(Number);
   return \`\${m}/\${d}\`;
-}
-function fmtDowDay(iso) {
-  const [y, m, d] = iso.split('-').map(Number);
-  return { m, d, dow: DOW[new Date(y, m - 1, d).getDay()] };
 }
 function catOf(c) { return CAT[c] || CAT.meeting; }
 function dynColor(l, d) { return Color.dynamic(new Color(l), new Color(d)); }
@@ -61,118 +60,145 @@ async function loadFeed(toggleId) {
   return await req.loadJSON();
 }
 
-function makeCard(parent, padV = 10, padH = 12, radius = 14) {
-  const box = parent.addStack();
-  box.layoutVertically();
-  box.backgroundColor = CARD;
-  box.cornerRadius = radius;
-  box.setPadding(padV, padH, padV, padH);
-  return box;
+/** 가로 100% 풀폭 0.5pt 헤어라인 구분선 (위젯 크기 무관하게 늘 정확히 맞음) */
+function addHairline(parent) {
+  const hr = parent.addStack();
+  hr.layoutHorizontally();
+  hr.backgroundColor = LINE;
+  hr.setPadding(0.5, 0, 0, 0);
+  hr.addSpacer();
 }
 
-function addTopBar(w, titleTxt, pillTxt, redBadge, family) {
-  const small = family === 'small';
-  const top = w.addStack();
-  top.layoutHorizontally();
-  top.centerAlignContent();
-  top.spacing = small ? 4 : 6;
-
-  const t = top.addText(titleTxt);
-  t.font = Font.boldSystemFont(small ? 13 : family === 'medium' ? 15 : 17);
-  t.textColor = TEXT;
+/** 정중앙 정렬 텍스트 줄 (VStack 내부 중앙 정렬 보장) */
+function addCenteredText(parent, str, font, color) {
+  const r = parent.addStack();
+  r.layoutHorizontally();
+  r.addSpacer();
+  const t = r.addText(str);
+  t.font = font;
+  t.textColor = color;
   t.lineLimit = 1;
+  r.addSpacer();
+  return t;
+}
 
-  if (redBadge && !small) {
-    const tag = top.addStack();
-    tag.backgroundColor = RED;
-    tag.cornerRadius = 99;
-    tag.setPadding(2, 6, 2, 6);
-    const tt = tag.addText(redBadge);
-    tt.font = Font.boldSystemFont(9.5);
-    tt.textColor = Color.white();
+/** 애플 네이티브 스타일 상단 헤더 (Eyebrow + 굵은 제목 + 우측 카운트 배지) */
+function addAppleHeader(w, eyebrow, titleTxt, pillTxt, eyebrowColor, family) {
+  const small = family === 'small';
+  const head = w.addStack();
+  head.layoutHorizontally();
+  head.centerAlignContent();
+
+  const left = head.addStack();
+  left.layoutVertically();
+  left.spacing = 1;
+
+  if (eyebrow) {
+    const eb = left.addText(eyebrow);
+    eb.font = Font.boldSystemFont(small ? 9.5 : 11);
+    eb.textColor = eyebrowColor || RED;
+    eb.lineLimit = 1;
   }
+  const tl = left.addText(titleTxt);
+  tl.font = Font.boldSystemFont(small ? 15 : family === 'medium' ? 17 : 19);
+  tl.textColor = TEXT;
+  tl.lineLimit = 1;
 
-  top.addSpacer();
+  head.addSpacer();
 
   if (pillTxt) {
-    const p = top.addStack();
-    p.backgroundColor = PILL;
+    const p = head.addStack();
+    p.backgroundColor = PILL_BG;
     p.cornerRadius = 99;
     p.setPadding(small ? 2 : 3, small ? 6 : 8, small ? 2 : 3, small ? 6 : 8);
     const pt = p.addText(pillTxt);
-    pt.font = Font.semiboldSystemFont(small ? 9.5 : 10);
+    pt.font = Font.semiboldSystemFont(small ? 9.5 : 10.5);
     pt.textColor = ACCENT;
     pt.lineLimit = 1;
   }
+
+  w.addSpacer(small ? 6 : 8);
+  addHairline(w);
   w.addSpacer(small ? 6 : 8);
 }
 
-function addEventChip(parent, ev, style) {
-  // style: 'mini' (소/주간5열) | 'compact' (중/주간카드) | 'full' (대 2줄)
+/** 일정 칩: style = 'mini' | 'row' | 'card' */
+function addEventChip(parent, ev, style, allowTwoLines) {
   const c = catOf(ev.category);
   const chip = parent.addStack();
   chip.layoutHorizontally();
   chip.centerAlignContent();
   chip.spacing = style === 'mini' ? 4 : 7;
   chip.backgroundColor = dynColor(c.bgL, c.bgD);
-  chip.cornerRadius = style === 'mini' ? 6 : 9;
+  chip.cornerRadius = style === 'mini' ? 6 : 8;
   chip.setPadding(
-    style === 'mini' ? 3 : style === 'compact' ? 4 : 6,
+    style === 'mini' ? 3 : style === 'row' ? 5 : 7,
     style === 'mini' ? 5 : 8,
-    style === 'mini' ? 3 : style === 'compact' ? 4 : 6,
+    style === 'mini' ? 3 : style === 'row' ? 5 : 7,
     style === 'mini' ? 5 : 8
   );
 
   const bar = chip.addStack();
-  bar.size = new Size(style === 'mini' ? 2.5 : 3, style === 'mini' ? 12 : style === 'compact' ? 15 : 22);
+  bar.size = new Size(style === 'mini' ? 2.5 : 3, style === 'card' ? 28 : allowTwoLines ? 24 : 15);
   bar.backgroundColor = new Color(c.bar);
   bar.cornerRadius = 2;
 
-  if (style === 'full') {
-    const body = chip.addStack();
-    body.layoutVertically();
-    body.spacing = 1;
+  const col = chip.addStack();
+  col.layoutVertically();
+  col.spacing = 1.5;
 
-    const meta = body.addStack();
+  if (style === 'card') {
+    const tl = col.addText(ev.title);
+    tl.font = Font.semiboldSystemFont(13);
+    tl.textColor = TEXT;
+    tl.lineLimit = allowTwoLines ? 2 : 1;
+
+    const meta = col.addStack();
     meta.layoutHorizontally();
     meta.centerAlignContent();
     meta.spacing = 5;
-    const timeTxt = ev.allDay ? '종일' : \`\${ev.start}–\${ev.end || ''}\`.replace(/–$/, '');
-    const tm = meta.addText(timeTxt);
-    tm.font = Font.semiboldMonospacedSystemFont(10.5);
+    const timeStr = ev.allDay ? '종일' : \`\${ev.start} – \${ev.end || ''}\`.replace(/ – $/, '');
+    const tm = meta.addText(timeStr);
+    tm.font = Font.mediumMonospacedSystemFont(10.5);
     tm.textColor = dynColor(c.txtL, c.txtD);
     tm.lineLimit = 1;
     if (ev.place) {
       const pl = meta.addText(\`· \${ev.place}\`);
-      pl.font = Font.mediumSystemFont(10);
+      pl.font = Font.mediumSystemFont(10.5);
       pl.textColor = MUTED;
       pl.lineLimit = 1;
     }
-    const tl = body.addText(ev.title);
-    tl.font = Font.semiboldSystemFont(12.5);
+  } else if (style === 'row') {
+    const r = col.addStack();
+    r.layoutHorizontally();
+    r.topAlignContent();
+    r.spacing = 5;
+    const tm = r.addText(ev.allDay ? '종일' : ev.start);
+    tm.font = Font.semiboldMonospacedSystemFont(10.5);
+    tm.textColor = dynColor(c.txtL, c.txtD);
+    tm.lineLimit = 1;
+
+    const tl = r.addText(ev.title);
+    tl.font = Font.semiboldSystemFont(12);
     tl.textColor = TEXT;
-    tl.lineLimit = 1;
+    tl.lineLimit = allowTwoLines ? 2 : 1;
   } else {
-    if (style === 'compact') {
-      const tm = chip.addText(ev.allDay ? '종일' : ev.start);
-      tm.font = Font.semiboldMonospacedSystemFont(10);
-      tm.textColor = dynColor(c.txtL, c.txtD);
-      tm.lineLimit = 1;
-    }
-    const tl = chip.addText(ev.title);
-    tl.font = Font.semiboldSystemFont(style === 'mini' ? 10 : 11.5);
+    const tl = col.addText(ev.title);
+    tl.font = Font.semiboldSystemFont(10);
     tl.textColor = TEXT;
     tl.lineLimit = 1;
   }
+
   chip.addSpacer();
 }
 
+/** SF Symbol 체크박스 할 일 행 (탭하면 완료 토글) */
 function addTodoRow(parent, td, compact, modeParam) {
   const row = parent.addStack();
   row.layoutHorizontally();
   row.centerAlignContent();
-  row.spacing = compact ? 6 : 8;
-  row.setPadding(compact ? 3 : 5, 2, compact ? 3 : 5, 2);
+  row.spacing = compact ? 6 : 9;
+  row.setPadding(compact ? 3 : 5, 0, compact ? 3 : 5, 0);
 
   if (td.id) {
     const q = \`toggle=\${encodeURIComponent(td.id)}&mode=\${encodeURIComponent(modeParam || '')}\`;
@@ -180,9 +206,9 @@ function addTodoRow(parent, td, compact, modeParam) {
   }
 
   const sym = SFSymbol.named(td.done ? 'checkmark.circle.fill' : 'circle');
-  sym.applyFont(Font.systemFont(compact ? 13 : 16));
+  sym.applyFont(Font.systemFont(compact ? 14 : 17));
   const ic = row.addImage(sym.image);
-  ic.imageSize = new Size(compact ? 14 : 17, compact ? 14 : 17);
+  ic.imageSize = new Size(compact ? 15 : 18, compact ? 15 : 18);
   ic.tintColor = td.done ? ACCENT : (td.overdue ? RED : FAINT);
 
   if (td.stars > 0 && !td.done) {
@@ -192,7 +218,7 @@ function addTodoRow(parent, td, compact, modeParam) {
   }
 
   const txt = row.addText(td.title);
-  txt.font = Font.mediumSystemFont(compact ? 11 : 13);
+  txt.font = Font.mediumSystemFont(compact ? 11.5 : 13.5);
   txt.textColor = td.done ? FAINT : TEXT;
   txt.lineLimit = 1;
 
@@ -202,45 +228,88 @@ function addTodoRow(parent, td, compact, modeParam) {
     const tag = row.addStack();
     tag.backgroundColor = RED_BG;
     tag.cornerRadius = 5;
-    tag.setPadding(1, 4.5, 1, 4.5);
+    tag.setPadding(1.5, 5, 1.5, 5);
     const dt = tag.addText(fmtShortMD(td.dueDate));
     dt.font = Font.semiboldMonospacedSystemFont(compact ? 8.5 : 9.5);
     dt.textColor = RED;
   }
 }
 
-/* ── 1) 오늘 일정 (today) ── */
-function renderToday(w, data, family) {
-  const events = data.events || [];
-  const small = family === 'small';
-  const medium = family === 'medium';
-  const max = small ? 3 : medium ? 3 : 7;
-  addTopBar(w, fmtHead(data.date), \`\${events.length}건\`, '오늘', family);
+/** 정중앙 날짜 배지 (월 / 14) */
+function addDateBadge(parent, dow, d, isToday, sizePx = 38) {
+  const db = parent.addStack();
+  db.layoutVertically();
+  db.centerAlignContent();
+  db.size = new Size(sizePx, sizePx);
+  db.backgroundColor = isToday ? RED : SUB_BG;
+  db.cornerRadius = 10;
+  db.spacing = 0;
 
-  const card = makeCard(w, small ? 7 : medium ? 8 : 11, small ? 8 : 12, small ? 12 : 14);
-  if (events.length === 0) {
-    card.addSpacer();
-    const e = card.addText('오늘 등록된 일정이 없어요');
-    e.font = Font.mediumSystemFont(small ? 11.5 : 13);
-    e.textColor = MUTED;
-    e.centerAlignText();
-    card.addSpacer();
-    return;
-  }
-  for (const [i, ev] of events.slice(0, max).entries()) {
-    if (i > 0) card.addSpacer(small ? 4 : 5);
-    addEventChip(card, ev, small ? 'mini' : medium ? 'compact' : 'full');
-  }
-  if (events.length > max) {
-    card.addSpacer(3);
-    const m = card.addText(\`+\${events.length - max}개 더\`);
-    m.font = Font.semiboldSystemFont(10);
-    m.textColor = ACCENT;
-  }
-  card.addSpacer();
+  addCenteredText(db, dow, Font.semiboldSystemFont(9.5), isToday ? Color.white() : MUTED);
+  addCenteredText(db, String(d), Font.boldSystemFont(14), isToday ? Color.white() : TEXT);
 }
 
-/* ── 2) 주간 일정 (week) — 주말엔 자동으로 다음 주 표시 ── */
+/* ═════════ 1) 오늘 일정 (Parameter: today) ═════════ */
+function renderToday(w, data, family, modeParam) {
+  const p = parseISO(data.date);
+  const events = data.events || [];
+  const openTodos = (data.todos || []).filter((x) => !x.done);
+  const small = family === 'small';
+  const medium = family === 'medium';
+
+  addAppleHeader(w, \`\${p.m}월 · \${p.dowFull}\`, \`\${p.d}일 오늘\`, \`\${events.length}건\`, RED, family);
+
+  if (events.length === 0) {
+    // 빈 상태: 애플 기본 캘린더처럼 아이콘 + 안내, 큰 위젯은 아래에 남은 할 일 미리보기 배치
+    const emptyBox = w.addStack();
+    emptyBox.layoutVertically();
+    emptyBox.spacing = 4;
+    if (!small) emptyBox.addSpacer(medium ? 4 : 16);
+
+    const icRow = emptyBox.addStack();
+    icRow.layoutHorizontally();
+    icRow.addSpacer();
+    const sym = SFSymbol.named('calendar.badge.checkmark');
+    sym.applyFont(Font.systemFont(small ? 22 : 28));
+    const img = icRow.addImage(sym.image);
+    img.imageSize = new Size(small ? 24 : 30, small ? 24 : 30);
+    img.tintColor = FAINT;
+    icRow.addSpacer();
+
+    addCenteredText(emptyBox, '오늘 예정된 일정이 없어요', Font.mediumSystemFont(small ? 11 : 13), MUTED);
+
+    if (family === 'large' && openTodos.length > 0) {
+      w.addSpacer(18);
+      addHairline(w);
+      w.addSpacer(10);
+      const th = w.addText(\`남은 할 일 · \${openTodos.length}\`);
+      th.font = Font.boldSystemFont(11);
+      th.textColor = MUTED;
+      w.addSpacer(4);
+      for (const [i, td] of openTodos.slice(0, 5).entries()) {
+        if (i > 0) addHairline(w);
+        addTodoRow(w, td, false, modeParam);
+      }
+    }
+    w.addSpacer();
+    return;
+  }
+
+  const max = small ? 3 : medium ? 3 : 6;
+  for (const [i, ev] of events.slice(0, max).entries()) {
+    if (i > 0) w.addSpacer(small ? 4 : 6);
+    addEventChip(w, ev, small ? 'mini' : medium ? 'row' : 'card', events.length <= 3);
+  }
+  if (events.length > max) {
+    w.addSpacer(4);
+    const m = w.addText(\`+\${events.length - max}개 더 보기\`);
+    m.font = Font.semiboldSystemFont(10.5);
+    m.textColor = ACCENT;
+  }
+  w.addSpacer();
+}
+
+/* ═════════ 2) 주간 일정 (Parameter: week · 주말엔 다음 주 자동) ═════════ */
 function renderWeek(w, data, family) {
   const allWeek = data.week || [];
   const today = data.date;
@@ -250,20 +319,28 @@ function renderWeek(w, data, family) {
   const days = allWeek.filter((d, i) => i < 5 || (d.events && d.events.length > 0)).slice(0, 5);
   const totalEv = days.reduce((s, d) => s + (d.events ? d.events.length : 0), 0);
 
-  const headTitle = isNext ? '다음 주 일정' : '주간 일정';
-  addTopBar(w, headTitle, \`\${totalEv}건\`, isNext ? '다음 주' : null, family);
+  const rangeLabel = days.length >= 2
+    ? \`\${fmtShortMD(days[0].date)} – \${fmtShortMD(days[days.length - 1].date)}\`
+    : '';
+  addAppleHeader(
+    w,
+    isNext ? \`NEXT WEEK · \${rangeLabel}\` : \`THIS WEEK · \${rangeLabel}\`,
+    isNext ? '다음 주 일정' : '주간 일정',
+    \`\${totalEv}건\`,
+    isNext ? ACCENT : RED,
+    family
+  );
 
-  // 소(2×2): 1개 카드 안에 월~금 5줄 콤팩트 리스트
+  // 소(2×2): 5일 콤팩트 리스트
   if (small) {
-    const card = makeCard(w, 6, 8, 12);
     for (const [i, day] of days.entries()) {
-      if (i > 0) card.addSpacer(3);
+      if (i > 0) w.addSpacer(4);
       const isToday = day.date === today;
-      const { d, dow } = fmtDowDay(day.date);
-      const row = card.addStack();
+      const { d, dow } = parseISO(day.date);
+      const row = w.addStack();
       row.layoutHorizontally();
       row.centerAlignContent();
-      row.spacing = 5;
+      row.spacing = 6;
 
       const dl = row.addText(\`\${d}(\${dow})\`);
       dl.font = Font.boldSystemFont(10);
@@ -276,30 +353,33 @@ function renderWeek(w, data, family) {
       txt.lineLimit = 1;
       row.addSpacer();
     }
-    card.addSpacer();
+    w.addSpacer();
     return;
   }
 
-  // 중(4×2): Weekendar 주간표처럼 월~금 5열 가로 보드!
+  // 중(4×2): 월~금 5열 미니 주간 보드
   if (medium) {
     const grid = w.addStack();
     grid.layoutHorizontally();
     grid.spacing = 5;
     for (const day of days) {
       const isToday = day.date === today;
-      const { d, dow } = fmtDowDay(day.date);
-      const col = makeCard(grid, 6, 5, 10);
+      const { d, dow } = parseISO(day.date);
+      const col = grid.addStack();
+      col.layoutVertically();
+      col.backgroundColor = SUB_BG;
+      col.cornerRadius = 10;
+      col.setPadding(6, 5, 6, 5);
       col.spacing = 3;
 
       const dh = col.addStack();
       dh.layoutHorizontally();
-      dh.centerAlignContent();
       dh.addSpacer();
-      const badge = dh.addStack();
-      badge.backgroundColor = isToday ? RED : CANVAS;
-      badge.cornerRadius = 99;
-      badge.setPadding(1.5, 5, 1.5, 5);
-      const dt = badge.addText(\`\${d} \${dow}\`);
+      const b = dh.addStack();
+      b.backgroundColor = isToday ? RED : BG;
+      b.cornerRadius = 99;
+      b.setPadding(1.5, 5, 1.5, 5);
+      const dt = b.addText(\`\${d} \${dow}\`);
       dt.font = Font.boldSystemFont(9.5);
       dt.textColor = isToday ? Color.white() : TEXT;
       dh.addSpacer();
@@ -307,73 +387,60 @@ function renderWeek(w, data, family) {
       const evs = day.events || [];
       if (evs.length === 0) {
         col.addSpacer();
-        const n = col.addText('—');
-        n.font = Font.systemFont(10);
-        n.textColor = FAINT;
-        n.centerAlignText();
+        addCenteredText(col, '—', Font.systemFont(10), FAINT);
         col.addSpacer();
       } else {
-        for (const ev of evs.slice(0, 3)) addEventChip(col, ev, 'mini');
-        if (evs.length > 3) {
-          const m = col.addText(\`+\${evs.length - 3}\`);
-          m.font = Font.semiboldSystemFont(9);
-          m.textColor = MUTED;
-          m.centerAlignText();
-        }
+        for (const ev of evs.slice(0, 2)) addEventChip(col, ev, 'mini', false);
+        if (evs.length > 2) addCenteredText(col, \`+\${evs.length - 2}\`, Font.semiboldSystemFont(9), MUTED);
         col.addSpacer();
       }
     }
     return;
   }
 
-  // 대(4×4) / 초대형: 월~금 요일별 날짜 배지 카드 5개 세로 배치
+  // 대(4×4): 5개 요일 행을 위젯 전체 높이에 균등 배치 (하단 빈 공백 제거!)
   for (const [i, day] of days.entries()) {
-    if (i > 0) w.addSpacer(5);
+    if (i > 0) {
+      w.addSpacer();
+      addHairline(w);
+      w.addSpacer();
+    }
     const isToday = day.date === today;
-    const { d, dow } = fmtDowDay(day.date);
-    const card = w.addStack();
-    card.layoutHorizontally();
-    card.centerAlignContent();
-    card.spacing = 10;
-    card.backgroundColor = CARD;
-    card.cornerRadius = 12;
-    card.setPadding(7, 10, 7, 10);
+    const { d, dow } = parseISO(day.date);
 
-    const db = card.addStack();
-    db.layoutVertically();
-    db.centerAlignContent();
-    db.size = new Size(36, 36);
-    db.backgroundColor = isToday ? RED : CANVAS;
-    db.cornerRadius = 10;
-    const d1 = db.addText(dow);
-    d1.font = Font.semiboldSystemFont(9);
-    d1.textColor = isToday ? Color.white() : MUTED;
-    const d2 = db.addText(String(d));
-    d2.font = Font.boldSystemFont(13.5);
-    d2.textColor = isToday ? Color.white() : TEXT;
+    const row = w.addStack();
+    row.layoutHorizontally();
+    row.centerAlignContent();
+    row.spacing = 10;
 
-    const evCol = card.addStack();
+    addDateBadge(row, dow, d, isToday, 38);
+
+    const evCol = row.addStack();
     evCol.layoutVertically();
     evCol.spacing = 3;
     const evs = day.events || [];
     if (evs.length === 0) {
-      const none = evCol.addText('일정 없음');
-      none.font = Font.systemFont(11.5);
+      const emptyRow = evCol.addStack();
+      emptyRow.layoutHorizontally();
+      const none = emptyRow.addText('일정 없음');
+      none.font = Font.systemFont(12);
       none.textColor = FAINT;
+      emptyRow.addSpacer();
     } else {
-      for (const ev of evs.slice(0, 2)) addEventChip(evCol, ev, 'compact');
+      for (const ev of evs.slice(0, 2)) {
+        addEventChip(evCol, ev, 'row', evs.length === 1);
+      }
       if (evs.length > 2) {
         const more = evCol.addText(\`+\${evs.length - 2}개 더\`);
-        more.font = Font.semiboldSystemFont(9.5);
+        more.font = Font.semiboldSystemFont(10);
         more.textColor = ACCENT;
       }
     }
-    card.addSpacer();
   }
   w.addSpacer();
 }
 
-/* ── 3) 할 일 (todo) ── */
+/* ═════════ 3) 할 일 (Parameter: todo) ═════════ */
 function renderTodo(w, data, family, modeParam) {
   const todos = data.todos || [];
   const openList = todos.filter((x) => !x.done);
@@ -381,57 +448,54 @@ function renderTodo(w, data, family, modeParam) {
   const small = family === 'small';
   const medium = family === 'medium';
   const max = small ? 4 : medium ? 4 : 9;
-  addTopBar(w, '할 일', \`\${openList.length}개 남음\`, null, family);
 
-  const card = makeCard(w, small ? 7 : medium ? 8 : 10, small ? 8 : 12, small ? 12 : 14);
+  addAppleHeader(w, 'REMINDERS', '할 일', \`\${openList.length}개 남음\`, ACCENT, family);
+
   if (todos.length === 0) {
-    card.addSpacer();
-    const e = card.addText('남은 할 일이 없어요 🎉');
-    e.font = Font.mediumSystemFont(small ? 11.5 : 13);
-    e.textColor = MUTED;
-    e.centerAlignText();
-    card.addSpacer();
+    w.addSpacer();
+    addCenteredText(w, '남은 할 일이 없어요 🎉', Font.mediumSystemFont(small ? 11.5 : 13.5), MUTED);
+    w.addSpacer();
     return;
   }
 
   const merged = [...openList, ...doneList].slice(0, max);
-  let showedDoneSep = false;
+  let showedDone = false;
   for (const [i, td] of merged.entries()) {
-    if (td.done && !showedDoneSep && openList.length > 0) {
-      showedDoneSep = true;
-      card.addSpacer(4);
-      const sep = card.addStack();
-      sep.size = new Size(small ? 120 : 280, 1);
-      sep.backgroundColor = LINE;
-      card.addSpacer(4);
+    if (td.done && !showedDone && openList.length > 0) {
+      showedDone = true;
+      w.addSpacer(4);
+      addHairline(w);
+      w.addSpacer(4);
+      const dl = w.addText(\`완료 · \${doneList.length}\`);
+      dl.font = Font.boldSystemFont(10);
+      dl.textColor = FAINT;
+      w.addSpacer(2);
     } else if (i > 0 && !small) {
-      const div = card.addStack();
-      div.size = new Size(280, 0.5);
-      div.backgroundColor = LINE;
+      addHairline(w);
     }
-    addTodoRow(card, td, small || medium, modeParam);
+    addTodoRow(w, td, small || medium, modeParam);
   }
   if (todos.length > max) {
-    card.addSpacer(3);
-    const m = card.addText(\`+\${todos.length - max}개 더\`);
-    m.font = Font.semiboldSystemFont(10);
+    w.addSpacer(4);
+    const m = w.addText(\`+\${todos.length - max}개 더\`);
+    m.font = Font.semiboldSystemFont(10.5);
     m.textColor = ACCENT;
   }
-  card.addSpacer();
+  w.addSpacer();
 }
 
-/* ── 4) 통합 보기 (Parameter 비움) ── */
+/* ═════════ 4) 통합 보기 (Parameter 비움) ═════════ */
 function renderCombined(w, data, family, modeParam) {
+  const p = parseISO(data.date);
   const events = data.events || [];
   const todos = data.todos || [];
   const openTodos = todos.filter((x) => !x.done);
   const small = family === 'small';
 
   if (family === 'extraLarge') {
-    // 아이패드 초대형: 왼쪽 주간 일정 + 오른쪽 오늘 일정/할 일
     const cols = w.addStack();
     cols.layoutHorizontally();
-    cols.spacing = 12;
+    cols.spacing = 16;
     const left = cols.addStack();
     left.layoutVertically();
     renderWeek(left, data, 'large');
@@ -441,121 +505,106 @@ function renderCombined(w, data, family, modeParam) {
     return;
   }
 
-  addTopBar(w, fmtHead(data.date), \`일정 \${events.length} · 할일 \${openTodos.length}\`, '오늘', family);
+  addAppleHeader(w, \`\${p.m}월 · \${p.dowFull}\`, \`\${p.d}일\`, \`일정 \${events.length} · 할일 \${openTodos.length}\`, RED, family);
 
   if (small) {
-    const card = makeCard(w, 7, 8, 12);
     const evs = events.slice(0, 2);
     for (const [i, ev] of evs.entries()) {
-      if (i > 0) card.addSpacer(3);
-      addEventChip(card, ev, 'mini');
+      if (i > 0) w.addSpacer(3);
+      addEventChip(w, ev, 'mini', false);
     }
     for (const td of openTodos.slice(0, Math.max(1, 3 - evs.length))) {
-      card.addSpacer(2);
-      addTodoRow(card, td, true, modeParam);
+      w.addSpacer(2);
+      addTodoRow(w, td, true, modeParam);
     }
     if (evs.length === 0 && openTodos.length === 0) {
-      card.addSpacer();
-      const e = card.addText('오늘 일정이 없어요');
-      e.font = Font.mediumSystemFont(11.5);
-      e.textColor = MUTED;
-      e.centerAlignText();
+      w.addSpacer();
+      addCenteredText(w, '오늘 일정이 없어요', Font.mediumSystemFont(11.5), MUTED);
     }
-    card.addSpacer();
+    w.addSpacer();
     return;
   }
 
   if (family === 'medium') {
     const cols = w.addStack();
     cols.layoutHorizontally();
-    cols.spacing = 8;
+    cols.spacing = 10;
 
-    const lc = makeCard(cols, 8, 9, 12);
-    const lh = lc.addText('오늘 일정');
+    const left = cols.addStack();
+    left.layoutVertically();
+    left.spacing = 4;
+    const lh = left.addText('오늘 일정');
     lh.font = Font.boldSystemFont(10);
     lh.textColor = MUTED;
-    lc.addSpacer(4);
     if (events.length === 0) {
-      lc.addSpacer();
-      const e = lc.addText('일정 없음'); e.font = Font.systemFont(11); e.textColor = FAINT; e.centerAlignText();
-      lc.addSpacer();
+      const e = left.addText('일정 없음'); e.font = Font.systemFont(11.5); e.textColor = FAINT;
     } else {
-      for (const [i, ev] of events.slice(0, 3).entries()) {
-        if (i > 0) lc.addSpacer(3);
-        addEventChip(lc, ev, 'compact');
-      }
-      lc.addSpacer();
+      for (const ev of events.slice(0, 3)) addEventChip(left, ev, 'row', false);
     }
+    left.addSpacer();
 
-    const rc = makeCard(cols, 8, 9, 12);
-    const rh = rc.addText(\`할 일 · \${openTodos.length}\`);
+    const vdiv = cols.addStack();
+    vdiv.size = new Size(0.5, 86);
+    vdiv.backgroundColor = LINE;
+
+    const right = cols.addStack();
+    right.layoutVertically();
+    right.spacing = 2;
+    const rh = right.addText(\`할 일 · \${openTodos.length}\`);
     rh.font = Font.boldSystemFont(10);
     rh.textColor = MUTED;
-    rc.addSpacer(4);
     if (openTodos.length === 0) {
-      rc.addSpacer();
-      const e = rc.addText('모두 완료 🎉'); e.font = Font.systemFont(11); e.textColor = FAINT; e.centerAlignText();
-      rc.addSpacer();
+      const e = right.addText('모두 완료 🎉'); e.font = Font.systemFont(11.5); e.textColor = FAINT;
     } else {
-      for (const td of openTodos.slice(0, 4)) addTodoRow(rc, td, true, modeParam);
-      rc.addSpacer();
+      for (const td of openTodos.slice(0, 4)) addTodoRow(right, td, true, modeParam);
     }
+    right.addSpacer();
     return;
   }
 
-  // Large (4×4): 상단 오늘 일정 카드 + 하단 할 일 카드
-  const evCard = makeCard(w, 10, 12, 14);
-  const eh = evCard.addText('오늘 일정');
+  // Large (4×4): 상단 오늘 일정 + 구분선 + 하단 할 일
+  const eh = w.addText('오늘 일정');
   eh.font = Font.boldSystemFont(11);
   eh.textColor = MUTED;
-  evCard.addSpacer(5);
+  w.addSpacer(5);
   if (events.length === 0) {
-    const e = evCard.addText('등록된 일정이 없어요');
-    e.font = Font.systemFont(12);
+    const e = w.addText('등록된 일정이 없어요');
+    e.font = Font.systemFont(12.5);
     e.textColor = FAINT;
   } else {
     for (const [i, ev] of events.slice(0, 3).entries()) {
-      if (i > 0) evCard.addSpacer(5);
-      addEventChip(evCard, ev, 'full');
-    }
-    if (events.length > 3) {
-      evCard.addSpacer(3);
-      const m = evCard.addText(\`+\${events.length - 3}개 더\`);
-      m.font = Font.semiboldSystemFont(10);
-      m.textColor = ACCENT;
+      if (i > 0) w.addSpacer(5);
+      addEventChip(w, ev, 'card', false);
     }
   }
 
-  w.addSpacer(8);
+  w.addSpacer(12);
+  addHairline(w);
+  w.addSpacer(10);
 
-  const tdCard = makeCard(w, 10, 12, 14);
-  const th = tdCard.addText(\`할 일 · \${openTodos.length}\`);
+  const th = w.addText(\`할 일 · \${openTodos.length}\`);
   th.font = Font.boldSystemFont(11);
   th.textColor = MUTED;
-  tdCard.addSpacer(4);
+  w.addSpacer(4);
   if (todos.length === 0) {
-    const e = tdCard.addText('남은 할 일이 없어요 🎉');
-    e.font = Font.systemFont(12);
+    const e = w.addText('남은 할 일이 없어요 🎉');
+    e.font = Font.systemFont(12.5);
     e.textColor = FAINT;
   } else {
     for (const [i, td] of todos.slice(0, 6).entries()) {
-      if (i > 0) {
-        const div = tdCard.addStack();
-        div.size = new Size(280, 0.5);
-        div.backgroundColor = LINE;
-      }
-      addTodoRow(tdCard, td, false, modeParam);
+      if (i > 0) addHairline(w);
+      addTodoRow(w, td, false, modeParam);
     }
   }
-  tdCard.addSpacer();
+  w.addSpacer();
 }
 
 async function createWidget(toggleId, forcedMode) {
   const family = config.widgetFamily || 'large';
   const w = new ListWidget();
-  w.backgroundColor = CANVAS;
+  w.backgroundColor = BG;
   w.url = APP_URL;
-  const pad = family === 'small' ? 10 : 12;
+  const pad = family === 'small' ? 12 : 16;
   w.setPadding(pad, pad, pad, pad);
   w.refreshAfterDate = new Date(Date.now() + 15 * 60 * 1000);
 
@@ -563,16 +612,14 @@ async function createWidget(toggleId, forcedMode) {
   try {
     data = await loadFeed(toggleId);
   } catch (e) {
-    const err = w.addText('Weekendar 일정을 불러오지 못했어요');
-    err.font = Font.mediumSystemFont(12);
-    err.textColor = MUTED;
+    addCenteredText(w, 'Weekendar 일정을 불러오지 못했어요', Font.mediumSystemFont(12), MUTED);
     return w;
   }
 
   const rawMode = forcedMode !== undefined ? forcedMode : String(args.widgetParameter || '');
   const mode = rawMode.trim().toLowerCase();
 
-  if (mode === 'today' || mode === '오늘' || mode === '일정') renderToday(w, data, family);
+  if (mode === 'today' || mode === '오늘' || mode === '일정') renderToday(w, data, family, rawMode);
   else if (mode === 'week' || mode === '주간') renderWeek(w, data, family);
   else if (mode === 'todo' || mode === '할일') renderTodo(w, data, family, rawMode);
   else renderCombined(w, data, family, rawMode);
