@@ -1,6 +1,4 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { disconnectGcal, gcalStatus, type GcalStatus } from '../lib/gcal'
-import { GcalIcon } from './Modals'
 import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui'
 import { localize, t, useLang, type LangPref } from '../lib/i18n'
@@ -95,11 +93,10 @@ export function SettingsModal() {
         <Row
           icon="cal"
           color="#0a84ff"
-          label={t('캘린더 구독 · 아이폰 위젯')}
-          sub={t('캘린더 앱 연동 · Scriptable 홈 화면 위젯')}
+          label={t('캘린더')}
+          sub={t('캘린더 관리 · 가져오기 · 내보내기 · 위젯')}
           onClick={() => openLayer({ type: 'calendar' })}
         />
-        <GcalRow />
       </Group>
 
       {member && (
@@ -192,22 +189,6 @@ function PushRows() {
       sub={why ?? (on ? t('이 기기로 알림을 받아요') : t('일정·@부름·동의 요청을 알려드려요'))}>
       <Switch on={on} onChange={toggle} label={t('휴대폰 알림')} />
     </Row>
-  )
-}
-
-/** 구글 캘린더: 연결했을 때만 보이는 줄 (연결은 일정 창의 [연결] 버튼에서) */
-function GcalRow() {
-  const { mode } = useStore()
-  const { showToast } = useUI()
-  const [st, setSt] = useState<GcalStatus | null>(null)
-  useEffect(() => { if (mode === 'cloud') gcalStatus().then(setSt) }, [mode])
-  if (mode !== 'cloud' || !st?.connected) return null
-  return (
-    <div className="set-row">
-      <span className="set-ic gcal-set-ic"><GcalIcon size={20} /></span>
-      <span className="set-text">{t('구글 캘린더')}</span>
-      <button className="btn small ghost danger-text" onClick={async () => { await disconnectGcal(); setSt({ connected: false, broken: false }); showToast(t('구글 캘린더 연결을 끊었어요')) }}>{t('연결 끊기')}</button>
-    </div>
   )
 }
 

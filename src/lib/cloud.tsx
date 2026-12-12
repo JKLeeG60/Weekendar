@@ -108,19 +108,23 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
   const evSeqRef = useRef(0)
   const evEditRef = useRef(0)
 
-  // 일정·참석자·확인만 가볍게 다시 불러온다 (전체 22개 테이블 대신 3개만 조회)
+  // 일정·참석자·확인·외부 캘린더 설정만 가볍게 다시 불러온다
   const refreshEvents = useCallback(async () => {
     const uid = uidRef.current
     if (!uid) return
     const seq = ++evSeqRef.current
     const edit0 = evEditRef.current
-    const [e, at, cf] = await Promise.all([
+    const [e, at, cf, ec] = await Promise.all([
       supabase.from('events').select('*'),
       supabase.from('event_attendees').select('event_id, user_id, status'),
       supabase.from('event_confirms').select('event_id, user_id, changed_at'),
+      supabase.from('external_calendars').select('id, color, visible').eq('user_id', uid),
     ])
     if (e.error) { console.error(e.error); return }
     if (seq !== evSeqRef.current || evEditRef.current !== edit0) return
+    const extMap = new Map<string, { color: string; visible: boolean }>(
+      ((ec.data ?? []) as any[]).map((x) => [x.id, { color: x.color || '#30d158', visible: x.visible !== false }]),
+    )
     const attendeesOf = new Map<string, Attendee[]>()
     for (const x of (at.data ?? []) as any[]) {
       const l = attendeesOf.get(x.event_id) ?? []
@@ -130,9 +134,17 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
     const confirms: EventConfirm[] = ((cf.data ?? []) as any[]).map((x) => ({
       eventId: x.event_id, userId: x.user_id, changedAt: Date.parse(x.changed_at),
     }))
+    const events: EventItem[] = []
+    for (const x of (e.data ?? []) as any[]) {
+      const ext = x.external_calendar_id ? extMap.get(x.external_calendar_id) : undefined
+      if (ext && !ext.visible) continue
+      const ev = evFrom(x)
+      const a = attendeesOf.get(ev.id)
+      events.push({ ...ev, ...(a ? { attendees: a } : {}), ...(ext ? { extColor: ext.color } : {}) })
+    }
     setDb((p) => ({
       ...p,
-      events: (e.data ?? []).map((x: any) => { const ev = evFrom(x); const a = attendeesOf.get(ev.id); return a ? { ...ev, attendees: a } : ev }),
+      events,
       confirms,
     }))
   }, [])
@@ -143,7 +155,7 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
     const seq = ++seqRef.current
     const edit0 = editRef.current
     // 서로 상관없는 것은 한꺼번에 묻는다 (차례로 물으면 왕복마다 기다려서 느림)
-    const [p, t, m, e, r, n, td, ms, cr, dr, mt, rm, at, cf, ab, gl, mr, pg, dp, pn, sc] = await Promise.all([
+    const [p, t, m, e, r, n, td, ms, cr, dr, mt, rm, at, cf, ab, gl, mr, pg, dp, pn, sc, ec] = await Promise.all([
       supabase.from('profiles').select('*'),
       supabase.from('teams').select('*'),
       supabase.from('members').select('*'),
@@ -176,6 +188,8 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
       // 대화 공지·내 예약 메시지 (migration_027 전이면 비어 있음)
       supabase.from('chat_pins').select('scope, message_id, body, author_id, pinned_by, pinned_at'),
       supabase.from('scheduled_messages').select('*').eq('author_id', uid).order('send_at'),
+      // 외부 캘린더 색상·표시 여부 (migration_061/063)
+      supabase.from('external_calendars').select('id, color, visible').eq('user_id', uid),
     ])
     if (mt.error) console.warn('팀 목록을 불러오지 못했어요', mt.error.message)
     const myTeams: MyTeam[] = ((mt.data ?? []) as any[]).filter((x) => !x.personal).map((x) => ({ id: x.team_id, name: x.name, role: x.role as Role, isAdmin: !!x.is_admin, current: !!x.is_current }))
@@ -223,12 +237,23 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
     if (seq !== seqRef.current) return
     // 불러오는 동안 화면에서 바로 바꾼 것(핀 등)이 있으면 옛 결과로 덮지 않고 다시 불러온다
     if (editRef.current !== edit0) { void refreshRef.current(); return }
+    const extMap = new Map<string, { color: string; visible: boolean }>(
+      ((ec.data ?? []) as any[]).map((x) => [x.id, { color: x.color || '#30d158', visible: x.visible !== false }]),
+    )
+    const mappedEvents: EventItem[] = []
+    for (const x of (e.data ?? []) as any[]) {
+      const ext = x.external_calendar_id ? extMap.get(x.external_calendar_id) : undefined
+      if (ext && !ext.visible) continue
+      const ev = evFrom(x)
+      const a = attendeesOf.get(ev.id)
+      mappedEvents.push({ ...ev, ...(a ? { attendees: a } : {}), ...(ext ? { extColor: ext.color } : {}) })
+    }
     setDb({
       currentUserId: uid,
       users: (p.data ?? []).map((x: any) => ({ id: x.id, name: x.name || x.email || tr('이름 없음'), email: x.email ?? '', tutorialSeen: x.tutorial_seen ?? true, todoCarry: x.todo_carry ?? true, briefOn: x.brief_on ?? true, briefTime: x.brief_time ?? '08:30', briefDays: x.brief_days ?? 'weekdays', shortcuts: x.shortcuts ?? {}, termsVersion: x.terms_version ?? 0, weekCardSeen: x.week_card_seen ?? undefined, officePhone: x.office_phone ?? '', mobilePhone: x.mobile_phone ?? '', officeLocation: x.office_location ?? '', photoUrl: x.photo_url ?? undefined, virtual: !!x.virtual, hiddenPins: x.hidden_pins ?? {} })),
       teams: (t.data ?? []).map((x: any) => ({ id: x.id, name: x.name, inviteCode: x.invite_code, chatRetentionDays: x.chat_retention_days ?? null, personal: !!x.personal, autoApprove: x.auto_approve ?? 'none', showWeekend: !!x.show_weekend })),
       members: (m.data ?? []).map(memberFrom),
-      events: (e.data ?? []).map((x: any) => { const ev = evFrom(x); const a = attendeesOf.get(ev.id); return a ? { ...ev, attendees: a } : ev }),
+      events: mappedEvents,
       requests: (r.data ?? []).map(reqFrom),
       confirms,
       absences,
@@ -296,7 +321,9 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
     }
     void syncExt()
     const id = setInterval(() => { if (document.visibilityState === 'visible') void syncExt() }, 15 * 60 * 1000)
-    return () => clearInterval(id)
+    const onRef = () => { void refreshEvents() }
+    window.addEventListener('wk:refresh-events', onRef)
+    return () => { clearInterval(id); window.removeEventListener('wk:refresh-events', onRef) }
   }, [db.currentUserId, refreshEvents])
 
   // 지금 팀 사람들 (실시간 구독 조건용. 사람이 바뀔 때만 다시 구독)

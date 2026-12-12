@@ -801,12 +801,27 @@ button.ref-card:hover { background: color-mix(in srgb, var(--accent) 6%, var(--s
 .cal-steps b { color: var(--text); font-weight: 650; margin-right: 0.25rem; }
 .cal-reset { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--muted); flex-wrap: wrap; }
 .cal-export .btn { align-self: flex-start; display: inline-flex; gap: 0.4rem; align-items: center; }
+.cal-back { display: inline-flex; align-items: center; gap: 0.2rem; margin: -0.35rem 0 0.7rem -0.25rem; padding: 0.25rem 0.5rem; border-radius: 0.5rem; font-size: 0.84rem; font-weight: 650; color: var(--accent); }
+.cal-back:hover { background: var(--accent-soft); }
+.cal-hub { display: flex; flex-direction: column; border-radius: 0.9rem; overflow: hidden; border: 1px solid var(--line-soft); background: var(--surface); }
+.cal-hub-row { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 0.85rem; text-align: left; border-bottom: 1px solid var(--line-soft); transition: background 0.12s; }
+.cal-hub-row:last-child { border-bottom: 0; }
+.cal-hub-row:hover { background: var(--line-soft); }
 .extcal-form { display: flex; flex-direction: column; gap: 0.4rem; }
 .extcal-form > input { padding: 0.48rem 0.7rem; border-radius: 0.65rem; border: 1px solid var(--line); background: var(--surface-2); font: inherit; font-size: 0.84rem; color: var(--text); }
-.extcal-list { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.2rem; }
-.extcal-row { display: flex; align-items: center; gap: 0.45rem; padding: 0.5rem 0.7rem; border-radius: 0.7rem; background: var(--surface-2); }
+.extcal-list { display: flex; flex-direction: column; gap: 0.55rem; margin-top: 0.2rem; }
+.extcal-card { display: flex; flex-direction: column; gap: 0.5rem; padding: 0.7rem 0.8rem; border-radius: 0.8rem; background: var(--surface-2); border: 1px solid var(--line-soft); }
+.extcal-top { display: flex; align-items: center; gap: 0.6rem; }
+.extcal-gicon { width: 1.5rem; height: 1.5rem; display: grid; place-items: center; flex: none; }
+.extcal-dot { width: 1.25rem; height: 1.25rem; border-radius: 50%; flex: none; box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--line); transition: transform 0.12s; }
+.extcal-dot:hover { transform: scale(1.12); }
+.extcal-palette { display: flex; align-items: center; gap: 0.45rem; padding-top: 0.45rem; border-top: 1px solid var(--line-soft); flex-wrap: wrap; }
+.extcal-swatch { width: 1.3rem; height: 1.3rem; border-radius: 50%; transition: transform 0.12s; }
+.extcal-swatch:hover { transform: scale(1.16); }
+.extcal-swatch.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--text); }
+.extcal-actions { display: flex; justify-content: flex-end; gap: 0.4rem; padding-top: 0.4rem; border-top: 1px solid var(--line-soft); }
 .extcal-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
-.extcal-info b { font-size: 0.86rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.extcal-info b { font-size: 0.88rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .extcal-info small { font-size: 0.74rem; color: var(--muted); }
 .extcal-info small.err { color: var(--red); }
 .ntoast.remind.info .ntoast-ico { background: var(--accent); }
@@ -3331,3 +3346,29 @@ button.pick { font: inherit; }
 .team-table.day-focus .chip { padding: 0.5rem 0.75rem; }
 .team-table.day-focus .chip-title { white-space: normal; overflow: visible; text-overflow: unset; font-size: 0.92rem; }
 .team-table.day-focus .chip-meta { font-size: 0.78rem; }
+
+/* 모바일 월간표: 2일 이상 연속 일정 막대 */
+.mcal-d { overflow: visible; }
+.mcal-bar-slot { position: relative; display: block; width: 100%; height: 0.98rem; flex: none; }
+.mcal-bar-slot.empty { pointer-events: none; }
+.mcal-bar {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 2;
+  height: 0.98rem;
+  display: flex;
+  align-items: center;
+  padding: 0 0.25rem;
+  font-style: normal;
+  font-size: 0.6rem;
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  background: color-mix(in srgb, var(--cc) 22%, var(--surface));
+  color: color-mix(in srgb, var(--cc) 88%, var(--text));
+  pointer-events: none;
+}
+.mcal-bar.s { border-top-left-radius: 0.24rem; border-bottom-left-radius: 0.24rem; border-left: 2px solid var(--cc); }
+.mcal-bar.e { border-top-right-radius: 0.24rem; border-bottom-right-radius: 0.24rem; }

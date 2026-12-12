@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useStore } from '../lib/store'
 import { useUI } from '../lib/ui'
 import { dowHeads, fmtMonthDay, holidayLabel, holidayName, monthGrid, parse, todayStr } from '../lib/date'
@@ -150,42 +150,111 @@ export function MobileMonth({ who, dir, toWeek, people, onWho }: {
                 {monthName(ym.m)}{ym.m === 0 && <small>{ym.y}</small>}
               </h3>
               <div className="mcal-grid">
-                {cells.map((d, i) => {
-                  if (!d) return <span key={'x' + i} className="mcal-d empty" />
-                  const rawOcc = occurrencesOn(evs, d)
-                  const occ = who === 'all' ? dedupeTeamOccurrences(rawOcc, ids) : rawOcc.map((o) => ({ occ: o, whoIds: [o.ownerId] }))
+                {Array.from({ length: cells.length / 7 }, (_, wi) => cells.slice(wi * 7, wi * 7 + 7)).map((week, wi) => {
+                  const validDays = week.filter((x): x is string => !!x)
+                  const firstDay = validDays[0] ?? ''
+                  const lastDay = validDays[validDays.length - 1] ?? ''
+                  // 2일 이상 이어지는 일정은 주 단위 연속 막대로 배치 (휴가·반차는 하단 유지)
+                  const rawSpans = firstDay
+                    ? evs.filter((e) => isMultiDay(e) && e.endDate! > e.date && e.category !== 'leave' && e.category !== 'halfday' && e.date <= lastDay && e.endDate! >= firstDay)
+                    : []
+                  const dedupSpans: { e: typeof evs[number]; whoIds: string[] }[] = []
+                  if (who === 'all') {
+                    const seen = new Map<string, { e: typeof evs[number]; whoIds: string[] }>()
+                    for (const e of rawSpans) {
+                      const k = `${e.title}|${e.date}|${e.endDate}|${e.category}`
+                      const hit = seen.get(k)
+                      if (hit) { if (!hit.whoIds.includes(e.ownerId)) hit.whoIds.push(e.ownerId) }
+                      else { const item = { e, whoIds: [e.ownerId] }; seen.set(k, item); dedupSpans.push(item) }
+                    }
+                  } else {
+                    for (const e of rawSpans) dedupSpans.push({ e, whoIds: [e.ownerId] })
+                  }
                   const isLeaderTrip = (cat: string, whoIds: string[]) => cat === 'trip' && whoIds.some((id) => leaderIds.has(id))
-                  const mainOcc = occ
-                    .filter(({ occ: o }) => o.category !== 'leave' && o.category !== 'halfday')
-                    .sort((a, b) => Number(isLeaderTrip(b.occ.category, b.whoIds)) - Number(isLeaderTrip(a.occ.category, a.whoIds)))
-                  const leaveOcc = occ.filter(({ occ: o }) => o.category === 'leave' || o.category === 'halfday')
-                  const mainRoom = leaveOcc.length ? 1 : 2
-                  const rest = Math.max(0, mainOcc.length - mainRoom) + Math.max(0, leaveOcc.length - 1)
-                  return (
-                    <button
-                      key={d}
-                      // 일요일·공휴일 빨강, 토요일 파랑 (공휴일이면 빨강 우선)
-                      className={'mcal-d' + (i % 7 === 0 || holidayName(d) ? ' red' : i % 7 === 6 ? ' blue' : '') + (d === pick ? ' sel' : '')}
-                      onClick={() => setPick(pick === d ? null : d)}
-                      aria-label={fmtMonthDay(d)}
-                    >
-                      <span className={'n' + (d === today ? ' today' : '')}>{parse(d).getDate()}</span>
-                      {mainOcc.slice(0, mainRoom).map(({ occ: o, whoIds }) => (
-                        <i key={o.id} className="mcal-chip" data-cat={o.category}>
-                          {o.category === 'trip' && whoIds.some((id) => leaderIds.has(id)) && <span className="mo-leader-star" aria-label={t('팀장')}>★</span>}
-                          {o.title}
-                        </i>
-                      ))}
-                      {rest > 0 && <i className="mcal-more">+{rest}</i>}
-                      {leaveOcc.length > 0 && (
-                        <span className="mcal-leave-bottom">
-                          {leaveOcc.slice(0, 1).map(({ occ: o }) => (
-                            <i key={o.id} className="mcal-chip" data-cat={o.category}>{o.title}</i>
-                          ))}
-                        </span>
-                      )}
-                    </button>
+                  dedupSpans.sort((a, b) =>
+                    Number(isLeaderTrip(b.e.category, b.whoIds)) - Number(isLeaderTrip(a.e.category, a.whoIds))
+                    || a.e.date.localeCompare(b.e.date)
+                    || b.e.endDate!.localeCompare(a.e.endDate!),
                   )
+                  type MBar = { e: typeof evs[number]; whoIds: string[]; from: number; to: number; lane: number }
+                  const laneBusy: [number, number][][] = []
+                  const weekBars: MBar[] = []
+                  for (const s of dedupSpans) {
+                    const from = week.findIndex((x) => !!x && x >= s.e.date)
+                    let to = -1
+                    week.forEach((x, idx) => { if (x && x <= s.e.endDate!) to = idx })
+                    if (from < 0 || to < from) continue
+                    let lane = laneBusy.findIndex((iv) => iv.every(([a, b]) => b < from || a > to))
+                    if (lane < 0) { lane = laneBusy.length; laneBusy.push([[from, to]]) }
+                    else laneBusy[lane].push([from, to])
+                    if (lane < 2) weekBars.push({ ...s, from, to, lane })
+                  }
+                  const spanBaseIds = new Set(weekBars.map((b) => b.e.id))
+
+                  return week.map((d, di) => {
+                    if (!d) return <span key={`x${wi}-${di}`} className="mcal-d empty" />
+                    const rawOcc = occurrencesOn(evs, d)
+                    const occ = who === 'all' ? dedupeTeamOccurrences(rawOcc, ids) : rawOcc.map((o) => ({ occ: o, whoIds: [o.ownerId] }))
+                    const dayBars = weekBars.filter((b) => b.from <= di && di <= b.to)
+                    const dayLanes = dayBars.reduce((a, b) => Math.max(a, b.lane + 1), 0)
+                    const mainOcc = occ
+                      .filter(({ occ: o }) => o.category !== 'leave' && o.category !== 'halfday' && !spanBaseIds.has(o.baseId))
+                      .sort((a, b) => Number(isLeaderTrip(b.occ.category, b.whoIds)) - Number(isLeaderTrip(a.occ.category, a.whoIds)))
+                    const leaveOcc = occ.filter(({ occ: o }) => o.category === 'leave' || o.category === 'halfday')
+                    const mainRoom = Math.max(0, (leaveOcc.length ? 1 : 2) - dayLanes)
+                    const rest = Math.max(0, mainOcc.length - mainRoom) + Math.max(0, leaveOcc.length - 1)
+                    return (
+                      <button
+                        key={d}
+                        className={'mcal-d' + (di === 0 || holidayName(d) ? ' red' : di === 6 ? ' blue' : '') + (d === pick ? ' sel' : '')}
+                        onClick={() => setPick(pick === d ? null : d)}
+                        aria-label={fmtMonthDay(d)}
+                      >
+                        <span className={'n' + (d === today ? ' today' : '')}>{parse(d).getDate()}</span>
+                        {Array.from({ length: dayLanes }, (_, lane) => {
+                          const b = dayBars.find((x) => x.lane === lane)
+                          if (!b || b.from !== di) return <span key={'b' + lane} className="mcal-bar-slot empty" />
+                          const spanN = b.to - b.from + 1
+                          const cutL = b.e.date < d
+                          const cutR = b.e.endDate! > (week[b.to] ?? d)
+                          return (
+                            <span key={'b' + lane} className="mcal-bar-slot">
+                              <i
+                                className={'mcal-bar' + (cutL ? '' : ' s') + (cutR ? '' : ' e')}
+                                data-cat={b.e.category}
+                                style={{
+                                  width: `calc(${spanN} * 100% + ${spanN - 1}px)`,
+                                  ...(b.e.extColor ? ({ ['--cc' as string]: b.e.extColor } as CSSProperties) : {}),
+                                }}
+                              >
+                                {isLeaderTrip(b.e.category, b.whoIds) && <span className="mo-leader-star" aria-label={t('팀장')}>★</span>}
+                                {b.e.title}
+                              </i>
+                            </span>
+                          )
+                        })}
+                        {mainOcc.slice(0, mainRoom).map(({ occ: o, whoIds }) => (
+                          <i
+                            key={o.id}
+                            className="mcal-chip"
+                            data-cat={o.category}
+                            style={o.extColor ? ({ ['--cc' as string]: o.extColor } as CSSProperties) : undefined}
+                          >
+                            {o.category === 'trip' && whoIds.some((id) => leaderIds.has(id)) && <span className="mo-leader-star" aria-label={t('팀장')}>★</span>}
+                            {o.title}
+                          </i>
+                        ))}
+                        {rest > 0 && <i className="mcal-more">+{rest}</i>}
+                        {leaveOcc.length > 0 && (
+                          <span className="mcal-leave-bottom">
+                            {leaveOcc.slice(0, 1).map(({ occ: o }) => (
+                              <i key={o.id} className="mcal-chip" data-cat={o.category}>{o.title}</i>
+                            ))}
+                          </span>
+                        )}
+                      </button>
+                    )
+                  })
                 })}
               </div>
             </section>
@@ -208,7 +277,7 @@ export function MobileMonth({ who, dir, toWeek, people, onWho }: {
               <ul className="mo-list mcal-fade" key={'l' + pick}>
                 {list.map(({ occ: o, whoIds }) => (
                   <li key={o.id}>
-                    <button className="m-item" data-cat={o.category} onClick={() => openModal({ type: 'detail', occ: o })}>
+                    <button className="m-item" data-cat={o.category} style={o.extColor ? ({ ['--cc' as string]: o.extColor } as CSSProperties) : undefined} onClick={() => openModal({ type: 'detail', occ: o })}>
                       {isMultiDay(o) ? <span className="m-time allday-time">{t('종일')}</span> : <span className="m-time">{o.start}<small>{o.end}</small></span>}
                       <span className="m-main"><b>{o.title}</b>{o.place && <small>{o.place}</small>}</span>
                       {who === 'all'

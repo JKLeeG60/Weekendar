@@ -93,6 +93,8 @@ export interface EventItem {
   remind?: number
   /** 구글 캘린더에도 추가 (켠 일정만 구글의 "Weekendar" 캘린더로 보냄) */
   gcal?: boolean
+  /** 외부 캘린더(애플 가족 등)에서 가져온 일정의 사용자 지정 색상 */
+  extColor?: string
   /** 팀장이 공유 일정을 바꾼 시각(ms). 팀원 확인을 받아야 하는 변경이 있을 때만 있음 */
   changedAt?: number
   /** 바뀐 내용 요약 (예: "14:00–15:00 → 15:00–16:00"). 시간이 안 바뀌고 제목·장소만 바뀌면 빈 글 */

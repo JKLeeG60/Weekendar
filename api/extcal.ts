@@ -15,6 +15,8 @@ type ExtCal = {
   name: string
   url: string
   category: string
+  color: string
+  visible: boolean
   last_synced_at: string | null
   last_error: string
 }
@@ -347,6 +349,27 @@ export default async function handler(req: any, res: any) {
       }
       const fresh = (await db(`external_calendars?user_id=eq.${uid}&order=created_at.asc`)) || []
       res.status(200).json({ calendars: fresh, count: total, synced, error: firstErr })
+      return
+    }
+
+    if (action === 'update') {
+      const id = String(body.id || '')
+      if (!/^[0-9a-f-]{36}$/i.test(id)) {
+        res.status(400).json({ error: 'Invalid id' })
+        return
+      }
+      const patch: Record<string, unknown> = {}
+      if (typeof body.color === 'string' && /^#[0-9a-f]{6}$/i.test(body.color)) patch.color = body.color
+      if (typeof body.visible === 'boolean') patch.visible = body.visible
+      if (typeof body.name === 'string' && body.name.trim()) patch.name = body.name.trim().slice(0, 60)
+      if (Object.keys(patch).length > 0) {
+        await db(`external_calendars?id=eq.${id}&user_id=eq.${uid}`, {
+          method: 'PATCH',
+          body: JSON.stringify(patch),
+        })
+      }
+      const fresh = (await db(`external_calendars?user_id=eq.${uid}&order=created_at.asc`)) || []
+      res.status(200).json({ calendars: fresh })
       return
     }
 

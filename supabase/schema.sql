@@ -4294,3 +4294,10 @@ create unique index if not exists events_ext_uid_idx
 drop index if exists public.events_ext_uid_idx;
 create unique index if not exists events_ext_uid_idx
   on public.events(external_calendar_id, external_uid);
+
+
+-- migration_063: 외부 캘린더 색상(color)·표시 여부(visible) 설정
+alter table public.external_calendars
+  add column if not exists color text not null default '#30d158';
+alter table public.external_calendars
+  add column if not exists visible boolean not null default true;

@@ -31,7 +31,7 @@ import { ShortcutsModal } from './Shortcuts'
 import { AbsenceModal } from './Absence'
 import { useEventActions } from './DayDrop'
 import { StarPick, starsOf } from './PersonalPanel'
-import { connectGcal, gcalStatus } from '../lib/gcal'
+import { connectGcal, disconnectGcal, gcalStatus, type GcalStatus } from '../lib/gcal'
 import { PlaceRoomField, RoomAdmin, RoomClash, useRoomBookings } from './RoomPick'
 import { roomClash } from '../lib/rooms'
 import { cancelNeedsOk } from '../lib/absence'
@@ -896,19 +896,26 @@ function VirtualAdd() {
 }
 
 /* ───────── 캘린더 앱에서 보기 ───────── */
-type ExtCalRow = { id: string; name: string; url: string; last_synced_at: string | null; last_error: string }
+type ExtCalRow = { id: string; name: string; url: string; color: string; visible: boolean; last_synced_at: string | null; last_error: string }
+type CalSub = 'home' | 'manage' | 'import' | 'export' | 'widget' | 'download'
+const CAL_COLORS = ['#0a84ff', '#5e5ce6', '#30d158', '#ff9f0a', '#ff3b30', '#bf5af2', '#30b0c7', '#ff6482']
 
 function CalendarModal() {
   const { db, me, mode, getCalendarUrl } = useStore()
   const { closeModal, showToast } = useUI()
+  const [sub, setSub] = useState<CalSub>('home')
   const [url, setUrl] = useState<string | null>(null)
   const [busy, setBusy] = useState(mode === 'cloud')
   const [confirmReset, setConfirmReset] = useState(false)
-  // 외부 캘린더 가져오기 (애플 가족 iCloud 등 ICS/webcal)
+  const [gcalSt, setGcalSt] = useState<GcalStatus | null>(null)
+  // 외부 캘린더 가져오기 & 관리 (애플 가족 iCloud 등 ICS/webcal)
   const [extCals, setExtCals] = useState<ExtCalRow[]>([])
   const [extName, setExtName] = useState('')
   const [extUrl, setExtUrl] = useState('')
   const [extBusy, setExtBusy] = useState(false)
+  const [pickColorOf, setPickColorOf] = useState<string | null>(null)
+
+  const notifyEvents = () => window.dispatchEvent(new Event('wk:refresh-events'))
 
   const callExt = async (payload: Record<string, unknown>) => {
     const token = (await supabase?.auth.getSession())?.data.session?.access_token
@@ -924,6 +931,7 @@ function CalendarModal() {
   useEffect(() => {
     if (mode !== 'cloud') return
     getCalendarUrl().then((u) => { setUrl(u); setBusy(false) })
+    gcalStatus().then(setGcalSt)
     callExt({ action: 'list' }).then((d) => { if (d?.calendars) setExtCals(d.calendars) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
@@ -938,6 +946,7 @@ function CalendarModal() {
       showToast(d.error)
     } else if (d) {
       setExtName(''); setExtUrl('')
+      notifyEvents()
       showToast(t('외부 캘린더에서 {n}개 일정을 가져왔어요 (나만 보기)', { n: d.count ?? 0 }))
     } else {
       showToast(t('캘린더를 추가하지 못했어요'))
@@ -950,8 +959,17 @@ function CalendarModal() {
     const d = await callExt({ action: 'sync', id })
     setExtBusy(false)
     if (d?.calendars) setExtCals(d.calendars)
+    notifyEvents()
     if (d?.error) showToast(d.error)
     else if (d) showToast(t('{n}개 일정을 동기화했어요', { n: d.count ?? 0 }))
+  }
+
+  const updateExtCal = async (id: string, patch: { color?: string; visible?: boolean }) => {
+    setExtCals((prev) => prev.map((c) => (c.id === id ? { ...c, ...patch } : c)))
+    if (patch.color) setPickColorOf(null)
+    const d = await callExt({ action: 'update', id, ...patch })
+    if (d?.calendars) setExtCals(d.calendars)
+    notifyEvents()
   }
 
   const removeExtCal = async (id: string) => {
@@ -960,6 +978,7 @@ function CalendarModal() {
     const d = await callExt({ action: 'remove', id })
     setExtBusy(false)
     if (d?.calendars) setExtCals(d.calendars)
+    notifyEvents()
     showToast(t('외부 캘린더와 가져온 일정을 삭제했어요'))
   }
 
@@ -980,69 +999,78 @@ function CalendarModal() {
     }
   }
 
+  const totalConnected = (gcalSt?.connected ? 1 : 0) + extCals.length
+  const titles: Record<CalSub, string> = {
+    home: t('캘린더'),
+    manage: t('캘린더 관리'),
+    import: t('외부 캘린더 가져오기'),
+    export: t('Weekendar 캘린더 내보내기'),
+    widget: t('Scriptable 위젯 만들기'),
+    download: t('캘린더 다운로드'),
+  }
+
   return (
-    <Modal title={t('캘린더 앱에서 보기')} onClose={closeModal} width={500}>
-      <div className="cal-export">
-        <section>
-          <h4>{t('구독 주소')} <small>{t('일정이 바뀌면 캘린더 앱에도 자동으로 반영돼요')}</small></h4>
-          {mode !== 'cloud' ? (
-            <p className="hint">{t('체험 모드에서는 구독 주소를 만들 수 없어요. 아래 파일 내려받기를 이용하세요.')}</p>
-          ) : busy ? (
-            <p className="hint">{t('주소를 준비하는 중…')}</p>
-          ) : url ? (
-            <>
-              <div className="cal-url">
-                <input readOnly value={url} onFocus={(e) => e.target.select()} aria-label={t('구독 주소')} />
-                <button className="btn small primary" onClick={copy}><Icon name="copy" size={14} /> {t('복사')}</button>
-              </div>
-              <ul className="cal-steps">
-                <li><Rich text={t('<b>구글 캘린더 (PC)</b> 왼쪽 "다른 캘린더" 옆 + → "URL로 추가" → 주소 붙여넣기')} /></li>
-                <li><Rich text={t('<b>아이폰 캘린더</b> 설정 → 캘린더 → 계정 → 계정 추가 → 기타 → "구독 캘린더 추가"')} /></li>
-              </ul>
-              <p className="hint">{t('구글 캘린더는 반영까지 몇 시간 걸릴 수 있어요. 이 주소를 아는 사람은 내 일정을 볼 수 있으니 공유하지 마세요.')}</p>
-              {confirmReset ? (
-                <div className="cal-reset">
-                  <span>{t('이전 주소는 더 이상 동작하지 않아요.')}</span>
-                  <button className="btn small ghost" onClick={() => setConfirmReset(false)}>{t('취소')}</button>
-                  <button className="btn small danger" onClick={async () => { setBusy(true); setUrl(await getCalendarUrl(true)); setBusy(false); setConfirmReset(false); showToast(t('새 주소로 바꿨어요')) }}>{t('새 주소로 바꾸기')}</button>
+    <Modal title={titles[sub]} onClose={closeModal} width={520}>
+      {sub !== 'home' && (
+        <button type="button" className="cal-back" onClick={() => { setSub('home'); setPickColorOf(null) }}>
+          <Icon name="chevL" size={14} /> {t('캘린더')}
+        </button>
+      )}
+
+      {sub === 'home' && (
+        <div className="cal-hub">
+          {([
+            ['manage', 'cal', '#5e5ce6', t('캘린더 관리'), t('연결된 캘린더 {n}개 · 색상 변경 · 표시/숨김 · 삭제', { n: totalConnected })],
+            ['import', 'plus', '#30d158', t('외부 캘린더 가져오기'), t('애플 가족 캘린더(iCloud) 등 ICS/webcal 추가')],
+            ['export', 'copy', '#0a84ff', t('Weekendar 캘린더 내보내기'), t('구글·아이폰 캘린더 구독 주소 복사 및 재발급')],
+            ['widget', 'grid', '#ff9f0a', t('Scriptable 위젯 만들기'), t('아이폰 홈 화면 자동 업데이트 위젯 설정')],
+            ['download', 'download', '#8e8e93', t('캘린더 다운로드'), t('내 일정 {n}개를 .ics 파일로 내려받기', { n: mine.length })],
+          ] as [CalSub, string, string, string, string][]).map(([k, ic, col, label, desc]) => (
+            <button key={k} type="button" className="cal-hub-row" onClick={() => setSub(k)}>
+              <span className="set-ic" style={{ background: col }}><Icon name={ic} size={16} /></span>
+              <span className="set-text">{label}<small>{desc}</small></span>
+              <Icon name="chevR" size={16} />
+            </button>
+          ))}
+        </div>
+      )}
+
+      {sub === 'manage' && (
+        <div className="cal-export">
+          <section>
+            <h4>{t('연결된 캘린더')} <small>{t('구글 캘린더처럼 색상을 바꾸거나 표시를 켜고 끌 수 있어요')}</small></h4>
+            {mode !== 'cloud' ? (
+              <p className="hint">{t('로그인 후 캘린더를 관리할 수 있어요.')}</p>
+            ) : (
+              <div className="extcal-list">
+                {/* Google 캘린더 (내보내기 연동) */}
+                <div className="extcal-card">
+                  <div className="extcal-top">
+                    <span className="extcal-gicon"><GcalIcon size={18} /></span>
+                    <div className="extcal-info">
+                      <b>{t('Google 캘린더 (Weekendar)')}</b>
+                      <small>{gcalSt?.connected ? (gcalSt.broken ? t('연결 만료됨 · 다시 연결해 주세요') : t('내보내기 연결됨')) : t('연결되지 않음')}</small>
+                    </div>
+                    {gcalSt?.connected ? (
+                      <button className="btn small ghost danger-text" onClick={async () => { await disconnectGcal(); setGcalSt({ connected: false, broken: false }); showToast(t('구글 캘린더 연결을 끊었어요')) }}>{t('연결 해제')}</button>
+                    ) : (
+                      <button className="btn small primary" onClick={() => connectGcal(undefined, me?.email)}>{t('연결')}</button>
+                    )}
+                  </div>
                 </div>
-              ) : (
-                <button className="link-btn" onClick={() => setConfirmReset(true)}>{t('주소가 유출됐다면: 새 주소로 바꾸기')}</button>
-              )}
-            </>
-          ) : (
-            <p className="hint">{t('주소를 만들지 못했어요. 서버 설정(migration_007)을 확인해주세요.')}</p>
-          )}
-        </section>
-        <section>
-          <h4>{t('외부 캘린더 가져오기 (애플 가족 등)')} <small>{t('가져온 일정은 내 일정(나만 보기)과 위젯에만 표시돼요')}</small></h4>
-          {mode !== 'cloud' ? (
-            <p className="hint">{t('로그인 후 외부 캘린더를 연결할 수 있어요.')}</p>
-          ) : (
-            <>
-              <div className="extcal-form">
-                <input
-                  value={extName}
-                  onChange={(e) => setExtName(e.target.value)}
-                  placeholder={t('이름 (예: 가족 캘린더)')}
-                  aria-label={t('외부 캘린더 이름')}
-                />
-                <div className="cal-url">
-                  <input
-                    value={extUrl}
-                    onChange={(e) => setExtUrl(e.target.value)}
-                    placeholder="webcal:// 또는 https://...ics"
-                    aria-label={t('외부 캘린더 주소')}
-                  />
-                  <button className="btn small primary" disabled={extBusy || !extUrl.trim()} onClick={addExtCal}>
-                    {extBusy ? t('불러오는 중…') : t('추가')}
-                  </button>
-                </div>
-              </div>
-              {extCals.length > 0 && (
-                <div className="extcal-list">
-                  {extCals.map((c) => (
-                    <div key={c.id} className="extcal-row">
+
+                {/* 가져온 외부 캘린더 (애플 가족 등) */}
+                {extCals.map((c) => (
+                  <div key={c.id} className="extcal-card">
+                    <div className="extcal-top">
+                      <button
+                        type="button"
+                        className="extcal-dot"
+                        style={{ background: c.color || '#30d158' }}
+                        onClick={() => setPickColorOf(pickColorOf === c.id ? null : c.id)}
+                        aria-label={t('색상 변경')}
+                        title={t('색상 변경')}
+                      />
                       <div className="extcal-info">
                         <b>{c.name}</b>
                         <small className={c.last_error ? 'err' : ''}>
@@ -1053,45 +1081,145 @@ function CalendarModal() {
                               : t('동기화 대기')}
                         </small>
                       </div>
-                      <button className="btn small ghost" disabled={extBusy} onClick={() => syncExtCal(c.id)}>{t('동기화')}</button>
+                      <Switch on={c.visible !== false} onChange={(v) => updateExtCal(c.id, { visible: v })} label={t('{name} 표시', { name: c.name })} />
+                    </div>
+                    {pickColorOf === c.id && (
+                      <div className="extcal-palette">
+                        {CAL_COLORS.map((col) => (
+                          <button
+                            key={col}
+                            type="button"
+                            className={'extcal-swatch' + ((c.color || '#30d158') === col ? ' on' : '')}
+                            style={{ background: col }}
+                            onClick={() => updateExtCal(c.id, { color: col })}
+                            aria-label={col}
+                          />
+                        ))}
+                      </div>
+                    )}
+                    <div className="extcal-actions">
+                      <button className="btn small ghost" disabled={extBusy} onClick={() => syncExtCal(c.id)}>{t('지금 동기화')}</button>
                       <button className="btn small danger" disabled={extBusy} onClick={() => removeExtCal(c.id)}>{t('삭제')}</button>
                     </div>
-                  ))}
+                  </div>
+                ))}
+
+                {extCals.length === 0 && (
+                  <p className="hint">{t('아직 가져온 외부 캘린더가 없어요. [외부 캘린더 가져오기]에서 추가해 보세요.')}</p>
+                )}
+              </div>
+            )}
+          </section>
+        </div>
+      )}
+
+      {sub === 'import' && (
+        <div className="cal-export">
+          <section>
+            <h4>{t('외부 캘린더 가져오기')} <small>{t('가져온 일정은 내 일정(나만 보기)과 위젯에만 표시돼요')}</small></h4>
+            {mode !== 'cloud' ? (
+              <p className="hint">{t('로그인 후 외부 캘린더를 연결할 수 있어요.')}</p>
+            ) : (
+              <>
+                <div className="extcal-form">
+                  <input
+                    value={extName}
+                    onChange={(e) => setExtName(e.target.value)}
+                    placeholder={t('이름 (예: 가족 캘린더)')}
+                    aria-label={t('외부 캘린더 이름')}
+                  />
+                  <div className="cal-url">
+                    <input
+                      value={extUrl}
+                      onChange={(e) => setExtUrl(e.target.value)}
+                      placeholder="webcal:// 또는 https://...ics"
+                      aria-label={t('외부 캘린더 주소')}
+                    />
+                    <button className="btn small primary" disabled={extBusy || !extUrl.trim()} onClick={addExtCal}>
+                      {extBusy ? t('불러오는 중…') : t('추가')}
+                    </button>
+                  </div>
                 </div>
-              )}
-              <ul className="cal-steps">
-                <li><Rich text={t('<b>아이폰 가족 캘린더</b> 캘린더 앱 → 하단 <b>캘린더</b> → <b>가족</b> 옆 ⓘ → <b>공개 캘린더</b> 켜기 → <b>링크 공유</b> 복사 후 붙여넣기')} /></li>
-                <li><Rich text={t('가져온 일정은 자동으로 <b>나만 보기(개인)</b>로 등록되어 팀 주간표에는 보이지 않아요.')} /></li>
-              </ul>
-            </>
-          )}
-        </section>
-        <section>
-          <h4>{t('아이폰 홈 화면 위젯 (Scriptable)')} <small>{t('한 번만 붙여넣으면 앞으로 위젯 디자인이 자동으로 업데이트돼요')}</small></h4>
-          {mode !== 'cloud' ? (
-            <p className="hint">{t('로그인 후 위젯 코드를 복사할 수 있어요.')}</p>
-          ) : busy ? (
-            <p className="hint">{t('준비하는 중…')}</p>
-          ) : widgetCodeUrl ? (
-            <>
-              <button className="btn primary" onClick={copyWidget}>
-                <Icon name="copy" size={15} /> {t('Scriptable 위젯 코드 복사')}
-              </button>
-              <ul className="cal-steps">
-                <li><Rich text={t('1. App Store에서 무료 앱 <b>Scriptable</b> 설치 후 <b>＋</b> → 코드 붙여넣기 → <b>Weekendar</b>로 저장')} /></li>
-                <li><Rich text={t('2. 홈 화면 길게 누르기 → <b>＋ → Scriptable 위젯</b> 추가 후 방금 만든 스크립트 선택')} /></li>
-                <li><Rich text={t('3. <b>슬라이드로 넘겨 보기(스택)</b>: 같은 크기 위젯을 3개 겹쳐 놓고 각 위젯 편집의 <b>Parameter</b>에 <b>today</b>(오늘) · <b>week</b>(주간) · <b>todo</b>(할일) 입력')} /></li>
-              </ul>
-            </>
-          ) : null}
-        </section>
-        <section>
-          <h4>{t('파일로 내려받기')} <small>{t('지금 시점의 일정만 담겨요')}</small></h4>
-          <button className="btn" onClick={() => downloadICS(buildICS(mine, 'Weekendar · ' + (me?.name ?? '')), 'weekendar.ics')}>
-            <Icon name="cal" size={15} /> {t('내 일정 {n}개 .ics 내려받기', { n: mine.length })}
-          </button>
-        </section>
-      </div>
+                <ul className="cal-steps">
+                  <li><Rich text={t('<b>아이폰 가족 캘린더</b> 캘린더 앱 → 하단 <b>캘린더</b> → <b>가족</b> 옆 ⓘ → <b>공개 캘린더</b> 켜기 → <b>링크 공유</b> 복사 후 붙여넣기')} /></li>
+                  <li><Rich text={t('가져온 캘린더의 색상 변경·숨기기·삭제는 <b>캘린더 관리</b>에서 할 수 있어요.')} /></li>
+                </ul>
+              </>
+            )}
+          </section>
+        </div>
+      )}
+
+      {sub === 'export' && (
+        <div className="cal-export">
+          <section>
+            <h4>{t('Weekendar 캘린더 내보내기')} <small>{t('일정이 바뀌면 구글·아이폰 캘린더 앱에도 자동으로 반영돼요')}</small></h4>
+            {mode !== 'cloud' ? (
+              <p className="hint">{t('체험 모드에서는 구독 주소를 만들 수 없어요. [캘린더 다운로드]를 이용하세요.')}</p>
+            ) : busy ? (
+              <p className="hint">{t('주소를 준비하는 중…')}</p>
+            ) : url ? (
+              <>
+                <div className="cal-url">
+                  <input readOnly value={url} onFocus={(e) => e.target.select()} aria-label={t('구독 주소')} />
+                  <button className="btn small primary" onClick={copy}><Icon name="copy" size={14} /> {t('복사')}</button>
+                </div>
+                <ul className="cal-steps">
+                  <li><Rich text={t('<b>구글 캘린더 (PC)</b> 왼쪽 "다른 캘린더" 옆 + → "URL로 추가" → 주소 붙여넣기')} /></li>
+                  <li><Rich text={t('<b>아이폰 캘린더</b> 설정 → 캘린더 → 계정 → 계정 추가 → 기타 → "구독 캘린더 추가"')} /></li>
+                </ul>
+                <p className="hint">{t('이 주소를 아는 사람은 내 일정을 볼 수 있으니 공유하지 마세요.')}</p>
+                {confirmReset ? (
+                  <div className="cal-reset">
+                    <span>{t('이전 주소는 더 이상 동작하지 않아요.')}</span>
+                    <button className="btn small ghost" onClick={() => setConfirmReset(false)}>{t('취소')}</button>
+                    <button className="btn small danger" onClick={async () => { setBusy(true); setUrl(await getCalendarUrl(true)); setBusy(false); setConfirmReset(false); showToast(t('새 주소로 바꿨어요')) }}>{t('새 주소로 바꾸기')}</button>
+                  </div>
+                ) : (
+                  <button className="link-btn" onClick={() => setConfirmReset(true)}>{t('주소가 유출됐다면: 새 주소로 바꾸기')}</button>
+                )}
+              </>
+            ) : (
+              <p className="hint">{t('주소를 만들지 못했어요. 잠시 후 다시 시도해 주세요.')}</p>
+            )}
+          </section>
+        </div>
+      )}
+
+      {sub === 'widget' && (
+        <div className="cal-export">
+          <section>
+            <h4>{t('Scriptable 위젯 만들기')} <small>{t('한 번만 붙여넣으면 앞으로 위젯 디자인이 자동으로 업데이트돼요')}</small></h4>
+            {mode !== 'cloud' ? (
+              <p className="hint">{t('로그인 후 위젯 코드를 복사할 수 있어요.')}</p>
+            ) : busy ? (
+              <p className="hint">{t('준비하는 중…')}</p>
+            ) : widgetCodeUrl ? (
+              <>
+                <button className="btn primary" onClick={copyWidget}>
+                  <Icon name="copy" size={15} /> {t('Scriptable 위젯 코드 복사')}
+                </button>
+                <ul className="cal-steps">
+                  <li><Rich text={t('1. App Store에서 무료 앱 <b>Scriptable</b> 설치 후 <b>＋</b> → 코드 붙여넣기 → <b>Weekendar</b>로 저장')} /></li>
+                  <li><Rich text={t('2. 홈 화면 길게 누르기 → <b>＋ → Scriptable 위젯</b> 추가 후 방금 만든 스크립트 선택')} /></li>
+                  <li><Rich text={t('3. <b>슬라이드로 넘겨 보기(스택)</b>: 같은 크기 위젯을 3개 겹쳐 놓고 각 위젯 편집의 <b>Parameter</b>에 <b>today</b>(오늘) · <b>week</b>(주간) · <b>todo</b>(할일) 입력')} /></li>
+                </ul>
+              </>
+            ) : null}
+          </section>
+        </div>
+      )}
+
+      {sub === 'download' && (
+        <div className="cal-export">
+          <section>
+            <h4>{t('캘린더 다운로드')} <small>{t('지금 시점의 내 일정을 표준 .ics 파일로 저장해요')}</small></h4>
+            <button className="btn" onClick={() => downloadICS(buildICS(mine, 'Weekendar · ' + (me?.name ?? '')), 'weekendar.ics')}>
+              <Icon name="cal" size={15} /> {t('내 일정 {n}개 .ics 내려받기', { n: mine.length })}
+            </button>
+          </section>
+        </div>
+      )}
     </Modal>
   )
 }

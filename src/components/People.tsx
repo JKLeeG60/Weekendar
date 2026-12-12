@@ -393,7 +393,11 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
                       <button
                         className={'mo-bar' + (cutL ? '' : ' s') + (cutR ? '' : ' e')}
                         data-cat={b.e.category}
-                        style={{ left: cutL ? 0 : '0.3rem', width: `calc(${spanN} * 100% + ${spanN - 1}px - ${inset}rem)` }}
+                        style={{
+                          left: cutL ? 0 : '0.3rem',
+                          width: `calc(${spanN} * 100% + ${spanN - 1}px - ${inset}rem)`,
+                          ...(b.e.extColor ? ({ ['--cc' as string]: b.e.extColor } as React.CSSProperties) : {}),
+                        }}
                         onClick={() => openOcc({ ...b.e, baseId: b.e.id })}
                         title={isAll ? `${b.e.title} (${b.whoIds.map(nameOf).join(', ')})` : b.e.title}
                       >
@@ -408,6 +412,7 @@ export function MonthModal({ userId: firstUser, date: firstDate, embedded }: { u
                     key={o.id}
                     className="mo-chip"
                     data-cat={o.category}
+                    style={o.extColor ? ({ ['--cc' as string]: o.extColor } as React.CSSProperties) : undefined}
                     onClick={() => openOcc(o)}
                     title={isAll ? `${o.start}–${o.end} ${o.title} (${whoIds.map(nameOf).join(', ')})` : `${o.start}–${o.end} ${o.title}`}
                   >

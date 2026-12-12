@@ -50,7 +50,12 @@ function fmtDotMD(iso) {
   const [, m, d] = iso.split('-').map(Number);
   return \`\${m}. \${d}.\`;
 }
-function catOf(c) { return CAT[c] || CAT.meeting; }
+function catOf(ev) {
+  if (ev && ev.extColor) {
+    return { bar: ev.extColor, bgL: '#f2f2f7', bgD: '#242428', txtL: ev.extColor, txtD: ev.extColor };
+  }
+  return CAT[ev && ev.category] || CAT.meeting;
+}
 function dynColor(l, d) { return Color.dynamic(new Color(l), new Color(d)); }
 
 async function loadFeed(toggleId) {
@@ -120,7 +125,7 @@ function addAppleHeader(w, eyebrow, titleTxt, pillTxt, eyebrowColor, family) {
 }
 
 function addEventChip(parent, ev, style, allowTwoLines) {
-  const c = catOf(ev.category);
+  const c = catOf(ev);
   const chip = parent.addStack();
   chip.layoutHorizontally();
   chip.centerAlignContent();
