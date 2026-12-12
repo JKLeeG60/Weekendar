@@ -278,6 +278,27 @@ export function CloudStoreProvider({ children }: { children: ReactNode }) {
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', tick) }
   }, [refresh])
 
+  // 외부 캘린더(애플 가족 등) 백그라운드 자동 동기화 (로그인 시 1회 + 15분마다, 서버에서 5분 쿨다운 보호)
+  useEffect(() => {
+    if (!db.currentUserId) return
+    const syncExt = async () => {
+      try {
+        const token = (await supabase.auth.getSession()).data.session?.access_token
+        if (!token) return
+        const r = await fetch('/api/extcal', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ action: 'sync', auto: true }),
+        })
+        const d = await r.json().catch(() => null)
+        if (d?.synced > 0) void refreshEvents()
+      } catch { /* 무시 */ }
+    }
+    void syncExt()
+    const id = setInterval(() => { if (document.visibilityState === 'visible') void syncExt() }, 15 * 60 * 1000)
+    return () => clearInterval(id)
+  }, [db.currentUserId, refreshEvents])
+
   // 지금 팀 사람들 (실시간 구독 조건용. 사람이 바뀔 때만 다시 구독)
   const curTeam = db.members.find((m) => m.userId === db.currentUserId)?.teamId
   const teamUsers = [...new Set(db.members.filter((m) => m.teamId === curTeam).map((m) => m.userId).concat(db.currentUserId ?? []))].sort().join(',')

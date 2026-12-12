@@ -5,6 +5,7 @@ import { fmtMin, inviteOf, toMin } from '../lib/attend'
 import { disablePush, enablePush, isIOS, isStandalone, pushState, pushSupported, sendTestPush } from '../lib/push'
 import { buildICS, downloadICS } from '../lib/ics'
 import { buildScriptableCode } from '../lib/widgetScript'
+import { supabase } from '../lib/supabase'
 import { inviteLink } from '../lib/invite'
 import { useStore } from '../lib/store'
 import { useUI, type ModalState } from '../lib/ui'
@@ -895,18 +896,72 @@ function VirtualAdd() {
 }
 
 /* ───────── 캘린더 앱에서 보기 ───────── */
+type ExtCalRow = { id: string; name: string; url: string; last_synced_at: string | null; last_error: string }
+
 function CalendarModal() {
   const { db, me, mode, getCalendarUrl } = useStore()
   const { closeModal, showToast } = useUI()
   const [url, setUrl] = useState<string | null>(null)
   const [busy, setBusy] = useState(mode === 'cloud')
   const [confirmReset, setConfirmReset] = useState(false)
+  // 외부 캘린더 가져오기 (애플 가족 iCloud 등 ICS/webcal)
+  const [extCals, setExtCals] = useState<ExtCalRow[]>([])
+  const [extName, setExtName] = useState('')
+  const [extUrl, setExtUrl] = useState('')
+  const [extBusy, setExtBusy] = useState(false)
+
+  const callExt = async (payload: Record<string, unknown>) => {
+    const token = (await supabase?.auth.getSession())?.data.session?.access_token
+    if (!token) return null
+    const r = await fetch('/api/extcal', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    })
+    return r.json().catch(() => null)
+  }
 
   useEffect(() => {
     if (mode !== 'cloud') return
     getCalendarUrl().then((u) => { setUrl(u); setBusy(false) })
+    callExt({ action: 'list' }).then((d) => { if (d?.calendars) setExtCals(d.calendars) })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
+
+  const addExtCal = async () => {
+    if (!extUrl.trim() || extBusy) return
+    setExtBusy(true)
+    const d = await callExt({ action: 'add', name: extName.trim() || t('가족 캘린더'), url: extUrl.trim() })
+    setExtBusy(false)
+    if (d?.calendars) setExtCals(d.calendars)
+    if (d?.error) {
+      showToast(d.error)
+    } else if (d) {
+      setExtName(''); setExtUrl('')
+      showToast(t('외부 캘린더에서 {n}개 일정을 가져왔어요 (나만 보기)', { n: d.count ?? 0 }))
+    } else {
+      showToast(t('캘린더를 추가하지 못했어요'))
+    }
+  }
+
+  const syncExtCal = async (id?: string) => {
+    if (extBusy) return
+    setExtBusy(true)
+    const d = await callExt({ action: 'sync', id })
+    setExtBusy(false)
+    if (d?.calendars) setExtCals(d.calendars)
+    if (d?.error) showToast(d.error)
+    else if (d) showToast(t('{n}개 일정을 동기화했어요', { n: d.count ?? 0 }))
+  }
+
+  const removeExtCal = async (id: string) => {
+    if (extBusy) return
+    setExtBusy(true)
+    const d = await callExt({ action: 'remove', id })
+    setExtBusy(false)
+    if (d?.calendars) setExtCals(d.calendars)
+    showToast(t('외부 캘린더와 가져온 일정을 삭제했어요'))
+  }
 
   const mine = db.events.filter((e) => e.ownerId === me?.id)
   const copy = async () => {
@@ -957,6 +1012,58 @@ function CalendarModal() {
             </>
           ) : (
             <p className="hint">{t('주소를 만들지 못했어요. 서버 설정(migration_007)을 확인해주세요.')}</p>
+          )}
+        </section>
+        <section>
+          <h4>{t('외부 캘린더 가져오기 (애플 가족 등)')} <small>{t('가져온 일정은 내 일정(나만 보기)과 위젯에만 표시돼요')}</small></h4>
+          {mode !== 'cloud' ? (
+            <p className="hint">{t('로그인 후 외부 캘린더를 연결할 수 있어요.')}</p>
+          ) : (
+            <>
+              <div className="extcal-form">
+                <input
+                  value={extName}
+                  onChange={(e) => setExtName(e.target.value)}
+                  placeholder={t('이름 (예: 가족 캘린더)')}
+                  aria-label={t('외부 캘린더 이름')}
+                />
+                <div className="cal-url">
+                  <input
+                    value={extUrl}
+                    onChange={(e) => setExtUrl(e.target.value)}
+                    placeholder="webcal:// 또는 https://...ics"
+                    aria-label={t('외부 캘린더 주소')}
+                  />
+                  <button className="btn small primary" disabled={extBusy || !extUrl.trim()} onClick={addExtCal}>
+                    {extBusy ? t('불러오는 중…') : t('추가')}
+                  </button>
+                </div>
+              </div>
+              {extCals.length > 0 && (
+                <div className="extcal-list">
+                  {extCals.map((c) => (
+                    <div key={c.id} className="extcal-row">
+                      <div className="extcal-info">
+                        <b>{c.name}</b>
+                        <small className={c.last_error ? 'err' : ''}>
+                          {c.last_error
+                            ? c.last_error
+                            : c.last_synced_at
+                              ? t('최근 동기화 · {time}', { time: new Date(c.last_synced_at).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' }) })
+                              : t('동기화 대기')}
+                        </small>
+                      </div>
+                      <button className="btn small ghost" disabled={extBusy} onClick={() => syncExtCal(c.id)}>{t('동기화')}</button>
+                      <button className="btn small danger" disabled={extBusy} onClick={() => removeExtCal(c.id)}>{t('삭제')}</button>
+                    </div>
+                  ))}
+                </div>
+              )}
+              <ul className="cal-steps">
+                <li><Rich text={t('<b>아이폰 가족 캘린더</b> 캘린더 앱 → 하단 <b>캘린더</b> → <b>가족</b> 옆 ⓘ → <b>공개 캘린더</b> 켜기 → <b>링크 공유</b> 복사 후 붙여넣기')} /></li>
+                <li><Rich text={t('가져온 일정은 자동으로 <b>나만 보기(개인)</b>로 등록되어 팀 주간표에는 보이지 않아요.')} /></li>
+              </ul>
+            </>
           )}
         </section>
         <section>

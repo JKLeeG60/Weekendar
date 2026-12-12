@@ -801,6 +801,14 @@ button.ref-card:hover { background: color-mix(in srgb, var(--accent) 6%, var(--s
 .cal-steps b { color: var(--text); font-weight: 650; margin-right: 0.25rem; }
 .cal-reset { display: flex; align-items: center; gap: 0.4rem; font-size: 0.8rem; color: var(--muted); flex-wrap: wrap; }
 .cal-export .btn { align-self: flex-start; display: inline-flex; gap: 0.4rem; align-items: center; }
+.extcal-form { display: flex; flex-direction: column; gap: 0.4rem; }
+.extcal-form > input { padding: 0.48rem 0.7rem; border-radius: 0.65rem; border: 1px solid var(--line); background: var(--surface-2); font: inherit; font-size: 0.84rem; color: var(--text); }
+.extcal-list { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.2rem; }
+.extcal-row { display: flex; align-items: center; gap: 0.45rem; padding: 0.5rem 0.7rem; border-radius: 0.7rem; background: var(--surface-2); }
+.extcal-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
+.extcal-info b { font-size: 0.86rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.extcal-info small { font-size: 0.74rem; color: var(--muted); }
+.extcal-info small.err { color: var(--red); }
 .ntoast.remind.info .ntoast-ico { background: var(--accent); }
 /* 폰에는 마우스 올리기가 없으므로 할 일 버튼을 항상 보이게 */
 [data-mobile='true'] .todo-item .icon-btn.tiny { opacity: 1; color: var(--faint); }
