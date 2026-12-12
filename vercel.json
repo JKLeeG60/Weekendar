@@ -2,6 +2,7 @@
   "regions": ["icn1"],
   "rewrites": [
     { "source": "/cal/:token", "destination": "/api/ics?token=:token" },
+    { "source": "/widget/:token", "destination": "/api/widget?token=:token" },
     { "source": "/join/:code", "destination": "/api/invite?code=:code" }
   ],
   "functions": {

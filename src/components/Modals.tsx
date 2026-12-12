@@ -4,6 +4,7 @@ import { AttendeeField, FreeFinder } from './Meeting'
 import { fmtMin, inviteOf, toMin } from '../lib/attend'
 import { disablePush, enablePush, isIOS, isStandalone, pushState, pushSupported, sendTestPush } from '../lib/push'
 import { buildICS, downloadICS } from '../lib/ics'
+import { buildScriptableCode } from '../lib/widgetScript'
 import { inviteLink } from '../lib/invite'
 import { useStore } from '../lib/store'
 import { useUI, type ModalState } from '../lib/ui'
@@ -912,6 +913,17 @@ function CalendarModal() {
     if (!url) return
     try { await navigator.clipboard.writeText(url); showToast(t('구독 주소를 복사했어요')) } catch { showToast(t('복사하지 못했어요. 주소를 길게 눌러 복사해주세요')) }
   }
+  const widgetUrl = url ? url.replace('/cal/', '/widget/').replace(/\.ics$/, '.json') : null
+  const copyWidget = async () => {
+    if (!widgetUrl) return
+    const code = buildScriptableCode(widgetUrl, window.location.origin)
+    try {
+      await navigator.clipboard.writeText(code)
+      showToast(t('아이폰 위젯 코드를 복사했어요. Scriptable 앱에 붙여넣으세요!'))
+    } catch {
+      showToast(t('복사하지 못했어요. 잠시 후 다시 시도해 주세요'))
+    }
+  }
 
   return (
     <Modal title={t('캘린더 앱에서 보기')} onClose={closeModal} width={500}>
@@ -946,6 +958,25 @@ function CalendarModal() {
           ) : (
             <p className="hint">{t('주소를 만들지 못했어요. 서버 설정(migration_007)을 확인해주세요.')}</p>
           )}
+        </section>
+        <section>
+          <h4>{t('아이폰 홈 화면 위젯 (Scriptable)')} <small>{t('오늘 일정과 할 일을 홈 화면에 바로 띄워요')}</small></h4>
+          {mode !== 'cloud' ? (
+            <p className="hint">{t('로그인 후 위젯 코드를 복사할 수 있어요.')}</p>
+          ) : busy ? (
+            <p className="hint">{t('준비하는 중…')}</p>
+          ) : widgetUrl ? (
+            <>
+              <button className="btn primary" onClick={copyWidget}>
+                <Icon name="copy" size={15} /> {t('Scriptable 위젯 코드 복사')}
+              </button>
+              <ul className="cal-steps">
+                <li><Rich text={t('1. App Store에서 무료 앱 <b>Scriptable</b> 설치')} /></li>
+                <li><Rich text={t('2. Scriptable에서 <b>＋</b> → 복사한 코드 붙여넣기 → 이름(Weekendar) 저장')} /></li>
+                <li><Rich text={t('3. 아이폰 홈 화면 길게 누르기 → <b>＋ → Scriptable 위젯</b>(소·중·대) 추가 후 방금 만든 스크립트 선택')} /></li>
+              </ul>
+            </>
+          ) : null}
         </section>
         <section>
           <h4>{t('파일로 내려받기')} <small>{t('지금 시점의 일정만 담겨요')}</small></h4>
