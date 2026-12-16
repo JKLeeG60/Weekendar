@@ -3372,3 +3372,6 @@ button.pick { font: inherit; }
 }
 .mcal-bar.s { border-top-left-radius: 0.24rem; border-bottom-left-radius: 0.24rem; border-left: 2px solid var(--cc); }
 .mcal-bar.e { border-top-right-radius: 0.24rem; border-bottom-right-radius: 0.24rem; }
+.mcal-sheet-acts { display: flex; align-items: center; gap: 0.5rem; flex: none; }
+.mcal-add { display: inline-flex; align-items: center; gap: 0.2rem; padding: 0.28rem 0.65rem; border-radius: 99px; background: var(--accent); color: #fff; font-size: 0.78rem; font-weight: 700; }
+.mcal-add:active { opacity: 0.85; transform: scale(0.97); }

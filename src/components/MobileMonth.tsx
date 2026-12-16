@@ -28,7 +28,7 @@ export function MobileMonth({ who, dir, toWeek, people, onWho }: {
   /** 고를 수 있는 사람 순서 (팀 전체 · 나 · 팀원) · 고르면 그 사람 달력으로 */
   people: string[]; onWho: (id: string) => void
 }) {
-  const { db, me, tableMembers, userOf, solo } = useStore()
+  const { db, me, tableMembers, userOf, solo, canManage } = useStore()
   const { selected, openModal } = useUI()
   const today = todayStr()
   const anchor = useRef<YM>({ y: parse(selected).getFullYear(), m: parse(selected).getMonth() }).current
@@ -50,6 +50,7 @@ export function MobileMonth({ who, dir, toWeek, people, onWho }: {
   const scroller = useRef<HTMLDivElement>(null)
 
   const mine = who === me?.id
+  const canAdd = who === 'all' || mine || canManage(who)
   const ids = useMemo(() => new Set(tableMembers.map((x) => x.userId)), [tableMembers])
   const leaderIds = useMemo(() => new Set(tableMembers.filter((x) => x.role === 'leader').map((x) => x.userId)), [tableMembers])
   // 팀 전체: 팀원 공유 일정(+ 내 일정·초대받은 회의) / 개인: 주최자 또는 참석자 일정
@@ -269,7 +270,18 @@ export function MobileMonth({ who, dir, toWeek, people, onWho }: {
             <button className="mcal-grab" onClick={() => setPick(null)} aria-label={t('닫기')} />
             <div className="mcal-sheet-head" key={'h' + pick}>
               <b>{fmtMonthDay(pick)}{!solo && who !== 'all' && !mine ? ` · ${userOf(who).name}` : ''}{holidayName(pick) ? ` · ${holidayLabel(pick)}` : ''}</b>
-              <button className="mcal-goweek" onClick={() => toWeek(pick)}>{t('주간표로 보기')}<Icon name="chevR" size={14} /></button>
+              <div className="mcal-sheet-acts">
+                <button className="mcal-goweek" onClick={() => toWeek(pick)}>{t('주간표')}<Icon name="chevR" size={14} /></button>
+                {canAdd && (
+                  <button
+                    className="mcal-add"
+                    onClick={() => openModal({ type: 'event', date: pick, ownerId: who !== 'all' && !mine && canManage(who) ? who : undefined })}
+                    aria-label={t('일정 추가')}
+                  >
+                    <Icon name="plus" size={13} />{t('추가')}
+                  </button>
+                )}
+              </div>
             </div>
             {list.length === 0 ? (
               <p className="m-none mcal-fade" key={'n' + pick}>{t('일정 없음')}</p>
