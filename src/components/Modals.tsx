@@ -975,10 +975,11 @@ function CalendarModal() {
     notifyEvents()
   }
 
-  const removeExtCal = async (id: string) => {
+  const removeExtCal = async (c: ExtCalRow) => {
     if (extBusy) return
+    if (!window.confirm(t('"{name}" 캘린더를 삭제할까요?', { name: c.name }) + '\n' + t('가져온 일정도 함께 삭제됩니다.'))) return
     setExtBusy(true)
-    const d = await callExt({ action: 'remove', id })
+    const d = await callExt({ action: 'remove', id: c.id })
     setExtBusy(false)
     if (d?.calendars) setExtCals(d.calendars)
     notifyEvents()
@@ -1055,7 +1056,10 @@ function CalendarModal() {
                       <small>{gcalSt?.connected ? (gcalSt.broken ? t('연결 만료됨 · 다시 연결해 주세요') : t('내보내기 연결됨')) : t('연결되지 않음')}</small>
                     </div>
                     {gcalSt?.connected ? (
-                      <button className="btn small ghost danger-text" onClick={async () => { await disconnectGcal(); setGcalSt({ connected: false, broken: false }); showToast(t('구글 캘린더 연결을 끊었어요')) }}>{t('연결 해제')}</button>
+                      <button className="btn small ghost danger-text" onClick={async () => {
+                        if (!window.confirm(t('Google 캘린더 연결을 해제할까요?'))) return
+                        await disconnectGcal(); setGcalSt({ connected: false, broken: false }); showToast(t('구글 캘린더 연결을 끊었어요'))
+                      }}>{t('연결 해제')}</button>
                     ) : (
                       <button className="btn small primary" onClick={() => connectGcal(undefined, me?.email)}>{t('연결')}</button>
                     )}
@@ -1111,7 +1115,7 @@ function CalendarModal() {
                     )}
                     <div className="extcal-actions">
                       <button className="btn small ghost" disabled={extBusy} onClick={() => syncExtCal(c.id)}>{t('지금 동기화')}</button>
-                      <button className="btn small danger" disabled={extBusy} onClick={() => removeExtCal(c.id)}>{t('삭제')}</button>
+                      <button className="btn small danger" disabled={extBusy} onClick={() => removeExtCal(c)}>{t('삭제')}</button>
                     </div>
                   </div>
                 ))}
