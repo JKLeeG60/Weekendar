@@ -195,7 +195,7 @@ function MobileTeam() {
 
   // 혼자 쓸 때는 내 일정을 모두 보여 준다
   // 회의에 초대됐거나 내가 만든 회의는 "나만 보기"여도 참석자 카드에 보인다
-  const shared = solo ? db.events : db.events.filter((e) => e.shared || (!!e.attendees?.length && inRowOf(e, me?.id)))
+  const shared = solo ? db.events : db.events.filter((e) => e.shared || (e.ownerId === me?.id && !!e.extColor) || (!!e.attendees?.length && inRowOf(e, me?.id)))
   const waiting = myTeams.find((x) => x.role === 'pending')
   const myPending: ChangeRequest[] = db.requests.filter(
     (r) => r.status === 'pending' && (r.requesterId === me?.id || r.leaderId === me?.id),
@@ -364,7 +364,7 @@ function MobileTeam() {
                               onDelete={mine && en.ev!.ownerId === m.userId ? () => act.removeEvent(en.ev!.baseId) : undefined}
                               drag={mine && en.ev!.ownerId === m.userId ? { label: en.ev!.title, onDrop: (to) => act.moveEvent(en.ev!.baseId, day, to) } : undefined}
                             >
-                            <button className={'m-item' + invClass(en.ev!, m.userId) + (dim(en.ev!) ? ' off-dim' : '')} data-cat={en.ev!.category} data-base={en.ev!.baseId} onClick={() => openModal({ type: 'detail', occ: en.ev! })}>
+                            <button className={'m-item' + invClass(en.ev!, m.userId) + (dim(en.ev!) ? ' off-dim' : '')} data-cat={en.ev!.category} data-base={en.ev!.baseId} style={en.ev!.extColor ? ({ ['--cc' as string]: en.ev!.extColor } as React.CSSProperties) : undefined} onClick={() => openModal({ type: 'detail', occ: en.ev! })}>
                               {isMultiDay(en.ev!)
                                 ? <span className="m-time allday-time">{t('종일')}</span>
                                 : <span className="m-time">{en.ev!.start}<small>{en.ev!.end}</small></span>}

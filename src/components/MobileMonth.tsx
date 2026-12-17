@@ -224,7 +224,7 @@ export function MobileMonth({ who, dir, toWeek, people, onWho }: {
                                 className={'mcal-bar' + (cutL ? '' : ' s') + (cutR ? '' : ' e')}
                                 data-cat={b.e.category}
                                 style={{
-                                  width: `calc(${spanN} * 100% + ${spanN - 1}px)`,
+                                  width: `calc(${spanN} * 100% + ${((spanN - 1) * 0.2).toFixed(2)}rem)`,
                                   ...(b.e.extColor ? ({ ['--cc' as string]: b.e.extColor } as CSSProperties) : {}),
                                 }}
                               >

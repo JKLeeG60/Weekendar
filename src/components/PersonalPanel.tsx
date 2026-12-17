@@ -73,7 +73,7 @@ export function DayAgenda({ embedded }: { embedded?: boolean } = {}) {
             <span className="allday-label">{t('종일')}</span>
             <div className="allday-list">
               {allDay.map((o) => (
-                <button key={o.id} className="allday-item" data-cat={o.category} data-base={o.baseId} onClick={() => openModal({ type: 'detail', occ: o })}>
+                <button key={o.id} className="allday-item" data-cat={o.category} data-base={o.baseId} style={o.extColor ? ({ ['--cc' as string]: o.extColor } as React.CSSProperties) : undefined} onClick={() => openModal({ type: 'detail', occ: o })}>
                   <b>{o.title}</b>{o.endDate! > o.date && <small>{spanLabel(o)}</small>}
                 </button>
               ))}
@@ -801,6 +801,7 @@ function Timeline({ occs, date, onAdd, onAddRange, onOpen, onChange, onDropTodo,
                 height: `${h}rem`,
                 left: live ? '3.6rem' : `calc(3.6rem + (100% - 3.8rem) * ${col / cols})`,
                 width: live ? 'calc(100% - 3.8rem)' : `calc((100% - 3.8rem) / ${cols} - 0.2rem)`,
+                ...(o.extColor ? ({ ['--cc' as string]: o.extColor } as React.CSSProperties) : {}),
               }}
               onPointerDown={(ev) => { if (!fixed?.(o)) begin(ev, o, s, e, 'move') }}
               onPointerMove={move}

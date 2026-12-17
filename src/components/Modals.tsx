@@ -898,7 +898,10 @@ function VirtualAdd() {
 /* ───────── 캘린더 앱에서 보기 ───────── */
 type ExtCalRow = { id: string; name: string; url: string; color: string; visible: boolean; last_synced_at: string | null; last_error: string }
 type CalSub = 'home' | 'manage' | 'import' | 'export' | 'widget' | 'download'
-const CAL_COLORS = ['#0a84ff', '#5e5ce6', '#30d158', '#ff9f0a', '#ff3b30', '#bf5af2', '#30b0c7', '#ff6482']
+const CAL_COLORS = [
+  '#0a84ff', '#32ade6', '#30b0c7', '#00c7be', '#30d158', '#65a30d', '#eab308', '#ff9f0a',
+  '#ff6b35', '#ff3b30', '#ff2d55', '#ff6482', '#bf5af2', '#af52de', '#5e5ce6', '#64748b',
+]
 
 function CalendarModal() {
   const { db, me, mode, getCalendarUrl } = useStore()
@@ -1089,12 +1092,21 @@ function CalendarModal() {
                           <button
                             key={col}
                             type="button"
-                            className={'extcal-swatch' + ((c.color || '#30d158') === col ? ' on' : '')}
+                            className={'extcal-swatch' + ((c.color || '#30d158').toLowerCase() === col ? ' on' : '')}
                             style={{ background: col }}
                             onClick={() => updateExtCal(c.id, { color: col })}
                             aria-label={col}
                           />
                         ))}
+                        <label className="extcal-custom" title={t('직접 색상 고르기')}>
+                          <input
+                            type="color"
+                            value={c.color || '#30d158'}
+                            onChange={(e) => updateExtCal(c.id, { color: e.target.value })}
+                            aria-label={t('직접 색상 고르기')}
+                          />
+                          <span>{t('직접 선택')}</span>
+                        </label>
                       </div>
                     )}
                     <div className="extcal-actions">

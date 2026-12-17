@@ -160,8 +160,8 @@ export function TeamTable() {
       : {}
   const today = todayStr()
   // 혼자 쓸 때는 내 일정을 모두 보여 준다 (팀에 공유할 사람이 없음)
-  // 회의에 초대됐거나 내가 만든 회의는 "나만 보기"여도 참석자 줄에 보인다
-  const shared = solo ? db.events : db.events.filter((e) => e.shared || (!!e.attendees?.length && inRowOf(e, me?.id)))
+  // 회의에 초대됐거나 내가 만든 회의, 그리고 내가 연결한 외부 캘린더 일정은 내 줄에 함께 보인다 (팀원에게는 비공개 유지)
+  const shared = solo ? db.events : db.events.filter((e) => e.shared || (e.ownerId === me?.id && !!e.extColor) || (!!e.attendees?.length && inRowOf(e, me?.id)))
   // 참석자 명단 (마우스를 올리면 보이는 설명)
   const attTip = (o: Occurrence) => [
     `${userOf(o.ownerId).name} · ${t('주최')}`,
@@ -321,7 +321,11 @@ export function TeamTable() {
                             }) : {})}
                             className={'span-bar' + (s.cutL ? ' cut-l' : '') + (s.cutR ? ' cut-r' : '') + (ci?.need ? ' need-confirm' : '') + invClass(o, m.userId)}
                             data-cat={s.e.category}
-                            style={{ top: `calc(0.35rem + ${s.lane} * var(--bar-step))`, width: `calc(${n} * 100% + ${n - 1}px - ${0.7 - (s.cutL ? 0.35 : 0) - (s.cutR ? 0.35 : 0)}rem)` }}
+                            style={{
+                              top: `calc(0.35rem + ${s.lane} * var(--bar-step))`,
+                              width: `calc(${n} * 100% + ${n - 1}px - ${0.7 - (s.cutL ? 0.35 : 0) - (s.cutR ? 0.35 : 0)}rem)`,
+                              ...(s.e.extColor ? ({ ['--cc' as string]: s.e.extColor } as React.CSSProperties) : {}),
+                            }}
                             title={`${spanLabel(s.e)} ${s.e.title}${s.e.place ? ' · ' + s.e.place : ''}`}
                             onClick={(ev) => { ev.stopPropagation(); openModal({ type: 'detail', occ: o }) }}
                           >
@@ -373,6 +377,7 @@ export function TeamTable() {
                               data-cat={o.category}
                               data-base={o.baseId}
                               data-date={d}
+                              style={o.extColor ? ({ ['--cc' as string]: o.extColor } as React.CSSProperties) : undefined}
                               title={`${o.start}–${o.end} ${o.title}${o.place ? ' · ' + o.place : ''}`}
                               onClick={(ev) => {
                                 ev.stopPropagation()

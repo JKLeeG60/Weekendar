@@ -819,6 +819,9 @@ button.ref-card:hover { background: color-mix(in srgb, var(--accent) 6%, var(--s
 .extcal-swatch { width: 1.3rem; height: 1.3rem; border-radius: 50%; transition: transform 0.12s; }
 .extcal-swatch:hover { transform: scale(1.16); }
 .extcal-swatch.on { box-shadow: 0 0 0 2px var(--surface), 0 0 0 3.5px var(--text); }
+.extcal-custom { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.14rem 0.5rem; border-radius: 99px; border: 1px solid var(--line); background: var(--surface); font-size: 0.72rem; font-weight: 600; color: var(--muted); cursor: pointer; }
+.extcal-custom:hover { color: var(--text); border-color: var(--accent); }
+.extcal-custom input[type='color'] { width: 0.95rem; height: 0.95rem; padding: 0; border: 0; background: none; cursor: pointer; }
 .extcal-actions { display: flex; justify-content: flex-end; gap: 0.4rem; padding-top: 0.4rem; border-top: 1px solid var(--line-soft); }
 .extcal-info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 0.1rem; }
 .extcal-info b { font-size: 0.88rem; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1007,6 +1010,8 @@ th.who .who-btn { width: 100%; padding: 0.15rem 0.25rem; margin: -0.15rem -0.25r
 .mo-bar { height: 1.25rem; flex: none; display: flex; align-items: center; font-size: 0.72rem; font-weight: 650; text-align: left; padding: 0 0.5rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: color-mix(in srgb, var(--cc) 18%, var(--surface)); color: color-mix(in srgb, var(--cc) 85%, var(--text)); }
 .mo-bar.s { margin-left: 0.3rem; border-top-left-radius: 0.3rem; border-bottom-left-radius: 0.3rem; }
 .mo-bar.e { margin-right: 0.3rem; border-top-right-radius: 0.3rem; border-bottom-right-radius: 0.3rem; }
+.mo-bar-slot > .mo-bar.s { margin-left: 0; }
+.mo-bar-slot > .mo-bar.e { margin-right: 0; }
 .mo-bar.empty { background: transparent; }
 .mo-chip { height: 1.25rem; flex: none; display: flex; gap: 0.3rem; align-items: center; margin: 0 0.3rem; padding: 0 0.4rem; border-radius: 0.3rem; font-size: 0.74rem; text-align: left; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; background: color-mix(in srgb, var(--cc) 12%, var(--surface)); box-shadow: inset 2px 0 0 var(--cc); }
 .mo-chip:hover, .mo-bar:hover { filter: brightness(0.97); }
